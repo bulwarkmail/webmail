@@ -196,10 +196,10 @@ export const useSettingsStore = create<SettingsState>()(
         // The choice to keep settings in sync stays: the confirm says other
         // devices change only when sync is on (settings-p2-18), and a reset
         // turning sync back on would push these defaults to all of them.
-        const { savedSearches, settingsSyncDisabled } = get();
+        const { savedSearches, dismissedContactDuplicates, settingsSyncDisabled } = get();
         // A theme that is on keeps its layout, without what was changed under it.
         const { themeOverrides } = withoutOverrides(get());
-        set({ ...DEFAULT_SETTINGS, savedSearches, settingsSyncDisabled, themeOverrides });
+        set({ ...DEFAULT_SETTINGS, savedSearches, dismissedContactDuplicates, settingsSyncDisabled, themeOverrides });
         // The defaults of this instance are the operator's, then the build's.
         applyAdminPolicyPatch();
         applyVisualSettings();
@@ -218,7 +218,7 @@ export const useSettingsStore = create<SettingsState>()(
         // What the theme says nothing about is the user's own there, too: the default counts under the theme alone.
         const underTheme = get().themeLayerId === null ? [] : keys.filter((key) => isLayoutSetting(key) && !covered.includes(key) && !usePolicyStore.getState().isSettingLocked(key));
         for (const key of underTheme) get().updateSetting(key as keyof SettingsState, builtInDefault(key) as never);
-        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
+        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && key !== 'dismissedContactDuplicates' && !BOOKKEEPING_SETTING_KEYS.has(key));
         if (own.length === 0) return;
         const before = get() as unknown as Record<string, unknown>;
         const previous = Object.fromEntries(own.map((key) => [key, before[key]]));

@@ -18,6 +18,13 @@ import { PLUGIN_SYNC_FIELD } from '@/lib/plugin-sync';
 import { exportPluginSync, importPluginSync } from '@/lib/plugin-sandbox/synced-prefs';
 import { sanitizeCustomFolders } from "@/lib/custom-unified";
 import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
+import {
+  mergeDismissedPairs,
+  sameDismissedPairs,
+  sanitizeDismissedByLogin,
+  type DismissedDuplicatePairs,
+  type DismissedDuplicatesByLogin,
+} from '@/lib/contacts/not-duplicates';
 import { syncedThemePick, useThemeStore } from './theme-store';
 import { useLocaleStore } from './locale-store';
 import {
@@ -128,6 +135,7 @@ function importedValue(key: string, value: unknown): unknown {
   if (key === 'customUnifiedFolders') return sanitizeCustomFolders(value);
   if (key === 'birthdayAddressBooks') return isRecord(value) ? sanitizeLoginChoices(value) : SKIP;
   if (key === 'savedSearches') return sanitizeSavedSearches(value);
+  if (key === 'dismissedContactDuplicates') return isRecord(value) ? sanitizeDismissedByLogin(value) : SKIP;
   if (key === 'favoriteFolders') return isRecord(value) ? sanitizeFavoriteFolders(value) : SKIP;
   if (key === 'favoriteFolderNames') return isRecord(value) ? sanitizeFavoriteFolderNames(value) : SKIP;
   if (key === 'signatureDetails') return sanitizeSignatureDetails(value);
@@ -319,6 +327,11 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       savedSearches: accountId
         ? { [accountId]: state.savedSearches[accountId] ?? [] }
         : state.savedSearches,
+      ...(accountId
+        ? (Object.keys(state.dismissedContactDuplicates[accountId] ?? {}).length > 0
+          ? { dismissedContactDuplicates: { [accountId]: state.dismissedContactDuplicates[accountId] } }
+          : {})
+        : { dismissedContactDuplicates: state.dismissedContactDuplicates }),
       favoriteFolders: state.favoriteFolders,
       favoriteFolderNames: state.favoriteFolderNames,
       emailKeywords: state.emailKeywords,
@@ -472,6 +485,17 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
           const existing = (get() as unknown as Record<string, unknown>)[key];
           const merged: Record<string, unknown> = isRecord(existing) ? { ...existing } : {};
           const incoming = value as Record<string, unknown>;
+          if (key === 'dismissedContactDuplicates') {
+            // Per-entry merge: two browsers marking different groups both keep theirs; no write when unchanged.
+            const basePairs = (merged as DismissedDuplicatesByLogin)[opts.serverAccountId];
+            const incomingPairs = (incoming as DismissedDuplicatesByLogin)[opts.serverAccountId];
+            const joined: DismissedDuplicatePairs = mergeDismissedPairs(basePairs, incomingPairs);
+            if (sameDismissedPairs(basePairs, joined)) return;
+            if (Object.keys(joined).length > 0) merged[opts.serverAccountId] = joined;
+            else delete merged[opts.serverAccountId];
+            put(key, { [key]: merged });
+            return;
+          }
           // A map changed here that the server never got keeps this
           // device's entry, and only fills one it lacks.
           const localWins = keepsLocal(key);

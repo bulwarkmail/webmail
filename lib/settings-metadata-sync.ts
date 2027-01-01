@@ -57,6 +57,7 @@ export const METADATA_SETTING_NAMES: readonly string[] = [
   'filenameSpaceReplacement', 'filenameLowercase', 'filenameStripDiacritics', 'birthdayCalendarColor',
   'toastDuration', 'quickReplyEnabled', 'calendarTintedEvents', 'recipientMentionsEnabled', 'mentionAddsRecipientTo',
   'sharedSentRecipientSuggestions', 'collectRecipientAddresses', 'readingWidth', 'doNotDisturb', 'returnToListAfterAction',
+  'dismissedContactDuplicates',
 ];
 
 /**
@@ -157,6 +158,8 @@ export interface LocalSetting {
   locked: boolean;
   /** The value as this browser would store it, or undefined when it can't use it. */
   accept: (value: unknown) => unknown;
+  /** Optional item-level merge with the account's copy instead of whole-value last-writer-wins. */
+  merge?: (local: unknown, remote: unknown) => unknown;
 }
 
 export interface SettingPush {
@@ -204,6 +207,28 @@ export function planSettingsSync(local: LocalSetting[], remote: RemoteSettings):
       continue;
     }
     const ownEntry = hasOwnEntry(setting.defaultValue);
+    if (setting.merge) {
+      const localHas = isRecord(setting.value) && Object.keys(setting.value).length > 0;
+      const remoteVal = theirs?.hasValue ? setting.accept(theirs.value) : {};
+      if (theirs?.hasValue && remoteVal === undefined) {
+        if (theirs.at !== setting.at) plan.seen[setting.name] = theirs.at;
+        continue;
+      }
+      const remoteHas = isRecord(remoteVal) && Object.keys(remoteVal).length > 0;
+      if (!localHas && !remoteHas) continue;
+      const merged = setting.merge(setting.value, remoteVal);
+      const localDiffers = !sameJson(merged, setting.value);
+      const remoteDiffers = !theirs?.hasValue || !sameJson(merged, remoteVal);
+      if (localDiffers) plan.take[setting.name] = merged;
+      if (remoteDiffers) {
+        const pushAt = nextStamp(Math.max(setting.at, theirs?.at ?? 0), Date.now());
+        plan.stamps[setting.name] = pushAt;
+        plan.push.push({ name: setting.name, at: pushAt, reset: false, value: merged, ownEntry });
+      } else if (theirs && theirs.at > setting.at) {
+        plan.stamps[setting.name] = theirs.at;
+      }
+      continue;
+    }
     // Only a chosen value is stored: one that is merely the default here
     // goes up as "the default", so an organisation default can still apply.
     const pushOurs = (at: number) => {
