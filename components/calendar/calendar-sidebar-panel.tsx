@@ -303,7 +303,9 @@ export function CalendarSidebarPanel({
   const taskLists = useMemo(
     () => {
       if (inTasksView) return taskListsOf(calendars, tasks);
-      return tasksOnGrid ? calendars.filter(c => c.isTasksOnly) : [];
+      if (!tasksOnGrid) return [];
+      const holding = new Set(tasks.flatMap((task) => Object.keys(task.calendarIds ?? {})));
+      return calendars.filter((c) => c.isTasksOnly && (!c.isShared || holding.has(c.id)));
     },
     [inTasksView, tasksOnGrid, calendars, tasks],
   );
@@ -312,14 +314,26 @@ export function CalendarSidebarPanel({
     return accountAddress(acct) || localAccountId;
   };
   const taskListGroups = useMemo(() => {
-    if (!multiAccountMode) return [{ key: '__all__', label: '', lists: taskLists }];
-    const groups = new Map<string, Calendar[]>();
+    if (!multiAccountMode) {
+      return [{ key: '__all__', label: '', split: splitOwnedAndShared(taskLists) }];
+    }
+    const byAccount = new Map<string, Calendar[]>();
     for (const cal of taskLists) {
       const key = cal.localAccountId || '__other__';
-      groups.set(key, [...(groups.get(key) ?? []), cal]);
+      byAccount.set(key, [...(byAccount.get(key) ?? []), cal]);
     }
-    return Array.from(groups.entries()).map(([key, lists]) => ({ key, label: key === '__other__' ? '' : key, lists }));
-  }, [multiAccountMode, taskLists]);
+    const ordered: { key: string; label: string; split: OwnedAndShared<Calendar> }[] = [];
+    const push = (key: string) => {
+      const list = byAccount.get(key);
+      if (!list) return;
+      byAccount.delete(key);
+      ordered.push({ key, label: key === '__other__' ? '' : key, split: splitOwnedAndShared(list) });
+    };
+    if (activeLocalAccountId) push(activeLocalAccountId);
+    for (const acct of localAccounts) push(acct.id);
+    for (const key of Array.from(byAccount.keys())) push(key);
+    return ordered;
+  }, [multiAccountMode, taskLists, activeLocalAccountId, localAccounts]);
 
   const handleSetDefault = async (calendarId: string) => {
     if (!client) return;
@@ -337,7 +351,13 @@ export function CalendarSidebarPanel({
       {!collapsedAccountGroups.has('__task_lists__') && taskListGroups.map((group) => (
         <div key={group.key}>
           {group.label && <SidebarHeading sub label={accountLabel(group.label)} />}
-          {group.lists.map((cal) => renderCalendarItem(cal, true))}
+          {group.split.owned.map((cal) => renderCalendarItem(cal, true))}
+          {group.split.sharedGroups.map((sg) => (
+            <div key={`${group.key}-shared-${sg.label}`}>
+              <SidebarHeading sub label={sg.label} />
+              {sg.items.map((cal) => renderCalendarItem(cal, true))}
+            </div>
+          ))}
         </div>
       ))}
     </div>

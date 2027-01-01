@@ -1,4 +1,4 @@
-import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import type { Calendar } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { sortCalendars } from '@/lib/calendar-sort';
 import { mailServerKey } from '@/lib/offline/state';
@@ -36,15 +36,21 @@ function withoutOwnedElsewhere(calendars: Calendar[], serverOf: (calendar: Calen
 }
 
 // Ids of the calendars withoutOwnedElsewhere left out of the last load of
-// several logins. Their events are the kept calendar's events as another
-// login sees them, so they stay out of the store too: the grid hides them
-// with the calendar, but reminders and search read every event.
+// several logins. Their events and tasks are the kept calendar's as another
+// login sees them, so they stay out of the stores too: the grid hides them
+// with the calendar, but tasks, reminders and search read every item.
 let duplicateCalendarIds = new Set<string>();
+const duplicateCalendarListeners = new Set<() => void>();
 
-export function withoutDuplicateCalendarEvents(events: CalendarEvent[]): CalendarEvent[] {
-  if (duplicateCalendarIds.size === 0) return events;
-  return events.filter((event) => {
-    const ids = Object.keys(event.calendarIds ?? {});
+export function onDuplicateCalendarIdsChanged(listener: () => void): () => void {
+  duplicateCalendarListeners.add(listener);
+  return () => { duplicateCalendarListeners.delete(listener); };
+}
+
+export function withoutDuplicateCalendarEvents<T extends { calendarIds?: Record<string, boolean> }>(items: T[]): T[] {
+  if (duplicateCalendarIds.size === 0) return items;
+  return items.filter((item) => {
+    const ids = Object.keys(item.calendarIds ?? {});
     return ids.length === 0 || ids.some((id) => !duplicateCalendarIds.has(id));
   });
 }
@@ -170,6 +176,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         const fetched = withoutOwnedElsewhere(all, (c) => servers.get(c.localAccountId ?? '') ?? '');
         const keptIds = new Set(fetched.map((c) => c.id));
         duplicateCalendarIds = new Set(all.filter((c) => !keptIds.has(c.id)).map((c) => c.id));
+        for (const listener of duplicateCalendarListeners) listener();
         const shownEvents = get().events;
         const events = withoutDuplicateCalendarEvents(shownEvents);
         const taskCalendarKinds = hasKinds ? prunedTaskKinds(knownKinds, listedOwners.filter(Boolean), fetched, ownerOf) : knownKinds;

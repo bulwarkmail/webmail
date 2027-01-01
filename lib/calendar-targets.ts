@@ -29,6 +29,14 @@ export function calendarAccountKey(calendar: Pick<Calendar, 'localAccountId'>): 
   return calendar.localAccountId ?? '';
 }
 
+/** The account that owns a calendar: its local login for own ones, and the shared account within that login for shared ones. */
+function calendarOwnerKey(calendar: Pick<Calendar, 'id' | 'localAccountId' | 'isShared' | 'accountId' | 'accountName'>): string {
+  const login = calendarAccountKey(calendar);
+  return calendar.isShared
+    ? `shared\0${login}\0${calendar.accountId || calendar.accountName || calendar.id}`
+    : `own\0${login}`;
+}
+
 /**
  * Adds the owning account's name in parentheses when two calendars in the same
  * picker group share a display name and belong to different accounts (e.g. the
@@ -45,7 +53,7 @@ export function disambiguateCalendarLabel(
   const same = groupCalendars.filter((other) => baseLabel(other) === name);
   if (same.length < 2) return name;
   const distinctAccounts = new Set(
-    same.map((c) => c.accountId || c.accountName || (c.isShared ? `shared:${c.id}` : (c.localAccountId ?? activeAccountId ?? ''))),
+    same.map((c) => `${c.localAccountId ?? activeAccountId ?? ''}\0${c.accountId || c.accountName || (c.isShared ? `shared:${c.id}` : '')}`),
   );
   if (distinctAccounts.size < 2) return name;
   const loginId = calendar.localAccountId ?? activeAccountId ?? undefined;
@@ -58,9 +66,9 @@ export function disambiguateCalendarLabel(
 
 /**
  * Whether `calendar`, one of `calendars`, is a place for events. A task list
- * is none. But a calendar that only happens to hold nothing but tasks so far
- * is one when it is the login's own default, or when the login has no other
- * own calendar for events: otherwise a private event would go to a group's.
+ * is none. A calendar that only happens to hold nothing but tasks so far stays
+ * usable for events when it is its account's default, or when that account has
+ * no other writable calendar for events.
  */
 export function takesEvents(
   calendar: Calendar,
@@ -68,10 +76,10 @@ export function takesEvents(
   isSubscriptionCalendar?: (id: string) => boolean,
 ): boolean {
   if (!calendar.isTasksOnly) return true;
-  if (calendar.isShared || calendar.refusesEvents) return false;
+  if (calendar.refusesEvents) return false;
   if (calendar.isDefault) return true;
-  const key = calendarAccountKey(calendar);
-  return !calendars.some((c) => !c.isShared && !c.isCompany && calendarAccountKey(c) === key
+  const owner = calendarOwnerKey(calendar);
+  return !calendars.some((c) => !c.isCompany && calendarOwnerKey(c) === owner
     && (!c.isTasksOnly || (c.isDefault && !c.refusesEvents)) && canCreateEventsIn(c, isSubscriptionCalendar));
 }
 
@@ -89,12 +97,10 @@ export function eventTargets(
 }
 
 /**
- * Calendars a task can go into: task lists. A task list is a calendar that
- * holds only tasks, one that holds tasks already (`holdingTasks`), or one
- * made to take tasks that is still empty (`takesTasks`, #1595). An
- * account with neither keeps its default calendar, which is where both
- * Stalwarts put a task when nothing else is chosen; without it that account
- * couldn't take a task at all.
+ * Calendars a task can go into: the user's own lists first, then each writable
+ * shared account's task list(s), or else its default calendar, or else its
+ * first writable one. Feeds, company calendars and calendars that refuse tasks
+ * stay out, except `keepId` so an existing task keeps its current list.
  */
 export function taskTargets(
   calendars: Calendar[],
@@ -102,20 +108,90 @@ export function taskTargets(
   options: { keepId?: string; holdingTasks?: Iterable<string> } = {},
 ): Calendar[] {
   const holding = new Set(options.holdingTasks ?? []);
-  const writable = calendars.filter((c) => !c.isCompany && canCreateEventsIn(c, isSubscriptionCalendar));
-  const lists = writable.filter((c) => c.isTasksOnly || c.takesTasks || holding.has(c.id));
-  const covered = new Set(lists.map(calendarAccountKey));
-  const fallbacks: Calendar[] = [];
+  const writable = calendars.filter((c) => !c.isCompany && !c.refusesTasks && canCreateEventsIn(c, isSubscriptionCalendar));
+  const isTaskList = (c: Calendar) => Boolean(c.isTasksOnly || c.takesTasks || holding.has(c.id));
+
+  const pickForBucket = (bucket: Calendar[]): Calendar[] => {
+    const lists = bucket.filter(isTaskList);
+    if (lists.length > 0) return lists;
+    const fallback = bucket.find((c) => c.isDefault) ?? bucket[0];
+    return fallback ? [fallback] : [];
+  };
+
+  const ownBuckets = new Map<string, Calendar[]>();
+  const sharedBuckets = new Map<string, Calendar[]>();
   for (const cal of writable) {
-    const key = calendarAccountKey(cal);
-    if (covered.has(key) || cal.isShared) continue;
-    const own = writable.filter((c) => calendarAccountKey(c) === key && !c.isShared);
-    const pick = own.find((c) => c.isDefault) ?? own[0];
-    if (pick) fallbacks.push(pick);
-    covered.add(key);
+    if (cal.isShared) {
+      const key = calendarOwnerKey(cal);
+      sharedBuckets.set(key, [...(sharedBuckets.get(key) ?? []), cal]);
+    } else {
+      const key = calendarAccountKey(cal);
+      ownBuckets.set(key, [...(ownBuckets.get(key) ?? []), cal]);
+    }
   }
-  const chosen = new Set([...lists, ...fallbacks].map((c) => c.id));
-  return calendars.filter((c) => chosen.has(c.id) || c.id === options.keepId);
+
+  const chosen: Calendar[] = [];
+  const chosenIds = new Set<string>();
+  const add = (cal: Calendar) => {
+    if (chosenIds.has(cal.id)) return;
+    chosenIds.add(cal.id);
+    chosen.push(cal);
+  };
+
+  for (const bucket of ownBuckets.values()) {
+    for (const cal of pickForBucket(bucket)) add(cal);
+  }
+  for (const bucket of sharedBuckets.values()) {
+    for (const cal of pickForBucket(bucket)) add(cal);
+  }
+  if (options.keepId && !chosenIds.has(options.keepId)) {
+    const kept = calendars.find((c) => c.id === options.keepId);
+    if (kept) add(kept);
+  }
+  return chosen;
+}
+
+/**
+ * Groups task lists for a chooser: the user's own logins first (active login
+ * first, under each account address), then each shared account under its own
+ * address or name. Flat when one login is signed in and no shared list is shown.
+ */
+export function groupTaskCalendars<T extends Pick<Calendar, 'id' | 'localAccountId' | 'isShared' | 'accountId' | 'accountName'>>(
+  calendars: T[],
+  accounts: TargetAccount[],
+  activeAccountId: string | null | undefined,
+  ownFallbackLabel?: string,
+): CalendarGroup<T>[] {
+  const own = calendars.filter((c) => !c.isShared);
+  const shared = calendars.filter((c) => c.isShared);
+  if (shared.length === 0) {
+    return groupCalendarsByAccount(own, accounts, activeAccountId);
+  }
+  const ownGroups = groupCalendarsByAccount(own, accounts, activeAccountId).map((group) => {
+    if (group.label !== null) return group;
+    const account = accounts.find((a) => a.id === (group.key || activeAccountId));
+    const label = accountAddress(account) || group.calendars[0]?.accountName || ownFallbackLabel || null;
+    return { ...group, label };
+  });
+  const byShared = new Map<string, { label: string; calendars: T[] }>();
+  for (const cal of shared) {
+    const key = calendarOwnerKey(cal);
+    const existing = byShared.get(key);
+    if (existing) {
+      existing.calendars.push(cal);
+    } else {
+      byShared.set(key, {
+        label: cal.accountName || cal.accountId || cal.id,
+        calendars: [cal],
+      });
+    }
+  }
+  const sharedGroups: CalendarGroup<T>[] = Array.from(byShared.entries()).map(([key, g]) => ({
+    key,
+    label: g.label,
+    calendars: g.calendars,
+  }));
+  return [...ownGroups, ...sharedGroups];
 }
 
 export interface CalendarGroup<T extends Pick<Calendar, 'localAccountId'> = Calendar> {

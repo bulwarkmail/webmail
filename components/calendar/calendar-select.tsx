@@ -3,7 +3,7 @@
 import { useMemo, type ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useCollectionNames } from "@/hooks/use-collection-names";
-import { disambiguateCalendarLabel, groupCalendarsByAccount, takesEvents } from "@/lib/calendar-targets";
+import { disambiguateCalendarLabel, groupCalendarsByAccount, groupTaskCalendars, takesEvents } from "@/lib/calendar-targets";
 import type { Calendar } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 
@@ -47,16 +47,21 @@ export function CalendarSelect({ id, calendars, value, onChange, className, titl
   const accounts = useAccountStore((s) => s.accounts);
   const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const t = useTranslations("ux_p2_pim_cal");
+  const tCal = useTranslations("calendar");
   const baseLabel = (cal: Calendar) => {
     const name = shownName.calendar(cal);
     return kind === "event" && !takesEvents(cal, calendars) ? t("task_list_not_in_calendar", { name }) : name;
   };
   const label = (cal: Calendar, groupCalendars: readonly Calendar[]) => disambiguateCalendarLabel(
     cal,
-    groupCalendars,
+    kind === "task" ? calendars : groupCalendars,
     (c) => baseLabel(c as Calendar),
     accounts,
     activeAccountId,
+  );
+  const taskGroups = useMemo(
+    () => (kind === "task" ? groupTaskCalendars(calendars, accounts, activeAccountId, tCal("my_calendars")) : null),
+    [kind, calendars, accounts, activeAccountId, tCal],
   );
   return (
     <select
@@ -68,7 +73,15 @@ export function CalendarSelect({ id, calendars, value, onChange, className, titl
       className={className}
       data-testid="calendar-select"
     >
-      <AccountGroupedOptions items={calendars} label={label} />
+      {taskGroups ? taskGroups.map((group) => group.label === null
+        ? group.calendars.map((cal) => <option key={cal.id} value={cal.id}>{label(cal, group.calendars)}</option>)
+        : (
+          <optgroup key={group.key} label={group.label}>
+            {group.calendars.map((cal) => <option key={cal.id} value={cal.id}>{label(cal, group.calendars)}</option>)}
+          </optgroup>
+        )) : (
+          <AccountGroupedOptions items={calendars} label={label} />
+        )}
     </select>
   );
 }

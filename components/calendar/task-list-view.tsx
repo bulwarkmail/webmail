@@ -23,6 +23,7 @@ import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { disambiguateCalendarLabel } from "@/lib/calendar-targets";
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -114,26 +115,25 @@ interface TaskListViewProps extends TaskMenuActions {
 const DEPTH_INDENT = ["ps-4", "ps-10", "ps-16", "ps-[5.5rem]", "ps-28"];
 
 /**
- * Where a new task goes (pim-8): the first task-only list, else the default
- * calendar, else the first one. `calendars` are the ones the user may write.
- * The user's own calendars of the active login come first: a colleague's
- * shared list or another login's is never picked over them.
+ * Where a new task goes: the first task-only list, else the default calendar,
+ * else the first own one. The active login's own calendars come first, then
+ * any other login's own; a shared list is never picked by itself.
  */
 export function defaultTaskList(calendars: Calendar[], activeAccountId?: string | null): Calendar | undefined {
   const pick = (list: Calendar[]) => list.find((c) => c.isTasksOnly) ?? list.find((c) => c.isDefault) ?? list[0];
-  // With several accounts every calendar names its login: the one on screen counts as the user's own (pim-p2-4).
-  const own = (c: Calendar) => !c.isShared && (!c.localAccountId || (!!activeAccountId && c.localAccountId === activeAccountId));
-  return pick(calendars.filter(own)) ?? pick(calendars);
+  const ownActive = (c: Calendar) => !c.isShared && (!c.localAccountId || (!!activeAccountId && c.localAccountId === activeAccountId));
+  return pick(calendars.filter(ownActive)) ?? pick(calendars.filter((c) => !c.isShared));
 }
 
 /**
- * The task lists the tasks view offers (pim-1): every task-only calendar,
- * every calendar that holds a task and every calendar made to take tasks
- * (still empty, #1595), in the calendars' order.
+ * The task lists the tasks view shows in the sidebar: own task-only lists,
+ * own calendars made to take tasks, and any calendar (own or shared) that
+ * already holds a task, in the calendars' order. Empty shared calendars stay
+ * out of the sidebar and are offered in the task form's List field instead.
  */
 export function taskListsOf(calendars: Calendar[], tasks: CalendarTask[]): Calendar[] {
   const holding = new Set(tasks.flatMap((task) => Object.keys(task.calendarIds ?? {})));
-  return calendars.filter((c) => c.isTasksOnly || c.takesTasks || holding.has(c.id));
+  return calendars.filter((c) => (c.isShared ? holding.has(c.id) : (c.isTasksOnly || c.takesTasks || holding.has(c.id))));
 }
 
 /**
@@ -299,6 +299,17 @@ export function TaskListView({
   const serverUrl = useAuthStore((s) => s.serverUrl);
   const accountClients = useTaskStore((s) => s.accountClients);
   const savedAccounts = useAccountStore((s) => s.accounts);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
+  const calendarLabel = useCallback(
+    (cal: Calendar) => disambiguateCalendarLabel(
+      cal,
+      calendars,
+      (c) => shownName.calendar(c as Calendar),
+      savedAccounts,
+      activeAccountId,
+    ),
+    [calendars, shownName, savedAccounts, activeAccountId],
+  );
   const browserOffline = useOfflineStore((s) => s.browserOffline);
   const startedOffline = useOfflineStore((s) => s.startedOffline);
   const downServers = useOfflineStore((s) => s.downServers);
@@ -751,7 +762,7 @@ export function TaskListView({
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: paint(section.calendar.color || "#3b82f6") }}
               />
-              <span className="truncate">{shownName.calendar(section.calendar)}</span>
+              <span className="truncate">{calendarLabel(section.calendar)}</span>
             </div>
           )}
           <div className="divide-y divide-border">
@@ -827,7 +838,7 @@ export function TaskListView({
                         {cal && !showHeaders && (
                           <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
-                            {shownName.calendar(cal)}
+                            {calendarLabel(cal)}
                           </span>
                         )}
                       </span>

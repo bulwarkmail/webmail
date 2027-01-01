@@ -20,6 +20,7 @@ import { serverKey, useOfflineStore } from '@/lib/offline/state';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast, useToastStore } from '@/stores/toast-store';
+import { onDuplicateCalendarIdsChanged, withoutDuplicateCalendarEvents } from '@/stores/calendar/slices/calendar-list';
 
 export interface TaskOfflineCheckState {
   browserOffline: boolean;
@@ -251,7 +252,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     setHere({ isLoading: true, loads: get().loads + 1, error: null });
     try {
       const accounts = get().accountClients;
-      const tasks = accounts
+      const loadedTasks = accounts
         ? (await Promise.all(accounts.map(async (a) => {
             const own = calendarIds
               ?.map(splitLoginId)
@@ -262,6 +263,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
             return list.map((task) => prefixTask(task, a.localAccountId));
           }))).flat()
         : await client.getCalendarTasks(calendarIds);
+      const tasks = accounts ? withoutDuplicateCalendarEvents(loadedTasks) : loadedTasks;
       // A fetch started later (or a switch/sign-out) decides the list.
       if (!stillCurrent()) return;
       debug.log('tasks', 'TaskStore/fetchTasks received', tasks.length, 'tasks');
@@ -736,6 +738,13 @@ export function forgetLoginTasks(localAccountId: string): void {
   if (!useTaskStore.getState().tasks.some(ofLogin)) return;
   useTaskStore.setState((s) => ({ tasks: s.tasks.filter((task) => !ofLogin(task)) }));
 }
+
+onDuplicateCalendarIdsChanged(() => {
+  const { accountClients, tasks } = useTaskStore.getState();
+  if (!accountClients || tasks.length === 0) return;
+  const deduped = withoutDuplicateCalendarEvents(tasks);
+  if (deduped.length !== tasks.length) useTaskStore.setState({ tasks: deduped });
+});
 
 registerAccountStore('task', {
   clear: () => useTaskStore.getState().clearTasks(),

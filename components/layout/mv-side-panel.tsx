@@ -16,7 +16,10 @@ import {
 } from "@/components/icons";
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
+import { useAccountStore } from "@/stores/account-store";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { defaultTaskList } from "@/components/calendar/task-list-view";
+import { taskTargets } from "@/lib/calendar-targets";
 import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -480,7 +483,9 @@ function TasksPanel({ onClose }: { onClose?: () => void }) {
   const t = useTranslations("sidebar");
   const tCal = useTranslations("calendar");
   const client = useAuthStore((s) => s.client);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const calendars = useCalendarStore((s) => s.calendars);
+  const isSubscriptionCalendar = useCalendarStore((s) => s.isSubscriptionCalendar);
   const fetchCalendars = useCalendarStore((s) => s.fetchCalendars);
   const createTask = useTaskStore((s) => s.createTask);
   const describeError = useCalendarErrorMessage();
@@ -490,7 +495,10 @@ function TasksPanel({ onClose }: { onClose?: () => void }) {
     if (client && calendars.length === 0) void fetchCalendars(client);
   }, [client, calendars.length, fetchCalendars]);
 
-  const taskCalendar = calendars.find((c) => c.isTasksOnly) ?? calendars[0];
+  const taskCalendar = useMemo(
+    () => defaultTaskList(taskTargets(calendars, isSubscriptionCalendar), activeAccountId),
+    [calendars, isSubscriptionCalendar, activeAccountId],
+  );
 
   return (
     <>

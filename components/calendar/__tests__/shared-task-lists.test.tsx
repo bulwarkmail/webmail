@@ -1,0 +1,404 @@
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Calendar, CalendarTask } from '@/lib/jmap/types';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import {
+  disambiguateCalendarLabel,
+  eventTargets,
+  groupTaskCalendars,
+  takesEvents,
+  taskTargets,
+} from '@/lib/calendar-targets';
+import { parseCalendarCollectionComponents, davComponentsFor } from '@/lib/webdav/calendar-collection';
+import { JMAPClient } from '@/lib/jmap/client';
+import * as webdav from '@/lib/webdav/calendar-collection';
+import { TaskModal } from '../task-modal';
+import { CalendarSidebarPanel } from '../calendar-sidebar-panel';
+import { TaskListView, defaultTaskList, taskListsOf } from '../task-list-view';
+import { useAccountStore } from '@/stores/account-store';
+import { useCalendarStore } from '@/stores/calendar-store';
+import { useSettingsStore } from '@/stores/settings-store';
+import { useTaskStore } from '@/stores/task-store';
+import { setClientLookup } from '@/stores/client-registry';
+
+const writeAll = {
+  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
+  mayUpdatePrivate: true, mayRSVP: true, mayShare: false, mayDelete: false,
+};
+const writeOwn = {
+  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: false, mayWriteOwn: true,
+  mayUpdatePrivate: false, mayRSVP: true, mayShare: false, mayDelete: false,
+};
+const readOnly = {
+  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: false, mayWriteOwn: false,
+  mayUpdatePrivate: false, mayRSVP: false, mayShare: false, mayDelete: false,
+};
+
+function makeCal(overrides: Partial<Calendar> & { id: string; name: string }): Calendar {
+  return {
+    color: '#3b82f6',
+    sortOrder: 0,
+    isSubscribed: true,
+    isVisible: true,
+    isDefault: false,
+    includeInAvailability: 'all',
+    defaultAlertsWithTime: null,
+    defaultAlertsWithoutTime: null,
+    timeZone: null,
+    shareWith: null,
+    myRights: writeAll,
+    isShared: false,
+    ...overrides,
+  } as Calendar;
+}
+
+function makeTask(id: string, calendarId: string, extra: Partial<CalendarTask> = {}): CalendarTask {
+  return {
+    id,
+    uid: `uid-${id}`,
+    '@type': 'Task',
+    calendarIds: { [calendarId]: true },
+    title: `Task ${id}`,
+    description: '',
+    due: null,
+    start: null,
+    duration: null,
+    timeZone: null,
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 0,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: null,
+    updated: '2026-11-01T00:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: null,
+    ...extra,
+  } as CalendarTask;
+}
+
+function groupsOf(select: HTMLElement): Array<{ label: string; options: string[] }> {
+  return Array.from(select.querySelectorAll('optgroup')).map((g) => ({
+    label: g.getAttribute('label') ?? '',
+    options: Array.from(g.querySelectorAll('option')).map((o) => o.textContent ?? ''),
+  }));
+}
+
+beforeEach(() => {
+  useAccountStore.setState({
+    accounts: [
+      { id: 'login-carol', email: 'carol@example.org', username: 'carol@example.org', displayName: 'Carol', label: 'Carol' },
+    ] as never,
+    activeAccountId: 'login-carol',
+  });
+  useCalendarStore.setState({ calendars: [], selectedCalendarIds: [], hiddenTaskListIds: [], viewMode: 'tasks' } as never);
+  useSettingsStore.setState({ enableCalendarTasks: true, showTasksOnCalendar: true } as never);
+  useTaskStore.setState({ tasks: [], accountClients: null } as never);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setClientLookup(() => undefined);
+  useAccountStore.setState({ accounts: [], activeAccountId: null });
+  useTaskStore.setState({ tasks: [], accountClients: null } as never);
+});
+
+describe('taskTargets with shared accounts', () => {
+  it('offers own lists first, then per writable shared account its task lists, default calendar, or first writable', () => {
+    const ownDefault = makeCal({ id: 'b', name: 'Stalwart Calendar (carol@example.org)', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const teamDefault = makeCal({ id: 'f:b', originalId: 'b', name: 'Stalwart Calendar (team@example.org)', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const teamSecond = makeCal({ id: 'f:c', originalId: 'c', name: 'Releases', isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const aliceDefault = makeCal({ id: 'a:b', originalId: 'b', name: 'Calendar', isDefault: true, isShared: true, accountId: 'a', accountName: 'alice@example.org' });
+    const aliceTodo = makeCal({ id: 'a:t', originalId: 't', name: 'Alice Todos', isTasksOnly: true, refusesEvents: true, isShared: true, accountId: 'a', accountName: 'alice@example.org' });
+    const bobFirst = makeCal({ id: 'bob:p', originalId: 'p', name: 'Project', isShared: true, accountId: 'bob', accountName: 'bob@example.org', myRights: writeOwn });
+    const bobSecond = makeCal({ id: 'bob:q', originalId: 'q', name: 'Later', isShared: true, accountId: 'bob', accountName: 'bob@example.org', myRights: writeAll });
+
+    // Even when shared calendars appear earlier in the array, own lists come first.
+    const result = taskTargets([teamSecond, teamDefault, aliceDefault, aliceTodo, bobFirst, bobSecond, ownDefault]);
+    expect(result.map((c) => c.id)).toEqual(['b', 'f:b', 'a:t', 'bob:p']);
+  });
+
+  it('excludes read-only shares, subscriptions, company calendars and calendars that refuse tasks', () => {
+    const ownEventsOnly = makeCal({ id: 'ev-own', name: 'Own EventsOnly', isDefault: true, refusesTasks: true });
+    const own = makeCal({ id: 'b', name: 'Calendar' });
+    const sharedReadOnly = makeCal({ id: 'ro:b', name: 'ReadOnly', isShared: true, accountId: 'ro', accountName: 'ro@example.org', myRights: readOnly });
+    const sharedEventsOnly = makeCal({ id: 'ev:b', name: 'EventsOnly', isShared: true, accountId: 'ev', accountName: 'ev@example.org', refusesTasks: true });
+    const sharedFeed = makeCal({ id: 'feed:b', name: 'Feed', isShared: true, accountId: 'feed', accountName: 'feed@example.org' });
+    const company = makeCal({ id: 'co:b', name: 'Holidays', isCompany: true });
+
+    const result = taskTargets([ownEventsOnly, own, sharedReadOnly, sharedEventsOnly, sharedFeed, company], (id) => id === 'feed:b');
+    expect(result.map((c) => c.id)).toEqual(['b']);
+  });
+
+  it('keeps the user own fallback even when a shared calendar already holds tasks', () => {
+    const own = makeCal({ id: 'b', name: 'Calendar', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const team = makeCal({ id: 'f:b', originalId: 'b', name: 'Stalwart Calendar (team@example.org)', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+
+    const result = taskTargets([own, team], undefined, { holdingTasks: ['f:b'] });
+    expect(result.map((c) => c.id)).toEqual(['b', 'f:b']);
+  });
+});
+
+describe('TaskModal List field and preset', () => {
+  it('groups own and shared lists under their account addresses, disambiguates duplicate Calendar names, and presets own list', () => {
+    const own = makeCal({ id: 'b', name: 'Calendar', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const team = makeCal({ id: 'f:b', originalId: 'b', name: 'Calendar', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+
+    render(<TaskModal calendars={[team, own]} onSave={vi.fn()} onClose={vi.fn()} />);
+    const select = screen.getByLabelText('task_list_label') as HTMLSelectElement;
+    expect(groupsOf(select)).toEqual([
+      { label: 'carol@example.org', options: ['Calendar (carol@example.org)'] },
+      { label: 'team@example.org', options: ['Calendar (team@example.org)'] },
+    ]);
+    expect(select.value).toBe('b');
+  });
+
+  it('switches scope to all and disables single-occurrence scope when moving a recurring task to a shared list', () => {
+    const own = makeCal({ id: 'b', name: 'Stalwart Calendar (carol@example.org)', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const team = makeCal({ id: 'f:b', originalId: 'b', name: 'Stalwart Calendar (team@example.org)', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const recurring = makeTask('t1', 'b', {
+      due: '2026-11-10',
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' } as never],
+    });
+
+    render(<TaskModal task={recurring} calendars={[own, team]} onSave={vi.fn()} onClose={vi.fn()} />);
+    const select = screen.getByLabelText('task_list_label') as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'f:b' } });
+
+    const scopeGroup = screen.getByTestId('series-scope');
+    const radios = Array.from(scopeGroup.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(radios.find((r) => r.value === 'this')?.disabled).toBe(true);
+    expect(radios.find((r) => r.value === 'all')?.checked).toBe(true);
+  });
+});
+
+describe('calm Tasks sidebar with shared lists', () => {
+  const client = { getAccountId: () => 'e' } as unknown as IJMAPClient;
+
+  it('keeps empty shared calendars (even VTODO-only ones) out of the sidebar and shows them under their owner heading once they hold a task', () => {
+    const own = makeCal({ id: 'b', name: 'Stalwart Calendar (carol@example.org)', isDefault: true, isTasksOnly: true, accountId: 'e', accountName: 'carol@example.org' });
+    const teamEmpty = makeCal({ id: 'f:b', originalId: 'b', name: 'Stalwart Calendar (team@example.org)', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const aliceTodoEmpty = makeCal({ id: 'a:t', originalId: 't', name: 'Alice Todos', isTasksOnly: true, refusesEvents: true, isShared: true, accountId: 'a', accountName: 'alice@example.org' });
+
+    expect(taskListsOf([own, teamEmpty, aliceTodoEmpty], []).map((c) => c.id)).toEqual(['b']);
+
+    const { rerender } = render(
+      <CalendarSidebarPanel calendars={[own, teamEmpty, aliceTodoEmpty]} selectedCalendarIds={[]} onToggleVisibility={vi.fn()} client={client} />,
+    );
+    const section = screen.getByTestId('task-lists-section');
+    expect(within(section).queryByText('team@example.org')).toBeNull();
+
+    // First task created in team: appears in the sidebar at once under team@example.org.
+    useTaskStore.setState({ tasks: [makeTask('f:t1', 'f:b', { isShared: true, accountId: 'f' })] } as never);
+    rerender(
+      <CalendarSidebarPanel calendars={[own, teamEmpty, aliceTodoEmpty]} selectedCalendarIds={[]} onToggleVisibility={vi.fn()} client={client} />,
+    );
+    expect(within(section).getByText('team@example.org')).toBeInTheDocument();
+    expect(within(section).getAllByTestId('task-list-item')).toHaveLength(2);
+  });
+});
+
+describe('event form trap: shared calendar whose first entry is a task', () => {
+  it('keeps a shared default calendar usable for events while holding only tasks, but excludes a shared VTODO-only calendar', () => {
+    const own = makeCal({ id: 'b', name: 'Calendar', isDefault: true });
+    const teamDefaultOnlyTasks = makeCal({ id: 'f:b', originalId: 'b', name: 'Team', isDefault: true, isShared: true, isTasksOnly: true, accountId: 'f', accountName: 'team@example.org' });
+    const aliceOnlyNonDefault = makeCal({ id: 'a:p', originalId: 'p', name: 'Project', isDefault: false, isShared: true, isTasksOnly: true, accountId: 'a', accountName: 'alice@example.org' });
+    const bobVtodoOnly = makeCal({ id: 'bob:t', originalId: 't', name: 'Bob Todos', isShared: true, isTasksOnly: true, refusesEvents: true, accountId: 'bob', accountName: 'bob@example.org' });
+
+    const all = [own, teamDefaultOnlyTasks, aliceOnlyNonDefault, bobVtodoOnly];
+    expect(takesEvents(teamDefaultOnlyTasks, all)).toBe(true);
+    expect(takesEvents(aliceOnlyNonDefault, all)).toBe(true);
+    expect(takesEvents(bobVtodoOnly, all)).toBe(false);
+    expect(eventTargets(all).map((c) => c.id)).toEqual(['b', 'f:b', 'a:p']);
+  });
+});
+
+describe('CalDAV component sets for shared accounts', () => {
+  it('classifies shared VEVENT-only as refusesTasks and shared VTODO-only as isTasksOnly + refusesEvents without clashing with own home', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<D:multistatus xmlns:D="DAV:" xmlns:A="urn:ietf:params:xml:ns:caldav">
+  <D:response><D:href>/dav/cal/carol%40example.org/default/</D:href><D:propstat><D:prop>
+    <D:displayname>Stalwart Calendar (carol@example.org)</D:displayname>
+    <D:resourcetype><D:collection/><A:calendar/></D:resourcetype>
+    <A:supported-calendar-component-set><A:comp name="VEVENT"/><A:comp name="VTODO"/></A:supported-calendar-component-set>
+  </D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
+  <D:response><D:href>/dav/cal/alice%40example.org/ev-only/</D:href><D:propstat><D:prop>
+    <D:displayname>Meetings Only</D:displayname>
+    <D:resourcetype><D:collection/><A:calendar/></D:resourcetype>
+    <A:supported-calendar-component-set><A:comp name="VEVENT"/></A:supported-calendar-component-set>
+  </D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
+  <D:response><D:href>/dav/cal/alice%40example.org/todo-only/</D:href><D:propstat><D:prop>
+    <D:displayname>Shared Todos</D:displayname>
+    <D:resourcetype><D:collection/><A:calendar/></D:resourcetype>
+    <A:supported-calendar-component-set><A:comp name="VTODO"/></A:supported-calendar-component-set>
+  </D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>
+</D:multistatus>`;
+
+    const parsed = parseCalendarCollectionComponents(xml, 'https://mail.example.org/dav/cal/carol%40example.org/');
+    expect(davComponentsFor({ id: 'g', name: 'Meetings Only' }, parsed, [{ name: 'Meetings Only' }], 'alice@example.org')).toEqual(['VEVENT']);
+    expect(davComponentsFor({ id: 'h', name: 'Shared Todos' }, parsed, [{ name: 'Shared Todos' }], 'alice@example.org')).toEqual(['VTODO']);
+    expect(davComponentsFor({ id: 'g', name: 'Meetings Only' }, parsed, [{ name: 'Meetings Only' }])).toBeUndefined();
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({
+      capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:calendars': {} },
+      accounts: {
+        e: { name: 'carol@example.org', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+        c: { name: 'alice@example.org', isPersonal: false, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+      },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'e', 'urn:ietf:params:jmap:calendars': 'e' },
+      apiUrl: 'https://mail.example.org/jmap/',
+      downloadUrl: '', uploadUrl: '', eventSourceUrl: '',
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+
+    const client = new JMAPClient('https://mail.example.org', 'carol@example.org', 'pw');
+    await client.connect();
+    fetchSpy.mockReset();
+    fetchSpy.mockImplementation(async (_url, init) => {
+      const [[method, args, tag]] = JSON.parse(String(init?.body ?? '{}')).methodCalls;
+      if (method === 'Calendar/get') {
+        const list = args.accountId === 'e'
+          ? [{ id: 'b', name: 'Stalwart Calendar (carol@example.org)', isDefault: true }]
+          : [{ id: 'g', name: 'Meetings Only' }, { id: 'h', name: 'Shared Todos' }];
+        return new Response(JSON.stringify({ methodResponses: [['Calendar/get', { list }, tag]] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ methodResponses: [[method, { ids: [], list: [] }, tag]] }), { status: 200 });
+    });
+    vi.spyOn(webdav, 'fetchCalendarCollectionComponents').mockResolvedValue(parsed);
+
+    const cals = await client.getAllCalendars();
+    const byId = Object.fromEntries(cals.map((c) => [c.id, c]));
+    expect(byId['c:g']).toMatchObject({ refusesTasks: true, isTasksOnly: false });
+    expect(byId['c:h']).toMatchObject({ isTasksOnly: true, refusesEvents: true });
+    expect(byId['b']).toMatchObject({ isTasksOnly: false });
+    expect(byId['b'].refusesTasks).toBeUndefined();
+    client.disconnect();
+  });
+});
+
+describe('two logins with identical JMAP account ids never mix', () => {
+  it('keeps targets, grouping, disambiguation, and task mutations isolated per login and shared account', async () => {
+    const accounts = [
+      { id: 'login-a', email: 'carol@alpha.example', username: 'carol@alpha.example' },
+      { id: 'login-b', email: 'carol@beta.example', username: 'carol@beta.example' },
+    ];
+    useAccountStore.setState({ accounts: accounts as never, activeAccountId: 'login-a' });
+
+    // Both servers hand out accountId "e" for own and "f" for their team group.
+    const aOwn = makeCal({ id: 'login-a::b', originalId: 'b', name: 'Calendar', isDefault: true, localAccountId: 'login-a', accountId: 'e', accountName: 'carol@alpha.example' });
+    const aTeam = makeCal({ id: 'login-a::f:b', originalId: 'b', name: 'Calendar', isDefault: true, isShared: true, localAccountId: 'login-a', accountId: 'f', accountName: 'team@alpha.example' });
+    const bOwn = makeCal({ id: 'login-b::b', originalId: 'b', name: 'Calendar', isDefault: true, localAccountId: 'login-b', accountId: 'e', accountName: 'carol@beta.example' });
+    const bTeam = makeCal({ id: 'login-b::f:b', originalId: 'b', name: 'Calendar', isDefault: true, isShared: true, localAccountId: 'login-b', accountId: 'f', accountName: 'team@beta.example' });
+
+    const targets = taskTargets([aOwn, aTeam, bOwn, bTeam]);
+    expect(targets.map((c) => c.id)).toEqual(['login-a::b', 'login-b::b', 'login-a::f:b', 'login-b::f:b']);
+
+    const groups = groupTaskCalendars(targets, accounts, 'login-a');
+    expect(groups.map((g) => g.label)).toEqual(['carol@alpha.example', 'carol@beta.example', 'team@alpha.example', 'team@beta.example']);
+    expect(targets.map((c) => disambiguateCalendarLabel(c, targets, (x) => (x as Calendar).name, accounts, 'login-a'))).toEqual([
+      'Calendar (carol@alpha.example)',
+      'Calendar (carol@beta.example)',
+      'Calendar (team@alpha.example)',
+      'Calendar (team@beta.example)',
+    ]);
+    expect(defaultTaskList(targets, 'login-a')?.id).toBe('login-a::b');
+    expect(defaultTaskList(targets, 'login-b')?.id).toBe('login-b::b');
+
+    const makeClient = (tag: string) => ({
+      getCalendarsAccountId: () => 'e',
+      getServerUrl: () => `https://${tag}.example`,
+      getUsername: () => `carol@${tag}.example`,
+      createCalendarTask: vi.fn(async (t: Partial<CalendarTask>) => makeTask('f:created', 'f:b', { ...t, id: 'f:created', calendarIds: t.calendarIds ?? { 'f:b': true }, isShared: true, accountId: 'f' })),
+      updateCalendarTask: vi.fn(async (id: string) => id),
+      deleteCalendarTask: vi.fn(async () => undefined),
+      batchSetTaskSortOrder: vi.fn(async () => undefined),
+    });
+    const clientA = makeClient('alpha');
+    const clientB = makeClient('beta');
+    setClientLookup((id) => (id === 'login-a' ? clientA : id === 'login-b' ? clientB : undefined) as unknown as IJMAPClient | undefined);
+
+    const created = await useTaskStore.getState().createTask(clientA as unknown as IJMAPClient, {
+      title: 'Beta team task',
+      calendarIds: { 'login-b::f:b': true },
+    });
+    expect(created?.id).toBe('login-b::f:created');
+    expect(clientB.createCalendarTask).toHaveBeenCalledTimes(1);
+    expect(clientB.createCalendarTask).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { 'f:b': true } }));
+    expect(clientA.createCalendarTask).not.toHaveBeenCalled();
+
+    await useTaskStore.getState().updateTask(clientA as unknown as IJMAPClient, 'login-b::f:created', { title: 'Edited' });
+    expect(clientB.updateCalendarTask).toHaveBeenCalledWith('f:created', { title: 'Edited' });
+    expect(clientA.updateCalendarTask).not.toHaveBeenCalled();
+
+    await useTaskStore.getState().toggleTaskComplete(clientA as unknown as IJMAPClient, useTaskStore.getState().tasks[0]);
+    expect(clientB.updateCalendarTask).toHaveBeenCalledWith('f:created', { progress: 'completed' });
+    expect(clientA.updateCalendarTask).not.toHaveBeenCalled();
+
+    await useTaskStore.getState().reorderTasks(clientA as unknown as IJMAPClient, [
+      { id: 'login-b::f:created', beforeOrder: null, afterOrder: 65536 },
+    ]);
+    expect(clientB.batchSetTaskSortOrder).toHaveBeenCalledWith([{ id: 'f:created', sortOrder: 65536 }]);
+    expect(clientA.batchSetTaskSortOrder).not.toHaveBeenCalled();
+
+    await useTaskStore.getState().deleteTask(clientA as unknown as IJMAPClient, 'login-b::f:created');
+    expect(clientB.deleteCalendarTask).toHaveBeenCalledWith('f:created');
+    expect(clientA.deleteCalendarTask).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates shared calendar tasks when two logins on the same server see the same shared group calendar', async () => {
+    const sharedCal = makeCal({ id: 'f:b', originalId: 'b', name: 'Stalwart Calendar (team@example.org)', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const sharedTask = makeTask('f:t1', 'f:b', { isShared: true, accountId: 'f', title: 'Shared item' });
+    const makeSameServerClient = (user: string, ownAcc: string) => ({
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => user,
+      getAccountId: () => ownAcc,
+      getCalendarsAccountId: () => ownAcc,
+      getAllCalendarsWithFailures: vi.fn(async () => ({
+        calendars: [makeCal({ id: 'b', originalId: 'b', name: 'Calendar', isDefault: true, accountId: ownAcc, accountName: user }), sharedCal],
+        failedAccountIds: [],
+      })),
+      getCalendarTasks: vi.fn(async () => [sharedTask]),
+    });
+    const carolClient = makeSameServerClient('carol@example.org', 'e') as unknown as IJMAPClient;
+    const bobClient = makeSameServerClient('bob@example.org', 'd') as unknown as IJMAPClient;
+    const accounts = [
+      { localAccountId: 'login-carol', client: carolClient },
+      { localAccountId: 'login-bob', client: bobClient },
+    ];
+
+    useTaskStore.getState().setAccountClients(accounts);
+    await useCalendarStore.getState().fetchAllAccountsCalendars(accounts, 'login-carol');
+    await useTaskStore.getState().fetchTasks(carolClient);
+
+    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-carol::f:t1']);
+  });
+});
+
+describe('TaskContextMenu Move to list with shared accounts', () => {
+  it('groups own and shared move targets and disambiguates duplicate names', () => {
+    const own = makeCal({ id: 'b', name: 'Work', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const shared = makeCal({ id: 'f:b', originalId: 'b', name: 'Work', isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const task = makeTask('t1', 'b', { title: 'Move me' });
+    const onMoveTask = vi.fn();
+
+    render(
+      <TaskListView
+        tasks={[task]}
+        calendars={[own, shared]}
+        moveLists={[own, shared]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onMoveTask={onMoveTask}
+      />,
+    );
+
+    fireEvent.contextMenu(screen.getByText('Move me'));
+    fireEvent.click(screen.getByTestId('task-menu-move'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work (team@example.org)' }));
+    expect(onMoveTask).toHaveBeenCalledWith(task, 'f:b');
+  });
+});

@@ -38,9 +38,17 @@ import { markServerRefusal } from "./calendar-move-error";
 import type { IJMAPClient } from "./client-interface";
 import { isAbort } from "@/lib/error-message";
 
-/** What Calendar/get can't say about a calendar: whether it holds only tasks, and whether it could take an event. */
-function taskFlags(tasksOnly: Map<string, boolean>, id: string): Pick<Calendar, 'isTasksOnly' | 'refusesEvents'> {
-  return { isTasksOnly: tasksOnly.has(id), ...(tasksOnly.get(id) ? { refusesEvents: true } : {}) };
+/** What Calendar/get can't say about a calendar: whether it holds only tasks, refuses events, or refuses tasks. */
+function taskFlags(
+  tasksOnly: Map<string, boolean>,
+  refusesTasks: Set<string>,
+  id: string,
+): Pick<Calendar, 'isTasksOnly' | 'refusesEvents' | 'refusesTasks'> {
+  return {
+    isTasksOnly: tasksOnly.has(id),
+    ...(tasksOnly.get(id) ? { refusesEvents: true } : {}),
+    ...(refusesTasks.has(id) ? { refusesTasks: true } : {}),
+  };
 }
 
 /**
@@ -251,8 +259,8 @@ export class CalendarSteps {
       const calendarResult = resultOf(answerAt(response), "Calendar/get");
       if (calendarResult) {
         const calendars = (calendarResult.list || []) as Calendar[];
-        const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, calendars);
-        return calendars.map((cal) => ({ ...cal, ...taskFlags(tasksOnly, cal.id) }));
+        const { tasksOnly, refusesTasks } = await this.#getCalendarComponentFlags(accountId, calendars);
+        return calendars.map((cal) => ({ ...cal, ...taskFlags(tasksOnly, refusesTasks, cal.id) }));
       }
       return [];
     } catch (error) {
@@ -277,31 +285,36 @@ export class CalendarSteps {
    * visible unless a CalDAV collection explicitly supports only VTODO; those
    * are the ones marked true, since they can't take an event either.
    */
-  async #getTasksOnlyCalendarIds(
+  async #getCalendarComponentFlags(
     accountId: string,
     rawCalendarsOrIds: Array<{ id: string; name?: string }> | string[],
     cachedDavComponents?: Record<string, CalendarComponentType[]>,
     background = false,
-  ): Promise<Map<string, boolean>> {
+  ): Promise<{ tasksOnly: Map<string, boolean>; refusesTasks: Set<string> }> {
     const rawCalendarIds = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? c : c.id));
-    if (rawCalendarIds.length === 0) return new Map();
+    if (rawCalendarIds.length === 0) return { tasksOnly: new Map(), refusesTasks: new Set() };
 
     const tasksOnly = new Map<string, boolean>();
+    const refusesTasks = new Set<string>();
     const calendarsToScan: string[] = [];
 
     try {
-      // The PROPFIND reads the login's own calendar home, so it says nothing
-      // about the calendars of an account shared with the login.
       const ownAccount = accountId === this.c.api.getCalendarsAccountId();
-      const davComponents = ownAccount
-        ? cachedDavComponents ?? await fetchCalendarCollectionComponents(getAccountSlotHeadersFor(this.c.username, this.c.serverUrl))
-        : {};
+      const ownerName = ownAccount ? undefined : this.c.accounts[accountId]?.name;
+      const davComponents = cachedDavComponents
+        ?? (ownAccount || ownerName
+          ? await fetchCalendarCollectionComponents(getAccountSlotHeadersFor(this.c.username, this.c.serverUrl))
+          : {});
       const named = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? { id: c } : { id: c.id, name: c.name }));
       for (const cal of named) {
         const id = cal.id;
-        const comps = davComponentsFor(cal, davComponents, named);
+        const comps = ownAccount
+          ? davComponentsFor(cal, davComponents, named)
+          : (ownerName ? davComponentsFor(cal, davComponents, named, ownerName) : undefined);
         if (comps && comps.includes('VTODO') && !comps.includes('VEVENT')) {
           tasksOnly.set(id, true);
+        } else if (comps && comps.includes('VEVENT') && !comps.includes('VTODO')) {
+          refusesTasks.add(id);
         } else {
           calendarsToScan.push(id);
         }
@@ -310,7 +323,7 @@ export class CalendarSteps {
       calendarsToScan.push(...rawCalendarIds);
     }
 
-    if (calendarsToScan.length === 0) return tasksOnly;
+    if (calendarsToScan.length === 0) return { tasksOnly, refusesTasks };
 
     const QUERY_PAGE = 200;
     const MAX_SCAN_PER_CALENDAR = 5000; // safety bound; beyond this we fail open
@@ -372,7 +385,7 @@ export class CalendarSteps {
                 }),
                 { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
               );
-              if (!scanned) return new Map();
+              if (!scanned) return { tasksOnly: new Map(), refusesTasks };
               for (const obj of scanned.list || []) {
                 if (obj.id) objectMap.set(obj.id, obj);
               }
@@ -405,7 +418,7 @@ export class CalendarSteps {
               }),
               { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
             );
-            if (!scanned) return new Map(); // fail open
+            if (!scanned) return { tasksOnly: new Map(), refusesTasks }; // fail open
             for (const obj of scanned.list || []) {
               if (obj.id) objectMap.set(obj.id, obj);
             }
@@ -435,9 +448,9 @@ export class CalendarSteps {
         pending = next;
       }
 
-      return tasksOnly;
+      return { tasksOnly, refusesTasks };
     } catch {
-      return new Map(); // fail open
+      return { tasksOnly: new Map(), refusesTasks }; // fail open
     }
   }
   async getAllCalendars(): Promise<Calendar[]> {
@@ -486,7 +499,7 @@ export class CalendarSteps {
 
         const rawCalendars = (result.list || []) as Calendar[];
         const cachedDavComponents = await davComponentsPromise;
-        const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, rawCalendars, cachedDavComponents, options?.background);
+        const { tasksOnly, refusesTasks } = await this.#getCalendarComponentFlags(accountId, rawCalendars, cachedDavComponents, options?.background);
         return rawCalendars.map((cal) => ({
           ...cal,
           id: isPrimary ? cal.id : scopedId(accountId, cal.id),
@@ -494,7 +507,7 @@ export class CalendarSteps {
           accountId,
           accountName: account?.name || (isPrimary ? this.c.username : accountId),
           isShared: !isPrimary,
-          ...taskFlags(tasksOnly, cal.id),
+          ...taskFlags(tasksOnly, refusesTasks, cal.id),
         }));
       } catch (error) {
         if (isPrimary) throw error;
@@ -616,10 +629,12 @@ export class CalendarSteps {
         updates[key] = value;
       }
     }
-    if (Object.keys(updates).length === 0) return found;
+    const componentFlags: Partial<Calendar> = !componentSet.includes('VTODO') ? { refusesTasks: true } : {};
+    if (Object.keys(updates).length === 0) return { ...found, ...componentFlags };
 
     await this.updateCalendar(found.id, updates as Partial<Calendar>, accountId);
-    return (await this.#getCalendarById(accountId, found.id).catch(() => null)) ?? { ...found, ...updates } as Calendar;
+    const readBack = await this.#getCalendarById(accountId, found.id).catch(() => null);
+    return { ...(readBack ?? { ...found, ...updates }), ...componentFlags } as Calendar;
   }
   async updateCalendar(calendarId: string, updates: Partial<Calendar>, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();

@@ -206,7 +206,7 @@ function useTaskFields({
   // A new subtask goes into its parent's list.
   const newParent = task ? null : parentTask ?? null;
   const parentCalendarId = newParent ? Object.keys(newParent.calendarIds ?? {})[0] : undefined;
-  const defaultCalendarId = parentCalendarId ?? defaultTaskList(writableCalendars, activeLocalAccountId)?.id ?? calendars[0]?.id ?? "";
+  const defaultCalendarId = parentCalendarId ?? defaultTaskList(writableCalendars, activeLocalAccountId)?.id ?? writableCalendars[0]?.id ?? calendars[0]?.id ?? "";
   // The task this one is a subtask of: the one it is made under, or the one its relatedTo names.
   const shownParent = useMemo(() => newParent ?? (task ? findParentTask(task, tasks) : null), [newParent, task, tasks]);
 
@@ -228,8 +228,17 @@ function useTaskFields({
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
   const [calendarId, setCalendarId] = useState(taskCalendarId ?? defaultCalendarId);
-  // A task already in a read-only calendar keeps it listed.
-  const calendarOptions = calendars.filter((c) => c.id === calendarId || c.id === taskCalendarId || writableCalendars.includes(c));
+  // Keep writable lists in their own-first order; a task in a read-only calendar keeps it listed.
+  const calendarOptions = useMemo(() => {
+    const opts = [...writableCalendars];
+    for (const keep of [taskCalendarId, calendarId]) {
+      if (keep && !opts.some((c) => c.id === keep)) {
+        const found = calendars.find((c) => c.id === keep);
+        if (found) opts.push(found);
+      }
+    }
+    return opts;
+  }, [writableCalendars, taskCalendarId, calendarId, calendars]);
 
   const recurrenceField = useRecurrenceField(task?.recurrenceRules?.[0]);
   const {
@@ -244,8 +253,14 @@ function useTaskFields({
   const [alertTouched, setAlertTouched] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Which occurrences of a series Save changes.
+  // Which occurrences of a series Save changes. Moving to another list cannot
+  // apply to a single occurrence, so switch to "all" when the list changes.
   const [scope, setScope] = useState<RecurrenceEditScope>("this");
+  const listChanged = !!task && calendarId !== taskCalendarId;
+  const disabledScopes: RecurrenceEditScope[] | undefined = listChanged ? ["this"] : undefined;
+  useEffect(() => {
+    if (listChanged && scope === "this") setScope("all");
+  }, [listChanged, scope]);
   // What the form holds against what it opened with. The page keeps it, for
   // the Undo of a close that drops it.
   const fields = useMemo<TaskFormDraft["fields"]>(
@@ -288,7 +303,7 @@ function useTaskFields({
     calendarOptions, recurrenceField, recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave,
     handleRecurrenceEditorCancel, alertOption, setAlertOption, alertTouched, setAlertTouched,
-    saving, setSaving, onDraftChange, question, isDirty, repeats, scope, setScope,
+    saving, setSaving, onDraftChange, question, isDirty, repeats, scope, setScope, disabledScopes,
   };
 }
 
@@ -630,7 +645,7 @@ function TaskOptions({ form }: { form: TaskForm }) {
       </div>
 
       {/* Calendar */}
-      {calendarOptions.length > 1 && (
+      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared) && (
         <div className="space-y-2">
           <label htmlFor={`${id}-calendar`} className="text-xs font-medium text-muted-foreground">
             {tP2("task_list_label")}
@@ -680,7 +695,7 @@ export function TaskModal(props: TaskModalProps) {
   const { handleSave, handleKeyDown, scoped, seen } = useTaskActions(form);
   const {
     task, onDelete, isMobile, t, tCommon, setHeader, closeFirst, id, isEdit, pluginTaskProps, title,
-    saving, onClose, question, scope, setScope,
+    saving, onClose, question, scope, setScope, disabledScopes,
   } = form;
   const saveSeries = useSeriesSaveLabel("task", scope);
   const close = (
@@ -717,7 +732,7 @@ export function TaskModal(props: TaskModalProps) {
 
       {/* Footer */}
       <div data-toast-avoid="bottom" className={cn("px-6 py-4 border-t border-border", question && "hidden")}>
-        {scoped && <SeriesScopeField ref={seen.ref} item="task" value={scope} onChange={setScope} className="mb-3" />}
+        {scoped && <SeriesScopeField ref={seen.ref} item="task" value={scope} onChange={setScope} disabledScopes={disabledScopes} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {isEdit && onDelete && task && (
