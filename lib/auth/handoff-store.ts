@@ -85,6 +85,10 @@ export type DesktopHandoffBundle =
       custom: boolean;
       /** From a typed password, not a provider's page: a password account, as the user knows it. */
       password_login?: boolean;
+      /** Client that minted the tokens for a password login (configured, default, or registered) or a typed server. */
+      client_id?: string;
+      /** True when `client_id` was dynamically registered by Bulwark itself (never takes a client secret). */
+      client_registered?: boolean;
       username?: string;
       access_token: string;
       refresh_token?: string;

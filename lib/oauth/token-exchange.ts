@@ -7,7 +7,7 @@ import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
 import { parseJmapServers, findServerById, type JmapServerEntry } from '@/lib/admin/jmap-servers';
-import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
+import { stalwartDefaultClient, stalwartKnowsClient } from '@/lib/auth/stalwart-password-login';
 import { getOauthResource } from '@/lib/oauth/tokens';
 import type { CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { answerFields, readRefusal } from '@/lib/oauth/answer-summary';
@@ -38,6 +38,23 @@ export interface ClientConfigOptions {
    * and the global server, and the configured client secret is never sent to it.
    */
   upstream?: CustomUpstream | null;
+  /**
+   * Exact OAuth client id that minted this password-login token (from the
+   * sign-in stamp, parked handoff, or old-stamp resolution). Wins over the
+   * currently configured client id and keeps discovery on `serverUrl`.
+   */
+  clientId?: string;
+  /**
+   * True when `clientId` was dynamically registered by Bulwark itself. Always
+   * public: never sends the configured client secret.
+   */
+  clientRegistered?: boolean;
+  /**
+   * The token was minted by the mail server itself (password login), so
+   * discovery, renewal and revocation must stay on `serverUrl` even if an
+   * external OAuth issuer is configured later.
+   */
+  mailServerIssuer?: boolean;
 }
 
 // SSRF guard for OAuth discovery. `discoveryUrl` comes from admin config (the
@@ -52,12 +69,27 @@ export interface ClientConfigOptions {
 // entirely, for IdPs that advertise endpoints on other internal hosts.
 // The request to an endpoint applies the same rule again when it connects
 // (lib/oauth/provider-fetch.ts).
-export function getDiscoveryValidator(discoveryUrl: string): EndpointValidator | undefined {
+export function getDiscoveryValidator(
+  discoveryUrl: string,
+  extraTrustedUrls?: ReadonlyArray<string | null | undefined>,
+  opts?: { typed?: boolean },
+): EndpointValidator | undefined {
+  if (opts?.typed) {
+    return (endpoint: string) => isPublicHttpUrl(endpoint);
+  }
   const allowPrivate = configManager.get<boolean>('oauthAllowPrivateEndpoints', false);
   if (allowPrivate) return undefined;
+  const allowed = new Set<string>();
   const issuerOrigin = httpOrigin(discoveryUrl);
-  return async (endpoint: string) =>
-    (issuerOrigin !== null && httpOrigin(endpoint) === issuerOrigin) || isPublicHttpUrl(endpoint);
+  if (issuerOrigin) allowed.add(issuerOrigin);
+  for (const url of extraTrustedUrls ?? []) {
+    const origin = url ? httpOrigin(url) : null;
+    if (origin) allowed.add(origin);
+  }
+  return async (endpoint: string) => {
+    const origin = httpOrigin(endpoint);
+    return (origin !== null && allowed.has(origin)) || isPublicHttpUrl(endpoint);
+  };
 }
 
 function getGlobalClientSecret(): string {
@@ -85,20 +117,30 @@ function getGlobalClientId(): string | undefined {
 export function getRequiredConfig(serverId?: string | null, options?: ClientConfigOptions) {
   if (options?.upstream) {
     const { clientId, serverUrl } = options.upstream;
-    return { clientId, serverUrl, discoveryUrl: discoveryBase(serverUrl), serverId: undefined, endSessionUrl: undefined, resource: undefined };
+    return {
+      clientId,
+      serverUrl,
+      discoveryUrl: discoveryBase(serverUrl),
+      serverId: undefined,
+      endSessionUrl: undefined,
+      resource: undefined,
+      trustedUrls: undefined as ReadonlyArray<string> | undefined,
+    };
   }
   const entry = getServerEntry(serverId);
 
   const globalClientId = getGlobalClientId();
   const { serverUrl: globalServerUrl, issuerUrl: globalIssuerUrl } = configuredServer();
 
-  const clientId = entry?.oauth?.clientId || globalClientId || options?.fallbackClientId;
   const serverUrl = entry?.url || globalServerUrl;
   // When the user picked a server, discovery must stay on that server: its
   // own issuer if configured, otherwise the server itself. The global
   // OAUTH_ISSUER_URL only applies when no server entry was resolved, or it
   // would silently send every server's SSO to server 1's IdP. (#952)
-  const issuerUrl = entry ? (entry.oauth?.issuerUrl || entry.url) : globalIssuerUrl;
+  const configuredIssuer = entry ? (entry.oauth?.issuerUrl || entry.url) : globalIssuerUrl;
+  const mailServerOnly = Boolean(options?.mailServerIssuer || options?.clientId || options?.clientRegistered);
+  const clientId = options?.clientId || entry?.oauth?.clientId || globalClientId || options?.fallbackClientId;
+  const issuerUrl = mailServerOnly ? serverUrl : configuredIssuer;
 
   if (!clientId || !serverUrl) {
     throw new Error(`OAuth misconfigured: ${[!clientId && 'OAUTH_CLIENT_ID', !serverUrl && 'JMAP_SERVER_URL'].filter(Boolean).join(', ')} not set`);
@@ -107,28 +149,76 @@ export function getRequiredConfig(serverId?: string | null, options?: ClientConf
   if (issuerUrl !== undefined && issuerUrl !== '' && !issuerUrl.trim()) {
     logger.warn('OAUTH_ISSUER_URL is set but empty, falling back to JMAP_SERVER_URL for discovery');
   }
+  // When a password login runs discovery on the mail server while an admin also
+  // configured a second host name as OAUTH_ISSUER_URL (same Stalwart under two
+  // names in a private network), endpoints on that configured issuer remain
+  // trusted for this server; no other private host is allowed.
+  const configuredIssuerBase = configuredIssuer?.trim() ? discoveryBase(configuredIssuer.trim()) : null;
+  const trustedUrls = mailServerOnly && configuredIssuerBase && httpOrigin(configuredIssuerBase) !== httpOrigin(discoveryUrl)
+    ? [configuredIssuerBase]
+    : undefined;
   // Belongs to the same provider as the issuer, so the same rule applies:
   // the global OAUTH_END_SESSION_URL only without a server entry (#1279).
-  const endSessionUrl = entry
-    ? entry.oauth?.endSessionUrl
-    : (configManager.get<string>('oauthEndSessionUrl', '') || process.env.OAUTH_END_SESSION_URL)?.trim() || undefined;
+  const endSessionUrl = mailServerOnly
+    ? undefined
+    : entry
+      ? entry.oauth?.endSessionUrl
+      : (configManager.get<string>('oauthEndSessionUrl', '') || process.env.OAUTH_END_SESSION_URL)?.trim() || undefined;
   // The resource names an API of the global provider, so it follows the
   // issuer's rule too: never sent to a server entry's provider (#1461).
-  const resource = entry ? undefined : getOauthResource() || undefined;
-  return { clientId, serverUrl, discoveryUrl, serverId: entry?.id, endSessionUrl, resource };
+  const resource = mailServerOnly || entry ? undefined : getOauthResource() || undefined;
+  return { clientId, serverUrl, discoveryUrl, serverId: entry?.id, endSessionUrl, resource, trustedUrls };
 }
 
 /**
- * Options for refreshing or revoking a token the password+TOTP login may have
- * minted without a configured client. On Stalwart 1.0 that login signs in
- * with a client it registers itself (lib/auth/stalwart-password-login.ts),
- * whose id the refresh must present instead of the default one.
+ * Options for refreshing or revoking a token.
+ *
+ * - Typed servers (`upstream`) always use their own sealed client id.
+ * - Password sign-ins with a client id in the stamp/handoff always use that
+ *   exact id at the mail server (`mailServerIssuer: true`).
+ * - Old password-login stamps without a client id ask the mail server whether
+ *   it knows the configured client (using it if yes, falling back to the
+ *   default/registered client if no, and throwing on outage so renewal retries
+ *   instead of guessing or leaking a secret).
+ * - Other slots (SSO or pre-stamp cookies) use the configured client, or ask
+ *   Stalwart for its default/registered client when none is configured.
  */
-export async function defaultClientOptions(serverId?: string | null, upstream?: CustomUpstream | null): Promise<ClientConfigOptions> {
+export async function defaultClientOptions(
+  serverId?: string | null,
+  upstream?: CustomUpstream | null,
+  opts?: { clientId?: string; clientRegistered?: boolean; mailServerIssuer?: boolean },
+): Promise<ClientConfigOptions> {
   if (upstream) return { upstream };
-  const { clientId, serverUrl } = getRequiredConfig(serverId, { fallbackClientId: DEFAULT_CLIENT_ID });
-  if (clientId !== DEFAULT_CLIENT_ID) return { fallbackClientId: DEFAULT_CLIENT_ID };
-  return { fallbackClientId: await stalwartDefaultClientId(serverUrl, DEFAULT_CLIENT_ID, true) };
+  if (opts?.clientId) {
+    return {
+      clientId: opts.clientId,
+      ...(opts.clientRegistered ? { clientRegistered: true } : {}),
+      mailServerIssuer: true,
+    };
+  }
+  if (opts?.mailServerIssuer) {
+    const entry = getServerEntry(serverId);
+    const configuredClientId = entry?.oauth?.clientId || getGlobalClientId();
+    const { serverUrl } = getRequiredConfig(serverId, { fallbackClientId: DEFAULT_CLIENT_ID, mailServerIssuer: true });
+    if (configuredClientId) {
+      const knowsConfigured = await stalwartKnowsClient(serverUrl, configuredClientId, true);
+      if (knowsConfigured) return { clientId: configuredClientId, mailServerIssuer: true };
+    }
+    const fallback = await stalwartDefaultClient(serverUrl, DEFAULT_CLIENT_ID, true);
+    return {
+      clientId: fallback.clientId,
+      ...(fallback.registered ? { clientRegistered: true } : {}),
+      mailServerIssuer: true,
+    };
+  }
+  const baseOptions: ClientConfigOptions = { fallbackClientId: DEFAULT_CLIENT_ID };
+  const { clientId, serverUrl } = getRequiredConfig(serverId, baseOptions);
+  if (clientId !== DEFAULT_CLIENT_ID) return baseOptions;
+  const fallback = await stalwartDefaultClient(serverUrl, DEFAULT_CLIENT_ID, true);
+  return {
+    fallbackClientId: fallback.clientId,
+    ...(fallback.registered ? { clientRegistered: true } : {}),
+  };
 }
 
 /**
@@ -211,8 +301,13 @@ export function hasClientSecret(serverId?: string | null): boolean {
  * issuer isn't checked, as for renewing and revoking tokens.
  */
 export async function getMetadata(serverId?: string | null, options?: ClientConfigOptions, issuerRule?: IssuerRule): Promise<OAuthMetadata | null> {
-  const { discoveryUrl } = getRequiredConfig(serverId, options);
-  return discoverOAuth(discoveryUrl, { validateEndpoint: getDiscoveryValidator(discoveryUrl), request: discoveryFetch(options?.upstream), issuerRule });
+  const { discoveryUrl, trustedUrls } = getRequiredConfig(serverId, options);
+  const typed = Boolean(options?.upstream && !options.upstream.trusted);
+  return discoverOAuth(discoveryUrl, {
+    validateEndpoint: getDiscoveryValidator(discoveryUrl, trustedUrls, { typed }),
+    request: discoveryFetch(options?.upstream),
+    issuerRule,
+  });
 }
 
 /** The metadata for a request to the token endpoint, which it is sure to name. */
@@ -246,7 +341,13 @@ export function buildOAuthRequest(base: Record<string, string>, metadata: OAuthM
   if (resource && (base.grant_type === 'authorization_code' || base.grant_type === 'refresh_token')) {
     fields.resource = resource;
   }
-  const secret = options?.upstream ? '' : getClientSecret(serverId);
+  const entry = options?.upstream ? undefined : getServerEntry(serverId);
+  const configuredClientId = entry?.oauth?.clientId || getGlobalClientId() || DEFAULT_CLIENT_ID;
+  // The secret goes along only when this id is the client configured now for
+  // this server (matching sign-in), never for a typed server or a client we
+  // registered ourselves.
+  const sendSecret = !options?.upstream && !options?.clientRegistered && clientId === configuredClientId;
+  const secret = sendSecret ? getClientSecret(serverId) : '';
   const supported = (base.grant_type ? undefined : metadata?.revocation_endpoint_auth_methods_supported)
     ?? metadata?.token_endpoint_auth_methods_supported;
   return {
@@ -286,13 +387,13 @@ export async function exchangeCodeForTokens(
   // It carries the code, the PKCE verifier and the client secret. The
   // endpoint was validated; a redirect would re-send all of it to a host
   // that was not, so none is followed.
-  const { discoveryUrl } = getRequiredConfig(serverId, options);
+  const { discoveryUrl, trustedUrls } = getRequiredConfig(serverId, options);
   const tokenResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(metadata.token_endpoint, {
     method: 'POST',
     headers: request.headers,
     body: request.body,
     redirect: 'error',
-  }, { discoveryUrl, upstream: options?.upstream }));
+  }, { discoveryUrl, upstream: options?.upstream, trustedUrls }));
 
   if (!tokenResponse.ok) {
     logger.error('Token exchange failed', { ...await readRefusal(tokenResponse, request) });

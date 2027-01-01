@@ -37,9 +37,15 @@ vi.mock('next/headers', () => ({ cookies: async () => cookieStore }));
 
 /** What a name resolves to when it is looked up before a request, and what it resolves to for the request itself. */
 let answers = { check: '203.0.113.5', connect: '127.0.0.1' };
+let hostAddresses: Record<string, string> | null = null;
 let lookups = 0;
 vi.mock('@/lib/security/host-lookup', () => {
-  const lookupHost = async () => [{ address: lookups++ === 0 ? answers.check : answers.connect, family: 4 }];
+  const lookupHost = async (host: string) => {
+    if (hostAddresses && host in hostAddresses) {
+      return [{ address: hostAddresses[host], family: 4 }];
+    }
+    return [{ address: lookups++ === 0 ? answers.check : answers.connect, family: 4 }];
+  };
   return { lookupHost };
 });
 
@@ -98,6 +104,7 @@ beforeEach(() => {
   jar.clear();
   config = {};
   endpoints = undefined;
+  hostAddresses = null;
   lookups = 0;
   pinned.real = false;
   pinned.calls = [];
@@ -281,5 +288,86 @@ describe('a private server approved in the desktop app', () => {
     await fetchProviderEndpoint(`${approved.serverUrl}/auth/register`, { method: 'POST' }, { discoveryUrl: approved.serverUrl, upstream: approved });
     expect(plainUrls()).toEqual(expect.arrayContaining([`${approved.serverUrl}/token`, `${approved.serverUrl}/auth/register`]));
     expect(pinned.calls).toEqual([]);
+  });
+});
+
+describe('one Stalwart under two private names (fake DNS resolver)', () => {
+  const MAIL = 'https://mail.corp.internal';
+  const LOGIN = 'https://login.corp.internal';
+  const OTHER = 'https://other.corp.internal';
+
+  async function seedPasswordSignIn(clientId = 'webmail') {
+    const { writeSignInStamp } = await import('@/lib/auth/session-age');
+    const { refreshTokenCookieName } = await import('@/lib/oauth/tokens');
+    jar.set(refreshTokenCookieName(0), 'RT-1');
+    writeSignInStamp(cookieStore as never, 0, {
+      signedInAt: Date.now(),
+      refreshToken: 'RT-1',
+      serverId: null,
+      passwordLogin: true,
+      clientId,
+    } as never, {} as never);
+  }
+
+  beforeEach(() => {
+    pinned.real = true;
+    hostAddresses = {
+      'mail.corp.internal': '10.0.0.5',
+      'login.corp.internal': '10.0.0.5',
+      'other.corp.internal': '10.0.0.99',
+      'own.example': '203.0.113.5',
+    };
+  });
+
+  it('allows renewal and revocation when the mail server document names the configured issuer on a private address', async () => {
+    config = { jmapServerUrl: MAIL, oauthIssuerUrl: LOGIN, oauthClientId: 'webmail', oauthClientSecret: 'sec' };
+    endpoints = LOGIN;
+    await seedPasswordSignIn('webmail');
+
+    expect((await tokenRoute('PUT')).status).toBe(200);
+    expect(plainUrls()).toEqual([`${MAIL}/.well-known/oauth-authorization-server`, `${LOGIN}/token`]);
+    expect(pinned.calls).toEqual([]);
+
+    expect((await tokenRoute('DELETE')).status).toBe(200);
+    expect(plainUrls()).toContain(`${LOGIN}/revoke`);
+    expect(pinned.calls).toEqual([]);
+  });
+
+  it('refuses a third private host advertised by the mail server document', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    config = { jmapServerUrl: MAIL, oauthIssuerUrl: LOGIN, oauthClientId: 'webmail', oauthClientSecret: 'sec' };
+    endpoints = OTHER;
+    await seedPasswordSignIn('webmail');
+
+    expect((await tokenRoute('PUT')).status).toBe(503);
+    expect(plainUrls().filter((u) => u.startsWith(OTHER))).toEqual([]);
+    expect(pinnedUrls().filter((u) => u.startsWith(OTHER))).toEqual([]);
+  });
+
+  it('never opens the guard for a server a person typed, even to the configured issuer on a private address', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    config = {
+      jmapServerUrl: MAIL,
+      oauthIssuerUrl: LOGIN,
+      oauthClientId: 'webmail',
+      allowCustomJmapEndpoint: true,
+      oauthAllowPrivateEndpoints: true,
+    };
+    const TYPED = 'https://own.example';
+    endpoints = LOGIN;
+    // Allow discovery to read the typed server's document while keeping real isPublicHttpUrl checks.
+    const { isPublicHttpUrl } = await import('@/lib/security/url-guard');
+    expect(await isPublicHttpUrl(`${LOGIN}/token`)).toBe(false);
+    expect(await isPublicHttpUrl(`${TYPED}/.well-known/oauth-authorization-server`)).toBe(true);
+
+    pinned.real = false;
+    const realGuard = await vi.importActual<typeof import('@/lib/security/url-guard')>('@/lib/security/url-guard');
+    const urlGuardMod = await import('@/lib/security/url-guard');
+    vi.spyOn(urlGuardMod, 'isPublicHttpUrl').mockImplementation((u) => realGuard.isPublicHttpUrl(u));
+
+    await typedSignIn(TYPED);
+    expect((await tokenRoute('PUT')).status).toBe(503);
+    expect(plainUrls().filter((u) => u.startsWith(LOGIN))).toEqual([]);
+    expect(pinnedUrls().filter((u) => u.startsWith(LOGIN))).toEqual([]);
   });
 });

@@ -92,16 +92,30 @@ const REVOCATION_TIMEOUT_MS = 3000;
 /** What a provider answers to a renewal when waiting doesn't help: the grant is gone, or the user has to sign in there again (OpenID Connect Core section 3.1.2.6). */
 const NEEDS_NEW_SIGN_IN: ReadonlySet<string> = new Set(['invalid_grant', 'interaction_required', 'login_required', 'consent_required']);
 
-async function revokeRefreshToken(token: string, serverId: string | null, metadata: OAuthMetadata | null, upstream: CustomUpstream | null): Promise<void> {
+async function revokeRefreshToken(
+  token: string,
+  serverId: string | null,
+  metadata: OAuthMetadata | null,
+  upstream: CustomUpstream | null,
+  clientId?: string,
+  clientRegistered?: boolean,
+  passwordLogin?: boolean,
+): Promise<void> {
   const revocationEndpoint = metadata?.revocation_endpoint;
   if (!revocationEndpoint) return;
-  const request = buildOAuthRequest({
-    token,
-    token_type_hint: 'refresh_token',
-  }, metadata, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
+  const mailServerIssuer = Boolean(clientId || clientRegistered || passwordLogin);
 
   try {
-    const { discoveryUrl } = getRequiredConfig(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID });
+    const clientOptions = await defaultClientOptions(serverId, upstream, {
+      ...(clientId ? { clientId } : {}),
+      ...(clientRegistered ? { clientRegistered: true } : {}),
+      ...(mailServerIssuer ? { mailServerIssuer: true } : {}),
+    });
+    const request = buildOAuthRequest({
+      token,
+      token_type_hint: 'refresh_token',
+    }, metadata, serverId, clientOptions);
+    const { discoveryUrl, trustedUrls } = getRequiredConfig(serverId, clientOptions);
     // Never follow a redirect with the refresh token and client secret: the
     // endpoint was validated, its redirect target was not.
     const revocationResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(revocationEndpoint, {
@@ -110,7 +124,7 @@ async function revokeRefreshToken(token: string, serverId: string | null, metada
       body: request.body,
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
-    }, { discoveryUrl, upstream }));
+    }, { discoveryUrl, upstream, trustedUrls }));
     if (!revocationResponse.ok) {
       logger.warn('Token revocation returned error', { ...await readRefusal(revocationResponse, request) });
     }
@@ -308,6 +322,9 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
           ...(age.stamp?.remember !== undefined ? { remember: age.stamp.remember } : {}),
           serverId,
           ...(upstream ? { customServer: upstream.serverUrl } : {}),
+          ...(bound.clientId ? { clientId: bound.clientId } : {}),
+          ...(bound.clientRegistered ? { clientRegistered: true } : {}),
+          ...(bound.passwordLogin ? { passwordLogin: true } : {}),
         }, getSignInCookieOptions(age.stamp?.remember ?? remember));
       }
     }
@@ -360,7 +377,7 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     // a newer sign-in may hold the slot by now.
     const signedOutAnswer = () => NextResponse.json({ error: 'signed_out' }, { status: 401 });
     if (wasSignedOut(refreshToken)) return signedOutAnswer();
-    const redemption = await redeemRefreshToken(refreshToken, serverId, upstream);
+    const redemption = await redeemRefreshToken(refreshToken, serverId, upstream, bound.clientId, bound.clientRegistered, bound.passwordLogin);
     if (wasSignedOut(refreshToken)) return signedOutAnswer();
     if (redemption.kind === 'unreachable') {
       logger.warn('Token refresh: provider unreachable', { error: redemption.message });
@@ -398,12 +415,15 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid token response' }, { status: 502 });
     }
 
+    const server: TokenServer = bound.passwordLogin && !bound.clientId && redemption.clientId
+      ? { ...bound, clientId: redemption.clientId, ...(redemption.clientRegistered ? { clientRegistered: true } : {}) }
+      : bound;
     const { expiresIn } = storeRenewedTokens(cookieStore, slot, { ...tokens, access_token: tokens.access_token }, {
       // The sign-in's own choice, sealed in its stamp, before the page's word.
       remember: age?.stamp?.remember ?? remember,
       age,
       basePath: request.nextUrl.basePath,
-      server: bound,
+      server,
     });
 
     return NextResponse.json({
@@ -492,12 +512,21 @@ async function signOutSlot(
   const tokenToRevoke = refreshToken && revoke && isRevokeOnSignOutEnabled() ? refreshToken : undefined;
   let endSessionUrl: string | null = null;
   if (bound && (tokenToRevoke || endSession)) {
-    const metadata = await getMetadata(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID }).catch((err) => {
+    const mailServerIssuer = Boolean(bound.clientId || bound.clientRegistered || bound.passwordLogin);
+    const discoveryOptions = upstream
+      ? { upstream }
+      : {
+          fallbackClientId: DEFAULT_CLIENT_ID,
+          ...(bound.clientId ? { clientId: bound.clientId } : {}),
+          ...(bound.clientRegistered ? { clientRegistered: true } : {}),
+          ...(mailServerIssuer ? { mailServerIssuer: true } : {}),
+        };
+    const metadata = await getMetadata(serverId, discoveryOptions).catch((err) => {
       logger.warn('Failed to discover OAuth metadata during logout', { error: loggableError(err) });
       return null;
     });
-    if (tokenToRevoke) await revokeRefreshToken(tokenToRevoke, serverId, metadata, upstream);
-    if (endSession) endSessionUrl = endSessionUrlFor(metadata, serverId, idTokenHint, upstream, boundHost);
+    if (tokenToRevoke) await revokeRefreshToken(tokenToRevoke, serverId, metadata, upstream, bound.clientId, bound.clientRegistered, bound.passwordLogin);
+    if (endSession && !mailServerIssuer) endSessionUrl = endSessionUrlFor(metadata, serverId, idTokenHint, upstream, boundHost);
   }
 
   // Cleared whether or not revocation worked: the browser must not be able

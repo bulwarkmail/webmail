@@ -85,6 +85,8 @@ export const SERVER_STATE_ALLOWLIST: AllowedState[] = [
   { site: 'lib/auth/session-age.ts#missingSecretLogged', class: 'per-process', why: 'log once per process' },
   { site: 'lib/auth/session-secret.ts#globalThis:SHARED_CACHE', class: 'store-backed', why: 'the generated secret read from the store at boot; it never changes' },
   { site: 'lib/auth/stalwart-password-login.ts#defaultClients', class: 'cache', why: 'Stalwart\'s public client id, 10 min; registration is deterministic' },
+  { site: 'lib/auth/stalwart-password-login.ts#knownClients', class: 'cache', why: 'whether Stalwart knows a configured client id for old password-login stamps, 10 min' },
+  { site: 'lib/auth/stalwart-password-login.ts#redirectFallbackSecretWarned', class: 'per-process', why: 'missing SESSION_SECRET warning for redirect-mismatch fallback, logged once per server per process' },
   { site: 'lib/auth/verify-budget.ts#verifyBudget', class: 'store-backed', why: 'createFailureBudget: shared counters in shared mode' },
   { site: 'app/api/auth/discover-server/route.ts#discoverBudget', class: 'store-backed', why: 'createFailureBudget: shared counters in shared mode' },
   { site: 'lib/auth/verify-budget.ts#loginBudget', class: 'store-backed', why: 'createFailureBudget: shared counters in shared mode' },

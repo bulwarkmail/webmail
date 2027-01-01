@@ -112,7 +112,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
       // A server the user typed is in no configured list: the refresh is told
       // where the token belongs and which client it was issued to, as the
       // park route signed in (lib/oauth/custom-upstream.ts).
-      const upstream = parked.custom ? await typedServerClient(parked.server_url) : null;
+      const upstream = parked.custom
+        ? (parked.client_id
+          ? { serverUrl: parked.server_url.replace(/\/+$/, ''), clientId: parked.client_id }
+          : await typedServerClient(parked.server_url))
+        : null;
       if (upstream) writeCustomUpstream(cookieStore, slot, upstream, remember);
       // The token is renewed and revoked only at the server that issued it.
       writeSignInStamp(cookieStore, slot, {
@@ -121,6 +125,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
         serverId: parked.server_id,
         ...(parked.password_login ? { passwordLogin: true } : {}),
         ...(upstream ? { customServer: upstream.serverUrl } : {}),
+        ...(!upstream && parked.client_id ? { clientId: parked.client_id } : {}),
+        ...(!upstream && parked.client_registered ? { clientRegistered: true } : {}),
       }, options);
     }
     const serverCookie = refreshTokenServerCookieName(slot);

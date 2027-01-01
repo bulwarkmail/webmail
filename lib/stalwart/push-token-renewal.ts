@@ -61,7 +61,7 @@ export async function renewPushAuthHeader(
   if (await limitsOnlyAPageEnforces()) return null;
 
   // Only to the server that issued the token, a typed one included.
-  const redemption = await redeemRefreshToken(refreshToken, bound.serverId, bound.upstream);
+  const redemption = await redeemRefreshToken(refreshToken, bound.serverId, bound.upstream, bound.clientId, bound.clientRegistered, bound.passwordLogin);
   if (redemption.kind !== 'issued' || !redemption.tokens.access_token) {
     // The page's own renewal clears the cookies of a refused grant.
     logger.warn('push preview: token renewal failed', {
@@ -76,11 +76,14 @@ export async function renewPushAuthHeader(
   // A sign-out that reaches another replica, or that the browser applies
   // before an answer this route already sent, is not covered.
   if (wasSignedOut(refreshToken)) return null;
+  const server = bound.passwordLogin && !bound.clientId && redemption.clientId
+    ? { ...bound, clientId: redemption.clientId, ...(redemption.clientRegistered ? { clientRegistered: true } : {}) }
+    : bound;
   const { accessToken } = storeRenewedTokens(
     cookieStore,
     slot,
     { ...redemption.tokens, access_token: redemption.tokens.access_token },
-    { remember, age, basePath, server: bound },
+    { remember, age, basePath, server },
   );
   return `Bearer ${accessToken}`;
 }
