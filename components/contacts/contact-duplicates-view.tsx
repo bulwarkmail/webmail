@@ -41,9 +41,11 @@ export function ContactDuplicatesView({
     ...groups.map((cards) => ({ cards, marked: false })),
     ...(showingDismissed ? (markedGroups ?? []).map((cards) => ({ cards, marked: true })) : []),
   ];
+  const itemsKey = items.map(({ cards, marked }) => `${marked ? "m" : "a"}:${cards.map((c) => c.id).join("|")}`).join("\n");
   const t = useTranslations("ux_pim_cimport");
   const shownName = useCollectionNames();
   const groupItemRefs = useRef<Array<HTMLLIElement | null>>([]);
+  groupItemRefs.current.length = items.length;
   const toggleDismissedButtonRef = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingFocusIndexRef = useRef<number | null>(null);
@@ -64,7 +66,7 @@ export function ContactDuplicatesView({
       return;
     }
     headingRef.current?.focus();
-  }, [items.length, dismissedCount]);
+  }, [itemsKey, items.length, dismissedCount]);
 
   const bookNames = (card: ContactCard) => Object.keys(card.addressBookIds ?? {})
     .filter((id) => card.addressBookIds[id])
@@ -93,13 +95,14 @@ export function ContactDuplicatesView({
   const handleNotDuplicate = (e: MouseEvent<HTMLButtonElement>, cards: ContactCard[], index: number) => {
     if (isRapidDoubleClick(e)) return;
     const accepted = onNotDuplicate?.(cards);
-    if (accepted !== false && !showingDismissed) {
+    if (accepted !== false) {
       pendingFocusIndexRef.current = index;
     }
   };
 
-  const handleRemoveNotDuplicate = (e: MouseEvent<HTMLButtonElement>, cards: ContactCard[]) => {
+  const handleRemoveNotDuplicate = (e: MouseEvent<HTMLButtonElement>, cards: ContactCard[], index: number) => {
     if (isRapidDoubleClick(e)) return;
+    pendingFocusIndexRef.current = index;
     onRemoveNotDuplicate?.(cards);
   };
 
@@ -169,7 +172,7 @@ export function ContactDuplicatesView({
                           size="sm"
                           variant="ghost"
                           aria-label={t("remove_not_duplicate_aria", { names })}
-                          onClick={(e) => handleRemoveNotDuplicate(e, cards)}
+                          onClick={(e) => handleRemoveNotDuplicate(e, cards, index)}
                         >
                           {t("remove_not_duplicate")}
                         </Button>

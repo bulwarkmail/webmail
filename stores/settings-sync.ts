@@ -567,6 +567,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     keepCrossAccountViews?: boolean;
     keepSavedSearches?: boolean;
     keepFolderOwners?: ReadonlySet<string>;
+    keepAccountId?: string;
   }) => {
     const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const key of DEVICE_LOCAL_SETTING_KEYS) delete defaults[key];
@@ -581,8 +582,13 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         Object.entries(get().customUnifiedFolders).filter(([id]) => owners.has(id)),
       );
     }
-    // Dismissed duplicate marks are only ever joined, never wiped on login switch or reset.
-    delete defaults.dismissedContactDuplicates;
+    // Keep dismissed marks only for logins in this browser's account list
+    // (including the one signing in); drop any previous user who left without signing out.
+    const dismissedOwners = signedInFolderOwners();
+    if (opts?.keepAccountId) dismissedOwners.add(opts.keepAccountId);
+    defaults.dismissedContactDuplicates = Object.fromEntries(
+      Object.entries(get().dismissedContactDuplicates).filter(([id]) => dismissedOwners.has(id)),
+    );
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
     // What the visitor set on the sign-in page stays, and counts as a
     // change made here, newer than the server copy (lib/signed-out-choices.ts).
@@ -673,14 +679,14 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         // previous account left in this browser (#1185). Importing merges
         // templates and leaves keys the blob lacks as they are, so that
         // state would carry over and be pushed to this one's server copy.
-        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true, keepFolderOwners: folderOwners(true) });
+        if (foreign) resetSyncedState({ keepCrossAccountViews, keepSavedSearches: true, keepFolderOwners: folderOwners(true), keepAccountId: accountId });
       };
       // The local settings belong to another account and this one's could
       // not be read: show defaults and keep sync off, rather than showing
       // the other account's settings or pushing them under this name.
       const failWithoutForeignState = () => {
         if (heldByOther()) {
-          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: folderOwners(false) });
+          resetSyncedState({ keepSavedSearches: true, keepFolderOwners: folderOwners(false), keepAccountId: accountId });
           ownBy(null);
           blockedSyncAccountId = accountId;
         }

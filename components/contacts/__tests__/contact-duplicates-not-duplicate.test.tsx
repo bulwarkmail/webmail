@@ -224,6 +224,34 @@ describe('Possible duplicates: Not a duplicate', () => {
     );
   });
 
+  it('keeps keyboard focus inside the list (never on document.body) when marking or removing a mark in the Show view', () => {
+    const markedAnna = markPairsNotDuplicate({}, entriesOfGroup([anna1, anna2]), 1_770_000_000_000);
+    act(() => {
+      useSettingsStore.setState({ dismissedContactDuplicates: { [LOGIN_ID]: markedAnna } });
+    });
+
+    renderWith([anna1, anna2, ben1, ben2]);
+    fireEvent.click(screen.getByText(/possible_duplicates/));
+    const view = screen.getByTestId('contact-duplicates');
+
+    // Open the Show view: unmarked Ben (index 0) and marked Anna (index 1).
+    fireEvent.click(within(view).getByRole('button', { name: /show_not_duplicates.*"count":1/i }));
+
+    // Activate "Not a duplicate" on Ben while marked groups are shown: focus must NOT drop to document.body.
+    const benDismiss = within(view).getByRole('button', { name: /^not_duplicate_aria/i });
+    benDismiss.focus();
+    fireEvent.click(benDismiss);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(view.contains(document.activeElement)).toBe(true);
+
+    // Activate "Remove mark" on Anna while marked groups are shown: focus must NOT drop to document.body.
+    const annaRemove = within(view).getAllByRole('button', { name: /^remove_not_duplicate_aria/i })[0];
+    annaRemove.focus();
+    fireEvent.click(annaRemove);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(view.contains(document.activeElement)).toBe(true);
+  });
+
   it('Probe 1: opening Contacts in Pro multi-account mode before cards are prefixed never wipes active login marks', () => {
     const marked = markPairsNotDuplicate({}, entriesOfGroup([anna1, anna2]), 1_770_000_000_000);
     act(() => {

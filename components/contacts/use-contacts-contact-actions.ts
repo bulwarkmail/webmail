@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
-import { getContactDisplayName, hasOwnContactsAnswer, useContactStore } from "@/stores/contact-store";
-import { isOfflineNow } from "@/lib/offline/state";
+import { getContactDisplayName, hasAllServerContacts, useContactStore } from "@/stores/contact-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -263,11 +262,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       storeState.contactsLoaded &&
       !storeState.isLoading &&
       storeState.supportsSync &&
-      targetClient &&
-      !targetClient.isOfflineOnly?.() &&
-      !isOfflineNow(targetClient.getServerUrl?.()) &&
-      !targetClient.answeredFromDevice?.() &&
-      hasOwnContactsAnswer(targetClient) &&
+      hasAllServerContacts(targetClient) &&
       (!isPrefixed || group[0]?.localAccountId === loginId),
     );
     const loadedCards = canReclaim

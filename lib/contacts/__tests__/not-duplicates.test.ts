@@ -6,6 +6,7 @@ import {
   MAX_DISMISSED_DUPLICATE_PAIRS,
   MAX_DISMISSED_DUPLICATE_TOMBSTONES,
   MAX_DISMISSED_PAIRS_BYTES,
+  MAX_DISMISSED_TOMBSTONE_BYTES,
   activeDismissedPairs,
   duplicatePairKey,
   entriesOfGroup,
@@ -137,7 +138,8 @@ describe('bounds, merging, tombstones and room-making', () => {
 
     expect(activeEntries.length).toBeLessThanOrEqual(MAX_DISMISSED_DUPLICATE_PAIRS);
     expect(tombstoneEntries.length).toBeLessThanOrEqual(MAX_DISMISSED_DUPLICATE_TOMBSTONES);
-    expect(new TextEncoder().encode(JSON.stringify(bounded)).length).toBeLessThanOrEqual(MAX_DISMISSED_PAIRS_BYTES);
+    expect(new TextEncoder().encode(JSON.stringify(Object.fromEntries(activeEntries))).length).toBeLessThanOrEqual(MAX_DISMISSED_PAIRS_BYTES);
+    expect(new TextEncoder().encode(JSON.stringify(Object.fromEntries(tombstoneEntries))).length).toBeLessThanOrEqual(MAX_DISMISSED_TOMBSTONE_BYTES);
     // Keys are emitted in canonical sorted order.
     const keys = Object.keys(bounded);
     expect(keys).toEqual([...keys].sort());
@@ -169,26 +171,55 @@ describe('bounds, merging, tombstones and room-making', () => {
     }
   });
 
-  it('refuses when full without evicting live marks, and reclaims oldest dead entries only when loadedCards is supplied', () => {
+  it('always keeps a taken-back tombstone even when active entries sit at the exact 4,000-byte ceiling', () => {
+    // 98 own 2-card pairs + 1 own 5-card group + 3 14-digit stamps = 4,000 bytes exactly.
+    let full: Record<string, number> = {};
+    const keys: string[] = [];
+    for (let i = 0; i < 98; i++) {
+      const k = makePairKey(i);
+      const stamp = i < 3 ? NOW * 10 + i : NOW + i;
+      const res = tryMarkPairsNotDuplicate(full, [k], stamp);
+      expect(res.ok).toBe(true);
+      full = res.next;
+      keys.push(k);
+    }
+    const group5 = Array.from({ length: 5 }, (_, i) => card(`pad-${i}`, { uid: `pad-${i}` }));
+    const [group5Key] = entriesOfGroup(group5);
+    const padRes = tryMarkPairsNotDuplicate(full, [group5Key], NOW + 500);
+    expect(padRes.ok).toBe(true);
+    full = padRes.next;
+    expect(new TextEncoder().encode(JSON.stringify(full)).length).toBe(MAX_DISMISSED_PAIRS_BYTES);
+
+    // Take back one entry: negating the timestamp adds 1 byte (4,001 total),
+    // which MUST still keep the tombstone in its separate share so sync cannot resurrect it.
+    const targetKey = keys[keys.length - 1];
+    const afterUnmark = unmarkPairsNotDuplicate(full, [targetKey], NOW + 10_000);
+    expect(afterUnmark[targetKey]).toBeLessThan(0);
+    const afterSync = mergeDismissedPairs(afterUnmark, full);
+    expect(activeDismissedPairs(afterSync).has(targetKey)).toBe(false);
+    expect(afterSync[targetKey]).toBeLessThan(0);
+  });
+
+  it('refuses when full without evicting live marks, and reclaims only as many oldest dead entries as needed', () => {
     let full: Record<string, number> = {};
     const liveCards: ContactCard[] = [];
-    // Fill to the 4,000-byte / 100-entry limit; entry #0 has NO cards in liveCards (dead),
-    // while every later entry keeps at least one card in liveCards (protected).
+    // Entries #0 and #1 have NO cards in liveCards (dead); every later entry keeps at least one card in liveCards (protected).
     let filledCount = 0;
     for (let i = 0; i < MAX_DISMISSED_DUPLICATE_PAIRS + 5; i++) {
       const a = card(`a-${i}`, { uid: `a-${i}` });
       const b = card(`b-${i}`, { uid: `b-${i}` });
       const res = tryMarkPairsNotDuplicate(full, entriesOfGroup([a, b]), NOW + i);
       if (!res.ok) break;
-      if (i > 0) liveCards.push(a); // even one surviving card keeps an entry protected
+      if (i > 1) liveCards.push(a); // entries #0 and #1 are dead; #2.. are live
       full = res.next;
       filledCount++;
     }
     expect(filledCount).toBeGreaterThanOrEqual(90);
     expect(filledCount).toBeLessThanOrEqual(MAX_DISMISSED_DUPLICATE_PAIRS);
     expect(activeDismissedPairs(full).size).toBe(filledCount);
-    const deadKey = duplicatePairKey(card('a-0', { uid: 'a-0' }), card('b-0', { uid: 'b-0' }))!;
-    const liveKey = duplicatePairKey(card('a-1', { uid: 'a-1' }), card('b-1', { uid: 'b-1' }))!;
+    const deadKey0 = duplicatePairKey(card('a-0', { uid: 'a-0' }), card('b-0', { uid: 'b-0' }))!;
+    const deadKey1 = duplicatePairKey(card('a-1', { uid: 'a-1' }), card('b-1', { uid: 'b-1' }))!;
+    const liveKey = duplicatePairKey(card('a-2', { uid: 'a-2' }), card('b-2', { uid: 'b-2' }))!;
     const extraA = card('extra-a', { uid: 'extra-a' });
     const extraB = card('extra-b', { uid: 'extra-b' });
     const [extraKey] = entriesOfGroup([extraA, extraB]);
@@ -200,19 +231,28 @@ describe('bounds, merging, tombstones and room-making', () => {
     expect(refused.limitReached).toBe(true);
     expect(refused.next).toEqual(full);
 
-    // With loadedCards: dead entry #0 makes room for extraKey, while live entry #1 stays intact.
+    // With loadedCards: ONLY oldest dead entry #0 is reclaimed (leaving dead #1 and live #2 intact) AND #0's tombstone is kept!
     const reclaimed = tryMarkPairsNotDuplicate(full, [extraKey], NOW + 5000, liveCards);
     expect(reclaimed.ok).toBe(true);
-    expect(activeDismissedPairs(reclaimed.next).has(deadKey)).toBe(false);
+    expect(reclaimed.next[deadKey0]).toBeLessThan(0);
+    expect(reclaimed.next[deadKey1]).toBeGreaterThan(0);
     expect(reclaimed.next[liveKey]).toBeGreaterThan(0);
     expect(reclaimed.next[extraKey]).toBeGreaterThan(0);
 
-    // Adding one more when NO dead entries remain refuses cleanly without touching live entries.
-    const extraKey2 = makePairKey(1000);
-    const refusedAgain = tryMarkPairsNotDuplicate(reclaimed.next, [extraKey2], NOW + 6000, liveCards);
+    // Adding a second new entry reclaims dead #1; a third refuses cleanly because zero dead entries remain.
+    const extra2A = card('extra2-a', { uid: 'extra2-a' });
+    const extra2B = card('extra2-b', { uid: 'extra2-b' });
+    const [extraKey2] = entriesOfGroup([extra2A, extra2B]);
+    liveCards.push(extra2A);
+    const reclaimed2 = tryMarkPairsNotDuplicate(reclaimed.next, [extraKey2], NOW + 6000, liveCards);
+    expect(reclaimed2.ok).toBe(true);
+    expect(reclaimed2.next[deadKey1]).toBeLessThan(0);
+
+    const extraKey3 = makePairKey(1001);
+    const refusedAgain = tryMarkPairsNotDuplicate(reclaimed2.next, [extraKey3], NOW + 7000, liveCards);
     expect(refusedAgain.ok).toBe(false);
     expect(refusedAgain.limitReached).toBe(true);
-    expect(refusedAgain.next).toEqual(reclaimed.next);
+    expect(refusedAgain.next).toEqual(reclaimed2.next);
   });
 
   it('Probe 7: unmarkGroupNotDuplicate never expands a 60-card entry and never evicts unrelated marks or tombstones', () => {

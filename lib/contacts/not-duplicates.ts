@@ -33,8 +33,10 @@ export const MAX_DISMISSED_DUPLICATE_PAIRS = 100;
 export const MAX_DISMISSED_DUPLICATE_TOMBSTONES = 40;
 /** Taken-back entries older than 90 days are dropped when something is written anyway. */
 export const DISMISSED_DUPLICATE_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
-/** Hard UTF-8 byte ceiling per login so the shared 12 KB metadata list budget keeps its room. */
+/** Hard UTF-8 byte ceiling for active entries per login so the shared 12 KB metadata list budget keeps its room. */
 export const MAX_DISMISSED_PAIRS_BYTES = 4000;
+/** Separate byte share for taken-back entries (tombstones) so unmarking never drops its own tombstone. */
+export const MAX_DISMISSED_TOMBSTONE_BYTES = 1600;
 
 const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const ENTRY_KEY_RE = /^(?:[A-Za-z0-9_-]{8}:)?[A-Za-z0-9_-]{11}(?:\.[A-Za-z0-9_-]{11})+$/;
@@ -359,18 +361,22 @@ function nextPairStamp(previousAbs: number, now: number): number {
   return Math.max(now, previousAbs + 1);
 }
 
-function jsonByteSize(active: ReadonlyArray<[string, number]>, tombstones: ReadonlyArray<[string, number]>): number {
+function entriesByteSize(entries: ReadonlyArray<[string, number]>): number {
   let bytes = 2;
   let first = true;
-  for (const [k, v] of active) {
-    bytes += (first ? 0 : 1) + k.length + 3 + String(v).length;
-    first = false;
-  }
-  for (const [k, v] of tombstones) {
+  for (const [k, v] of entries) {
     bytes += (first ? 0 : 1) + k.length + 3 + String(v).length;
     first = false;
   }
   return bytes;
+}
+
+function trimTombstones(tombstones: Array<[string, number]>): Array<[string, number]> {
+  tombstones.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  if (tombstones.length > MAX_DISMISSED_DUPLICATE_TOMBSTONES) tombstones.length = MAX_DISMISSED_DUPLICATE_TOMBSTONES;
+  // Always keep at least the newest tombstone so taking back a mark can never be dropped by size trimming.
+  while (tombstones.length > 1 && entriesByteSize(tombstones) > MAX_DISMISSED_TOMBSTONE_BYTES) tombstones.pop();
+  return tombstones;
 }
 
 function canonicalObject(entries: ReadonlyArray<[string, number]>): DismissedDuplicatePairs {
@@ -413,12 +419,9 @@ export function sanitizeDismissedPairs(raw: unknown): DismissedDuplicatePairs {
 
   active.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (active.length > MAX_DISMISSED_DUPLICATE_PAIRS) active.length = MAX_DISMISSED_DUPLICATE_PAIRS;
+  while (entriesByteSize(active) > MAX_DISMISSED_PAIRS_BYTES && active.length > 0) active.pop();
 
-  tombstones.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  if (tombstones.length > MAX_DISMISSED_DUPLICATE_TOMBSTONES) tombstones.length = MAX_DISMISSED_DUPLICATE_TOMBSTONES;
-
-  while (jsonByteSize(active, tombstones) > MAX_DISMISSED_PAIRS_BYTES && tombstones.length > 0) tombstones.pop();
-  while (jsonByteSize(active, tombstones) > MAX_DISMISSED_PAIRS_BYTES && active.length > 0) active.pop();
+  trimTombstones(tombstones);
 
   return canonicalObject([...active, ...tombstones]);
 }
@@ -554,11 +557,12 @@ export function tryMarkPairsNotDuplicate(
 
   const fits = () => {
     const active = [...activeMap.entries()];
-    return active.length <= MAX_DISMISSED_DUPLICATE_PAIRS && jsonByteSize(active, []) <= MAX_DISMISSED_PAIRS_BYTES;
+    return active.length <= MAX_DISMISSED_DUPLICATE_PAIRS && entriesByteSize(active) <= MAX_DISMISSED_PAIRS_BYTES;
   };
 
   if (!fits() && loadedCards) {
-    // Only entries NONE of whose cards exist in the loaded list may make room, oldest first.
+    // Only entries NONE of whose cards exist in the loaded list may make room, oldest first,
+    // stopping as soon as the new mark fits.
     const existing = existingHashesByOwner(loadedCards);
     const newSet = new Set(validNew);
     const gone = [...activeMap.entries()]
@@ -580,9 +584,7 @@ export function tryMarkPairsNotDuplicate(
   if (!fits()) return { ok: false, limitReached: true, next: current ?? {} };
 
   const active = [...activeMap.entries()];
-  const tombstones = [...tombstoneMap.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1));
-  if (tombstones.length > MAX_DISMISSED_DUPLICATE_TOMBSTONES) tombstones.length = MAX_DISMISSED_DUPLICATE_TOMBSTONES;
-  while (jsonByteSize(active, tombstones) > MAX_DISMISSED_PAIRS_BYTES && tombstones.length > 0) tombstones.pop();
+  const tombstones = trimTombstones([...tombstoneMap.entries()]);
 
   return { ok: true, next: canonicalObject([...active, ...tombstones]) };
 }

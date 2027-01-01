@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
+import { PartialAccountsError } from '@/lib/jmap/partial-accounts';
 import {
   activeDismissedPairs,
   duplicatePairKey,
@@ -18,7 +19,7 @@ vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
 import { useAccountStore } from '../account-store';
 import { useSettingsStore } from '../settings-store';
-import { useContactStore } from '../contact-store';
+import { hasAllServerContacts, useContactStore } from '../contact-store';
 
 const SERVER = 'https://mail.example.org';
 const LOGIN_A = 'alice@example.org@mail.example.org';
@@ -165,6 +166,73 @@ describe('dismissed contact duplicates in settings sync, metadata sync and multi
     expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A])]).toEqual([p3]);
     const onServerB = (serverStore['bob@example.org']!.dismissedContactDuplicates as Record<string, Record<string, number>>)[LOGIN_B];
     expect([...activeDismissedPairs(onServerB)].sort()).toEqual([p1, p2].sort());
+  });
+
+  it('shared browser: drops a prior user who left without signing out from store, localStorage and backup export', async () => {
+    const now = Date.now();
+    // Simulate a shared browser after restart where User A left without signing out:
+    // settings-sync-owner and settings-storage still hold User A's data while User B is now the only account.
+    localStorage.setItem('settings-sync-owner', LOGIN_A);
+    useAccountStore.setState({
+      accounts: [{ id: LOGIN_B, username: 'bob@example.org', serverUrl: SERVER }] as never,
+      activeAccountId: LOGIN_B,
+    });
+    useSettingsStore.setState({
+      dismissedContactDuplicates: { [LOGIN_A]: markPairsNotDuplicate({}, [p1], now) },
+    });
+    // Confirm User A's leftover marks are present right before User B's loadFromServer runs.
+    expect(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A]).toBeDefined();
+
+    serverStore['bob@example.org'] = {
+      dismissedContactDuplicates: { [LOGIN_B]: markPairsNotDuplicate({}, [p2], now) },
+    };
+    await useSettingsStore.getState().loadFromServer('bob@example.org', SERVER);
+
+    // User A's marks are completely gone from the store, localStorage, and User B's backup export.
+    expect(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A]).toBeUndefined();
+    expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_B])]).toEqual([p2]);
+
+    const stored = JSON.parse(localStorage.getItem('settings-storage') ?? '{}');
+    expect(stored.state?.dismissedContactDuplicates?.[LOGIN_A]).toBeUndefined();
+
+    const exported = JSON.parse(useSettingsStore.getState().exportSettings());
+    expect(exported.dismissedContactDuplicates?.[LOGIN_A]).toBeUndefined();
+    expect(Object.keys(exported.dismissedContactDuplicates ?? {})).toEqual([LOGIN_B]);
+  });
+
+  it('hasAllServerContacts blocks room-making after a partial contact load or offline/device-copy load', async () => {
+    const ownCard = card('c1', 'u-1');
+    // Partial load: own account succeeded, shared-1 failed -> NOT complete!
+    const partialClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => false,
+      getServerUrl: () => SERVER,
+      getAllContacts: vi.fn()
+        .mockRejectedValueOnce(new PartialAccountsError([ownCard], ['shared-1'], 'primary-1', new Error('timeout')))
+        .mockResolvedValueOnce([ownCard]),
+    } as unknown as IJMAPClient;
+
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
+    await useContactStore.getState().fetchContacts(partialClient, { changed: true });
+    expect(hasAllServerContacts(partialClient)).toBe(false);
+
+    // Offline/device-copy load: answeredFromDevice was true during fetchContacts, then later flips back to false.
+    let fromDevice = true;
+    const offlineCopyClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => fromDevice,
+      getServerUrl: () => SERVER,
+      getAllContacts: vi.fn().mockResolvedValue([ownCard]),
+    } as unknown as IJMAPClient;
+    await useContactStore.getState().fetchContacts(offlineCopyClient, { changed: true });
+    fromDevice = false; // unrelated later network call resets client flag
+    expect(hasAllServerContacts(offlineCopyClient)).toBe(false);
+
+    // Clean full server load -> complete!
+    await useContactStore.getState().fetchContacts(partialClient, { changed: true });
+    expect(hasAllServerContacts(partialClient)).toBe(true);
   });
 
   it('keeps two logins isolated, preserves marks across resetToDefaults/resetSettings, and clears on sign-out', async () => {
