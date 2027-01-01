@@ -13,25 +13,38 @@ import { loginOfClient } from '@/lib/account-utils';
 import { useAccountStore } from '@/stores/account-store';
 import { migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
 
+function shareRightsScore(calendar: Calendar): number {
+  const r = calendar.myRights;
+  if (!r || r.mayWriteAll) return 3;
+  if (r.mayWriteOwn) return 2;
+  return 1;
+}
+
 /**
  * A calendar one login sees as shared that another signed-in login owns
  * shows once, under its owner (pim-12): listed twice, each of its events
  * showed twice in the grid. One shared with several signed-in logins and
- * owned by none (a group's calendar, #1676) shows once, under the first of
- * them, and is changed through that login. `serverOf` names a calendar's
- * server: account ids repeat across servers.
+ * owned by none (a group's calendar, #1676) shows once, keeping the copy
+ * with the strongest write rights (and preserving order on a tie). `serverOf`
+ * names a calendar's server: account ids repeat across servers.
  */
 function withoutOwnedElsewhere(calendars: Calendar[], serverOf: (calendar: Calendar) => string = () => ''): Calendar[] {
   const key = (c: Calendar) => `${serverOf(c)}|${c.accountId}|${c.accountName ?? ''}|${c.originalId ?? c.id}`;
   const owned = new Set(calendars.filter((c) => !c.isShared && c.accountId).map(key));
-  const sharedSeen = new Set<string>();
+  const bestShared = new Map<string, Calendar>();
+  for (const cal of calendars) {
+    if (!cal.isShared || !cal.accountId) continue;
+    const k = key(cal);
+    if (owned.has(k)) continue;
+    const prev = bestShared.get(k);
+    if (!prev || shareRightsScore(cal) > shareRightsScore(prev)) {
+      bestShared.set(k, cal);
+    }
+  }
   return calendars.filter((c) => {
-    if (!c.isShared) return true;
-    if (!c.accountId) return true;
+    if (!c.isShared || !c.accountId) return true;
     const k = key(c);
-    if (owned.has(k) || sharedSeen.has(k)) return false;
-    sharedSeen.add(k);
-    return true;
+    return !owned.has(k) && bestShared.get(k) === c;
   });
 }
 
@@ -45,6 +58,10 @@ const duplicateCalendarListeners = new Set<() => void>();
 export function onDuplicateCalendarIdsChanged(listener: () => void): () => void {
   duplicateCalendarListeners.add(listener);
   return () => { duplicateCalendarListeners.delete(listener); };
+}
+
+export function isDuplicateCalendarId(calendarId: string): boolean {
+  return duplicateCalendarIds.has(calendarId);
 }
 
 export function withoutDuplicateCalendarEvents<T extends { calendarIds?: Record<string, boolean> }>(items: T[]): T[] {

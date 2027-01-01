@@ -447,6 +447,49 @@ describe('two logins with identical JMAP account ids never mix', () => {
 
     expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-carol::f:t1']);
   });
+
+  it('keeps the stronger-rights copy when first login is read-only, deduplicates tasks before calendars load, and never drops a lone task on reconnect', async () => {
+    const carolAliceRo = makeCal({ id: 'a:b', originalId: 'b', name: 'Alice', isShared: true, accountId: 'a', accountName: 'alice@example.org', myRights: readOnly });
+    const bobAliceRw = makeCal({ id: 'a:b', originalId: 'b', name: 'Alice', isShared: true, accountId: 'a', accountName: 'alice@example.org', myRights: writeAll });
+    const sharedTask = makeTask('a:t1', 'a:b', { originalId: 't1', accountId: 'a', isShared: true, title: 'Alice item' });
+
+    const clientCarol = {
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => 'carol@example.org',
+      getCalendarsAccountId: () => 'e',
+      getAllCalendarsWithFailures: vi.fn(async () => ({ calendars: [carolAliceRo], failedAccountIds: [] })),
+      getCalendarTasks: vi.fn(async () => [sharedTask]),
+    } as unknown as IJMAPClient;
+    const clientBob = {
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => 'bob@example.org',
+      getCalendarsAccountId: () => 'd',
+      getAllCalendarsWithFailures: vi.fn(async () => ({ calendars: [bobAliceRw], failedAccountIds: [] })),
+      getCalendarTasks: vi.fn(async () => [sharedTask]),
+    } as unknown as IJMAPClient;
+
+    const accounts = [
+      { localAccountId: 'login-carol', client: clientCarol },
+      { localAccountId: 'login-bob', client: clientBob },
+    ];
+    useTaskStore.getState().setAccountClients(accounts);
+    useCalendarStore.getState().setAccountClients(accounts, 'login-carol');
+
+    // 1. Before calendars are ever loaded, tasks are already deduplicated by (server, accountId, calendarId, taskId).
+    await useTaskStore.getState().fetchTasks(clientCarol);
+    expect(useTaskStore.getState().tasks).toHaveLength(1);
+
+    // 2. When calendars load, Bob's writable copy wins over Carol's read-only copy, and Bob's task copy is kept.
+    await useCalendarStore.getState().fetchAllAccountsCalendars(accounts, 'login-carol');
+    expect(useCalendarStore.getState().calendars.map((c) => c.id)).toEqual(['login-bob::a:b']);
+    await useTaskStore.getState().fetchTasks(clientCarol);
+    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-bob::a:t1']);
+
+    // 3. A lone task from a duplicate calendar (e.g. while the winning login was offline) is never dropped before replacement arrives.
+    useTaskStore.setState({ tasks: [{ ...sharedTask, id: 'login-carol::a:t1', localAccountId: 'login-carol', calendarIds: { 'login-carol::a:b': true } }] });
+    await useCalendarStore.getState().fetchAllAccountsCalendars(accounts, 'login-carol');
+    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(['login-carol::a:t1']);
+  });
 });
 
 describe('TaskContextMenu Move to list with shared accounts', () => {
