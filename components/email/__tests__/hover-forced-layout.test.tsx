@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email } from '@/lib/jmap/types';
 import { useSettingsStore } from '@/stores/settings-store';
-import { ROW_ITEM_ATTR, useFirstRowLimit } from '@/hooks/use-first-row-limit';
+import { ROW_ITEM_ATTR, ROW_MORE_ATTR, useFirstRowLimit } from '@/hooks/use-first-row-limit';
 
 vi.mock('@/hooks/use-email-drag', () => ({ useEmailDrag: () => ({ dragHandlers: {}, isDragging: false }) }));
 vi.mock('@/stores/auth-store', () => {
@@ -170,5 +170,99 @@ describe('hovering a message row forces no layout (#2742)', () => {
 
     render(<Row count={5} />);
     expect(rectSpy).toHaveBeenCalled();
+  });
+
+  it('re-measures cleanly in useFirstRowLimit across 5 -> 2 -> 5 on the same container', () => {
+    let fitsCount = 5;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute(ROW_ITEM_ATTR)) {
+        const idx = Number(this.getAttribute('data-idx'));
+        return new DOMRect(0, (idx < fitsCount ? 0 : 1) * 60, 120, 56);
+      }
+      if (this.hasAttribute(ROW_MORE_ATTR)) return new DOMRect(0, 0, 120, 56);
+      return new DOMRect(0, 0, 700, 60);
+    });
+
+    function Strip({ count }: { count: number }) {
+      const { ref, limit } = useFirstRowLimit<HTMLDivElement>(count, true);
+      const shown = limit === null ? count : limit;
+      return (
+        <div ref={ref} data-testid="strip" data-limit={String(limit)}>
+          {Array.from({ length: shown }, (_, i) => (
+            <div key={i} data-idx={i} {...{ [ROW_ITEM_ATTR]: '' }}>item {i}</div>
+          ))}
+          {limit !== null && <div {...{ [ROW_MORE_ATTR]: '' }}>more</div>}
+        </div>
+      );
+    }
+
+    const { rerender } = render(<Strip count={5} />);
+    act(() => ControllableResizeObserver.flushAll(700));
+    expect(screen.getByTestId('strip').dataset.limit).toBe('null');
+
+    // Switch to 2 items and resize narrower while at 2, then return to 5.
+    rerender(<Strip count={2} />);
+    fitsCount = 2;
+    act(() => ControllableResizeObserver.flushAll(350));
+    rerender(<Strip count={5} />);
+    expect(screen.getByTestId('strip').dataset.limit).toBe('1');
+
+    // Same-width 5 (short) -> 2 -> 5 (wide) also re-measures instead of keeping stale null.
+    fitsCount = 5;
+    rerender(<Strip count={2} />);
+    rerender(<Strip count={5} />);
+    expect(screen.getByTestId('strip').dataset.limit).toBe('null');
+    rerender(<Strip count={2} />);
+    fitsCount = 2;
+    rerender(<Strip count={5} />);
+    expect(screen.getByTestId('strip').dataset.limit).toBe('1');
+  });
+
+  it('drops pre-measured placement on layout/mode switches and updates floating top on density change', () => {
+    let headerTop = 4;
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-row-header') || this.dataset.rowLine === '') return 20;
+      return 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-row-header')) return headerTop;
+      if (this.tagName === 'P' && this.dataset.rowLine === '') return 48;
+      if (this.dataset.rowLine === '') return 24;
+      return 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute('data-hover-strip') || this.hasAttribute('data-floating-side') ? 132 : 0;
+    });
+
+    const [thread] = groupEmailsByThread([mail('a')]);
+    const { container } = render(
+      <ThreadListItem thread={thread} isExpanded={false} onToggleExpand={() => {}} onEmailSelect={() => {}} onDelete={() => {}} />,
+    );
+    const row = container.querySelector('[data-menu-row]') as HTMLElement;
+
+    // Stacked inline -> Mountain View full-width must not keep stacked top: 48px.
+    fireEvent.pointerOver(row);
+    act(() => ControllableResizeObserver.flushAll());
+    expect(screen.getByTestId('hover-action-delete').closest<HTMLElement>('[data-hover-strip]')!.style.top).toBe('48px');
+
+    act(() => useSettingsStore.setState({ interfaceLayout: 'mountain-view', mailLayout: 'full-width' } as never));
+    act(() => ControllableResizeObserver.flushAll());
+    expect(screen.getByTestId('hover-action-delete').closest<HTMLElement>('[data-hover-strip]')!.style.top).toBe('var(--focus-ring-width, 2px)');
+
+    // Switch back to stacked floating, verify density change updates top in place, then full-width clears top.
+    act(() => useSettingsStore.setState({
+      interfaceLayout: 'default', mailLayout: 'split', hoverActionsMode: 'floating', hoverActionsCorner: 'top-right', density: 'compact',
+    } as never));
+    act(() => ControllableResizeObserver.flushAll());
+    const floating = container.querySelector<HTMLElement>('[data-floating-side]')!;
+    expect(floating.style.top).toBe('24px');
+
+    headerTop = 16;
+    act(() => useSettingsStore.setState({ density: 'comfortable' } as never));
+    expect(floating.style.top).toBe('36px');
+
+    act(() => useSettingsStore.setState({ mailLayout: 'full-width' } as never));
+    act(() => ControllableResizeObserver.flushAll());
+    expect(container.querySelector<HTMLElement>('[data-floating-side]')!.style.top).toBe('');
   });
 });

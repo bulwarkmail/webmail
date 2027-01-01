@@ -99,7 +99,17 @@ test("hovering message rows does not force a layout per row (#2742)", async ({ p
   await page.getByRole("button", { name: /^sign in$/i }).first().click();
   await page.waitForFunction((sel) => /#\d+/.test(document.querySelector(sel)?.textContent ?? ""), LIST, { timeout: 60_000 });
   await page.waitForTimeout(1000);
-  await page.mouse.move(10, 10);
+
+  // Measure row boxes and park the pointer inside the list's column before the
+  // trace starts so neither boundingBox() probes nor crossing the sidebar
+  // trigger layout work during the traced hover sweep.
+  const boxes: Array<{ x: number; y: number; width: number; height: number }> = [];
+  for (let i = 0; i < 6; i++) {
+    const box = await page.locator(`${LIST} [data-index="${i}"]`).first().boundingBox();
+    expect(box, `row ${i} bounding box`).not.toBeNull();
+    boxes.push(box!);
+  }
+  await page.mouse.move(boxes[0].x + boxes[0].width * 0.4, Math.max(4, boxes[0].y - 12));
   await page.waitForTimeout(200);
 
   const cdp = await context.newCDPSession(page);
@@ -116,11 +126,8 @@ test("hovering message rows does not force a layout per row (#2742)", async ({ p
     transferMode: "ReportEvents",
   });
   try {
-    for (let i = 0; i < 6; i++) {
-      const row = page.locator(`${LIST} [data-index="${i}"]`).first();
-      const box = await row.boundingBox();
-      expect(box, `row ${i} bounding box`).not.toBeNull();
-      await page.mouse.move(box!.x + box!.width * 0.4, box!.y + box!.height * 0.5, { steps: 3 });
+    for (const box of boxes) {
+      await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 3 });
       await page.waitForTimeout(150);
     }
   } finally {
