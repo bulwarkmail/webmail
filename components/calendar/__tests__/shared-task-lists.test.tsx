@@ -178,13 +178,45 @@ describe('TaskModal List field and preset', () => {
     rerender(<TaskModal calendars={[ownWritable, team]} onSave={onSave} onClose={vi.fn()} />);
     expect((screen.getByLabelText('task_list_label') as HTMLSelectElement).value).toBe('b2');
 
-    // Case 3: user chooses team, then team vanishes -> resets visibly to own default (or placeholder if none).
+    // Case 3: user chooses team, then team vanishes while own list remains -> keeps List field visible on placeholder with notice and never saves into own list silently.
     fireEvent.change(screen.getByLabelText('task_list_label'), { target: { value: 'f:b' } });
     expect((screen.getByLabelText('task_list_label') as HTMLSelectElement).value).toBe('f:b');
-    rerender(<TaskModal calendars={[ownEventsOnly]} onSave={onSave} onClose={vi.fn()} />);
-    expect((screen.getByLabelText('task_list_label') as HTMLSelectElement).value).toBe('');
+    rerender(<TaskModal calendars={[ownWritable]} onSave={onSave} onClose={vi.fn()} />);
+    const afterVanish = screen.getByLabelText('task_list_label') as HTMLSelectElement;
+    expect(afterVanish.value).toBe('');
+    expect(screen.getByRole('alert')).toHaveTextContent('task_list_unavailable');
     fireEvent.click(screen.getByRole('button', { name: 'tasks.save' }));
     expect(onSave).not.toHaveBeenCalled();
+
+    // Choosing ownWritable explicitly clears the notice and allows saving.
+    fireEvent.change(afterVanish, { target: { value: 'b2' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.save' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { b2: true } }));
+  });
+
+  it('keeps the List field on placeholder with a notice when a chosen target list loses write rights while editing, and keeps late-loaded untouched forms clean', () => {
+    const own = makeCal({ id: 'b', name: 'Calendar', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const team = makeCal({ id: 'f:b', originalId: 'b', name: 'Team', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const existing = makeTask('t1', 'b', { title: 'Move me' });
+    const onSave = vi.fn();
+
+    const { rerender, unmount } = render(<TaskModal task={existing} calendars={[own, team]} onSave={onSave} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('task_list_label'), { target: { value: 'f:b' } });
+    // Team becomes read-only while the edit form is open: never silently switch back to own `b`.
+    rerender(<TaskModal task={existing} calendars={[own, { ...team, myRights: readOnly }]} onSave={onSave} onClose={vi.fn()} />);
+    const select = screen.getByLabelText('task_list_label') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(screen.getByRole('alert')).toHaveTextContent('task_list_unavailable');
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    unmount();
+
+    // Late calendar load on an untouched form must not mark it dirty.
+    const onDraftChange = vi.fn();
+    const late = render(<TaskModal calendars={[]} onSave={vi.fn()} onClose={vi.fn()} onDraftChange={onDraftChange} />);
+    late.rerender(<TaskModal calendars={[own]} onSave={vi.fn()} onClose={vi.fn()} onDraftChange={onDraftChange} />);
+    expect(onDraftChange).toHaveBeenLastCalledWith(null);
   });
 
   it('switches scope to all and disables single-occurrence scope when moving a recurring task to a shared list', () => {

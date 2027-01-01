@@ -6019,6 +6019,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "Жагсаалт",
     "task_list_placeholder": "Жагсаалт сонгох",
+    "task_list_unavailable": "Энэ жагсаалтад даалгавар нэмэх боломжгүй болсон",
     "task_list_not_in_calendar": "{name} (ажлын жагсаалт, хуанлид харагдахгүй)",
     "copy_to_account": "{address} руу хуулах",
     "copied_to_account": "{address} руу хуулсан",

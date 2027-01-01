@@ -5418,6 +5418,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "รายการ",
     "task_list_placeholder": "เลือกรายการ",
+    "task_list_unavailable": "คุณไม่สามารถเพิ่มงานในรายการนี้ได้อีกต่อไป",
     "task_list_not_in_calendar": "{name} (รายการงาน ไม่แสดงในปฏิทิน)",
     "copy_to_account": "คัดลอกไปที่ {address}",
     "copied_to_account": "คัดลอกไปที่ {address} แล้ว",

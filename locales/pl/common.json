@@ -6024,6 +6024,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
     "task_list_placeholder": "Wybierz listę",
+    "task_list_unavailable": "Nie możesz już dodawać zadań do tej listy",
     "task_list_not_in_calendar": "{name} (lista zadań, niewidoczna w kalendarzu)",
     "copy_to_account": "Kopiuj do {address}",
     "copied_to_account": "Skopiowano do {address}",

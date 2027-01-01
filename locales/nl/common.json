@@ -6024,6 +6024,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "Lijst",
     "task_list_placeholder": "Kies een lijst",
+    "task_list_unavailable": "Je kunt geen taken meer toevoegen aan deze lijst",
     "task_list_not_in_calendar": "{name} (takenlijst, niet zichtbaar in de agenda)",
     "copy_to_account": "Kopiëren naar {address}",
     "copied_to_account": "Gekopieerd naar {address}",

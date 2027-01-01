@@ -6018,6 +6018,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "فهرست",
     "task_list_placeholder": "یک فهرست انتخاب کنید",
+    "task_list_unavailable": "دیگر نمی‌توانید به این فهرست کاری اضافه کنید",
     "task_list_not_in_calendar": "{name} (فهرست کارها، در تقویم نشان داده نمی‌شود)",
     "copy_to_account": "رونوشت در {address}",
     "copied_to_account": "در {address} رونوشت شد",

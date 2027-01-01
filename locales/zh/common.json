@@ -6023,6 +6023,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "列表",
     "task_list_placeholder": "选择列表",
+    "task_list_unavailable": "您无法再向此列表添加任务",
     "task_list_not_in_calendar": "{name}（任务列表，不在日历中显示）",
     "copy_to_account": "复制到 {address}",
     "copied_to_account": "已复制到 {address}",

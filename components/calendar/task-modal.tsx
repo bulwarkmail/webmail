@@ -248,10 +248,12 @@ function useTaskFields({
   const [calendarId, setCalendarIdState] = useState(taskCalendarId ?? defaultCalendarId);
   const [listTouched, setListTouched] = useState(false);
   const [listError, setListError] = useState(false);
+  const [listUnavailable, setListUnavailable] = useState(false);
   const setCalendarId = useCallback((nextId: string) => {
     setCalendarIdState(nextId);
     setListTouched(true);
     setListError(false);
+    setListUnavailable(false);
   }, []);
   // Keep writable lists in their own-first order; an existing task in a read-only calendar keeps it listed.
   const calendarOptions = useMemo(() => {
@@ -264,23 +266,26 @@ function useTaskFields({
   }, [writableCalendars, isEdit, taskCalendarId, calendars]);
 
   // If the form opened before own calendars loaded and the user hasn't picked
-  // a list yet, adopt the own default when it arrives. If a chosen list
-  // vanishes or loses write access while the form is open, go back to the same rule.
+  // a list yet, adopt the own default when it arrives without marking the
+  // untouched form dirty. If a chosen or active list vanishes or loses write
+  // access while the form is open, keep the List field visible on its
+  // placeholder with a notice instead of switching silently to another list.
   useEffect(() => {
-    if (!isEdit && !listTouched && !calendarId && defaultCalendarId) {
+    if (!isEdit && !listTouched && !listUnavailable && !calendarId && defaultCalendarId) {
       setCalendarIdState(defaultCalendarId);
+      setInitialForm((prev) => {
+        const parsed = JSON.parse(prev) as TaskFormDraft["fields"];
+        return parsed.calendarId === "" ? JSON.stringify({ ...parsed, calendarId: defaultCalendarId }) : prev;
+      });
       setListError(false);
       return;
     }
     if (calendarId && !calendarOptions.some((c) => c.id === calendarId)) {
-      const fallback = isEdit && taskCalendarId && calendarOptions.some((c) => c.id === taskCalendarId)
-        ? taskCalendarId
-        : defaultCalendarId;
-      setCalendarIdState(fallback);
-      setListTouched(false);
+      setCalendarIdState("");
+      setListUnavailable(true);
       setListError(false);
     }
-  }, [isEdit, listTouched, calendarId, defaultCalendarId, calendarOptions, taskCalendarId]);
+  }, [isEdit, listTouched, listUnavailable, calendarId, defaultCalendarId, calendarOptions]);
 
   const recurrenceField = useRecurrenceField(task?.recurrenceRules?.[0]);
   const {
@@ -309,7 +314,7 @@ function useTaskFields({
     () => ({ title, description, dueDate, dueTime, showTime, priority, progress, calendarId, alertOption, recurrence, customRule }),
     [title, description, dueDate, dueTime, showTime, priority, progress, calendarId, alertOption, recurrence, customRule],
   );
-  const [initialForm] = useState(() => JSON.stringify(fields));
+  const [initialForm, setInitialForm] = useState(() => JSON.stringify(fields));
   const isDirty = JSON.stringify(fields) !== initialForm;
   const draft = useMemo<TaskFormDraft | null>(
     () => (!isReadOnly && isDirty ? { fields, scope, alertTouched, editingRule: showRecurrenceEditor } : null),
@@ -326,7 +331,7 @@ function useTaskFields({
     if (!held) return;
     const f = held.fields;
     setTitle(f.title); setDescription(f.description); setDueDate(f.dueDate); setDueTime(f.dueTime); setShowTime(f.showTime);
-    setPriority(f.priority); setProgress(f.progress); setCalendarIdState(f.calendarId); setListTouched(!!f.calendarId); setListError(false);
+    setPriority(f.priority); setProgress(f.progress); setCalendarIdState(f.calendarId); setListTouched(!!f.calendarId); setListError(false); setListUnavailable(false);
     setAlertOption(f.alertOption); setAlertTouched(held.alertTouched);
     restoreRecurrence({ recurrence: f.recurrence, customRule: f.customRule, editing: held.editingRule });
     setScope(held.scope);
@@ -342,7 +347,7 @@ function useTaskFields({
     onSave, onDelete, onClose, isMobile, onAddSubtask, t, tUx, tP2, tCommon, setHeader,
     closeFirst, id, isEdit, titleRef, pluginTaskProps, writableCalendars, newParent, shownParent,
     title, setTitle, description, setDescription, links, initialDue, dueDate, setDueDate, dueTime, setDueTime,
-    showTime, setShowTime, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError, setListError,
+    showTime, setShowTime, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError, setListError, listUnavailable,
     calendarOptions, taskCalendarId, recurrenceField, recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave,
     handleRecurrenceEditorCancel, alertOption, setAlertOption, alertTouched, setAlertTouched,
@@ -655,7 +660,7 @@ function TaskDates({ form }: { form: TaskForm }) {
 
 function TaskOptions({ form }: { form: TaskForm }) {
   const {
-    t, tUx, tP2, id, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError,
+    t, tUx, tP2, id, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError, listUnavailable,
     calendarOptions, alertOption, setAlertOption, setAlertTouched,
   } = form;
   return (
@@ -699,7 +704,7 @@ function TaskOptions({ form }: { form: TaskForm }) {
       </div>
 
       {/* Calendar */}
-      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared || !calendarId) && (
+      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared || !calendarId || listUnavailable) && (
         <div className="space-y-2">
           <label htmlFor={`${id}-calendar`} className="text-xs font-medium text-muted-foreground">
             {tP2("task_list_label")}
@@ -711,11 +716,13 @@ function TaskOptions({ form }: { form: TaskForm }) {
             value={calendarId}
             onChange={setCalendarId}
             placeholder={!calendarId ? tP2("task_list_placeholder") : undefined}
-            aria-invalid={listError || undefined}
+            aria-invalid={(listError || listUnavailable) || undefined}
             className="rounded-md border border-input bg-background px-3 py-1.5 text-sm w-full"
           />
-          {listError && (
-            <p role="alert" className="text-xs text-destructive">{tP2("task_list_placeholder")}</p>
+          {(listUnavailable || listError) && (
+            <p role="alert" className="text-xs text-destructive">
+              {listUnavailable ? tP2("task_list_unavailable") : tP2("task_list_placeholder")}
+            </p>
           )}
         </div>
       )}

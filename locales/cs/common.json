@@ -6024,6 +6024,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "Seznam",
     "task_list_placeholder": "Vyberte seznam",
+    "task_list_unavailable": "Do tohoto seznamu již nelze přidávat úkoly",
     "task_list_not_in_calendar": "{name} (seznam úkolů, v kalendáři se nezobrazuje)",
     "copy_to_account": "Kopírovat do {address}",
     "copied_to_account": "Zkopírováno do {address}",

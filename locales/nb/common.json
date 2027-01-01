@@ -6021,6 +6021,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
     "task_list_placeholder": "Velg en liste",
+    "task_list_unavailable": "Du kan ikke lenger legge til oppgaver i denne listen",
     "task_list_not_in_calendar": "{name} (oppgaveliste, vises ikke i kalenderen)",
     "copy_to_account": "Kopier til {address}",
     "copied_to_account": "Kopiert til {address}",

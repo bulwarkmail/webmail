@@ -6023,6 +6023,7 @@
   "ux_p2_pim_cal": {
     "task_list_label": "Zoznam",
     "task_list_placeholder": "Vyberte zoznam",
+    "task_list_unavailable": "Do tohto zoznamu už nemôžete pridávať úlohy",
     "task_list_not_in_calendar": "{name} (zoznam úloh, v kalendári sa nezobrazuje)",
     "copy_to_account": "Kopírovať do {address}",
     "copied_to_account": "Skopírované do {address}",
