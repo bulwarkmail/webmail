@@ -30,7 +30,7 @@ import { usePluginRowBadges } from "@/components/email/plugin-row-badges";
 import { Palette, Star } from "@/components/icons";
 import { rowMenuSections, tidySeparators, useMessageActionList, useSelectionActionList, type MessageActionEntry, type MessageActionKey } from "./message-actions";
 import { restoreTarget, restoreTargetForAll } from "@/lib/trash-origin";
-import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
+import { messageFolderRights, resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import { buildMoveMenu, type MoveMenuModel } from "@/lib/move-menu";
 import { MoveFolderList, moveMenuIsEmpty, useMoveMenu } from "./move-target-list";
 import { useChooseMoveFolder } from "./move-to-dialog";
@@ -42,7 +42,7 @@ import { TagPicker } from "./tag-picker";
 import { RulesContextList, RulesContextSubMenu } from "./rules-menu";
 import { useTeamActions } from "@/components/team-mailboxes/team-actions";
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
-import { isOfOpenFolder, messageRef } from "@/stores/email/routing";
+import { isOfOpenFolder, messageRef, resolveEmailBlobContext } from "@/stores/email/routing";
 
 interface Position {
   x: number;
@@ -310,9 +310,17 @@ export function EmailContextMenu({
     () => (showBatchActions ? batchEmails ?? [] : [email]),
     [showBatchActions, batchEmails, email],
   );
+  const ownerAccountId = resolveMoveOwnerAccountId(email, mailboxes, selectedMailbox);
+  const rights = messageFolderRights(
+    email,
+    mailboxes,
+    ownerAccountId,
+    resolveEmailBlobContext(emailStore.getState, email, client).client,
+    selectedMailbox,
+  );
   const moveModel = useMoveMenu(mailboxes, {
     currentMailboxId: selectedMailbox,
-    ownerAccountId: resolveMoveOwnerAccountId(email, mailboxes, selectedMailbox),
+    ownerAccountId,
     emails: movedEmails,
     heading: moveHeading,
   });
@@ -373,7 +381,8 @@ export function EmailContextMenu({
     unread,
     starred,
     currentMailboxRole,
-    canMove: canMoveAnywhere,
+    canMove: canMoveAnywhere && rights.canMoveFrom,
+    canTag: rights.canTag,
     moveUnavailableHint,
     canRemoveFromFolder: canRemove,
     canCopyToAccount: canCopy,

@@ -458,7 +458,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useComposerSession(isMobile, setActiveView);
   const {
     conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation, patchPhoneConversation,
-    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
+    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation, reloadPhoneConversation,
   } = usePhoneConversation(setActiveView);
   // On a phone the reading pane covers the list, the header and the tab bar.
   // The view outlives this component, but the composer and the conversation
@@ -1904,7 +1904,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useMailAttachments({ client, selectedEmail });
 
   const {
-    mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
+    mvConversation, loadMvConversation, reloadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
     withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   } = useReaderConversation({
     client, conversationDraftsRef, cursorOnly, draftsChangedRef, markAsRead, mvConversationLoadRef, mvConversationResult,
@@ -2340,6 +2340,54 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     });
   };
 
+  // Move or a tag in one message's ⋮ (#2703): the same action as the list's
+  // menu for this one message, then reload the conversation from the server.
+  // Moving the open message switches to its neighbour like Delete (#2124).
+  const moveReaderConversationEmail = (target: Email, mailboxId: string, source: EmailBlobContext) => {
+    const conversation = mvConversation ?? [];
+    const at = conversation.findIndex((e) => e.id === target.id);
+    const isOpen = selectedEmail?.id === target.id;
+    const neighbour = isOpen ? (conversation[at + 1] ?? conversation[at - 1]) : undefined;
+    if (isOpen && !neighbour) {
+      void handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target);
+      return;
+    }
+    const otherIds = new Set(conversation.filter((e) => e.id !== target.id).map((e) => e.id));
+    void (async () => {
+      const reload = () => reloadMvConversation(target.threadId, source);
+      const onUndone = () => {
+        void reload().then((fresh) => {
+          if (!isOpen) return;
+          const open = emailStore.getState().selectedEmail;
+          if (open?.threadId !== target.threadId) return;
+          const openSource = resolveEmailBlobContext(emailStore.getState, open, client);
+          if (openSource.client !== source.client || openSource.accountId !== source.accountId) return;
+          const restored = fresh?.find((e) => e.id === target.id)
+            ?? fresh?.find((e) => !otherIds.has(e.id) && e.receivedAt === target.receivedAt)
+            ?? fresh?.find((e) => !otherIds.has(e.id));
+          if (restored) void handleEmailSelect(restored);
+        });
+      };
+      if (neighbour) {
+        const switched = await handleEmailSelect(neighbour);
+        if (switched instanceof Error && (switched.message === 'composer stayed open' || switched.message === 'another folder was opened')) return;
+      }
+      const moved = await handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target, onUndone);
+      if (moved) {
+        void reload();
+      } else if (neighbour) {
+        const open = emailStore.getState().selectedEmail;
+        if (open?.id === neighbour.id && open.threadId === target.threadId) void handleEmailSelect(target);
+      }
+    })();
+  };
+  const tagReaderConversationEmail = (target: Email, tagId: string, source: EmailBlobContext) => {
+    const reload = () => void reloadMvConversation(target.threadId, source);
+    void handleSetTag(target.id, tagId, actionKeyFor(target), undefined, target, reload).then((tagged) => {
+      if (tagged) reload();
+    });
+  };
+
   // The message goes, and no row is left marked: it was deleted, moved or filed away.
   const closeMessage = () => {
     if (conversationThread) closePhoneConversation();
@@ -2749,7 +2797,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
                 handleForwardAsAttachment, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag, handleTogglePinned, handleUndoSpam,
-                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo,
+                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo, reloadPhoneConversation,
                 reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
                 toggleStarWithUndo, unifiedRole,
               })
@@ -2760,7 +2808,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   cancelScheduledForEdit, client, composeAgain, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, fullscreenReading, isFocusedMailLayout,
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
-                  deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
+                  deleteReaderConversationEmail, moveReaderConversationEmail, tagReaderConversationEmail,
+                  handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,

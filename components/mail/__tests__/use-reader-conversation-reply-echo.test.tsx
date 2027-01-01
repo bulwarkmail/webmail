@@ -74,3 +74,77 @@ describe('a reply echoed into the conversation', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(7_000); });
   });
 });
+
+describe('reloadMvConversation resilience, ordering, and body preservation', () => {
+  it('keeps the conversation on screen on a failed reload, ignores slower older reloads, and keeps headers and bodyStructure', async () => {
+    vi.useRealTimers();
+    const { useAuthStore } = await import('@/stores/auth-store');
+    const loadedA = {
+      ...open,
+      bodyValues: { '1': { value: 'hello', isEncodingProblem: false, isTruncated: false } },
+      htmlBody: [{ partId: '1', type: 'text/html' }],
+      textBody: [],
+      attachments: [],
+      headers: { 'list-unsubscribe': '<mailto:unsub@example.org>' },
+      bodyStructure: { partId: null, type: 'multipart/signed', subParts: [] },
+    } as unknown as Email;
+    const msgB = mail('b', '2026-12-01T11:00:00Z');
+    const deferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      return { promise: new Promise<T>((r) => { resolve = r; }), resolve };
+    };
+    const slow = deferred<Email[]>();
+    const fast = deferred<Email[]>();
+    let phase = 0;
+    const client = {
+      getAccountId: () => 'acc-a',
+      getThread: vi.fn(async () => (phase === 0 ? null : { id: 't1', emailIds: ['a', 'b'] })),
+      getSomeEmails: vi.fn(() => (phase === 1 ? slow.promise : fast.promise)),
+    } as unknown as IJMAPClient;
+    useAuthStore.setState({
+      client, activeAccountId: 'login-a',
+      getClientForAccount: () => client,
+      getAllConnectedClients: () => new Map([['login-a', client]]),
+    } as never);
+    useEmailStore.setState({ selectedEmail: msgB, mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-a' }] } as never);
+
+    const source = { client, clientAccountId: 'login-a', accountId: undefined };
+    let state: ReaderConversationInput['mvConversationResult'] = {
+      emails: [loadedA, msgB], source, threadId: 't1',
+    };
+    const { result } = renderHook(() => useReaderConversation({
+      client,
+      conversationDraftsRef: { current: null },
+      draftsChangedRef: { current: { order: 0, messages: new Map() } },
+      cursorOnly: false,
+      markAsRead: vi.fn(async () => true),
+      mvConversationLoadRef: { current: null },
+      mvConversationResult: state,
+      mvConversationSettledRef: { current: { emailId: 'b', threadId: 't1', client, accountId: undefined } },
+      readerConversationView: true,
+      selectedEmail: msgB,
+      setMvConversationLoading: vi.fn(),
+      setMvConversationResult: (next) => { state = typeof next === 'function' ? next(state) : next; },
+    }));
+
+    // 1. Failed reload (getThread returns null) leaves existing conversation untouched.
+    await act(async () => { await result.current.reloadMvConversation('t1', source); });
+    expect(state?.emails.map((e) => e.id)).toEqual(['a', 'b']);
+
+    // 2. Concurrent reloads: faster second reload wins; slower first reload is ignored.
+    phase = 1;
+    const first = result.current.reloadMvConversation('t1', source);
+    phase = 2;
+    const second = result.current.reloadMvConversation('t1', source);
+
+    fast.resolve([{ ...mail('a', '2026-12-01T10:00:00Z'), keywords: { '$label:work': true, '$label:personal': true } }, msgB]);
+    await act(async () => { await second; });
+    slow.resolve([{ ...mail('a', '2026-12-01T10:00:00Z'), keywords: { '$label:work': true } }, msgB]);
+    await act(async () => { await first; });
+
+    const reloadedA = state!.emails.find((e) => e.id === 'a')!;
+    expect(reloadedA.keywords).toEqual({ '$label:work': true, '$label:personal': true });
+    expect(reloadedA.headers).toBe(loadedA.headers);
+    expect(reloadedA.bodyStructure).toBe(loadedA.bodyStructure);
+  });
+});

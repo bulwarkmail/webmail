@@ -306,6 +306,10 @@ export interface EmailViewerProps {
   onForwardConversationEmail?: (email: Email) => void;
   /** Delete in a conversation message's ⋮, the open one's too: that message alone (#2124). */
   onDeleteConversationEmail?: (email: Email, source: EmailBlobContext) => void;
+  /** Move in a conversation message's ⋮: that message alone, to a folder (#2703). */
+  onMoveConversationEmail?: (email: Email, mailboxId: string, source: EmailBlobContext) => void;
+  /** Tag in a conversation message's ⋮: assign or remove one tag on that message alone (#2703). */
+  onTagConversationEmail?: (email: Email, tagId: string, source: EmailBlobContext) => void;
   /** Mountain View: a reply being written in place, shown under the conversation instead of the reply buttons. */
   mvInlineComposer?: React.ReactNode;
   /** A reply or forward to this message is open under it: no quick reply box as well. */
@@ -412,6 +416,8 @@ export function EmailViewer({
   onReplyAllConversationEmail,
   onForwardConversationEmail,
   onDeleteConversationEmail,
+  onMoveConversationEmail,
+  onTagConversationEmail,
   mvInlineComposer,
   replyComposerOpen,
   replyDraft,
@@ -606,6 +612,11 @@ export function EmailViewer({
       onReplyAll={onReplyAllConversationEmail}
       onForward={onForwardConversationEmail}
       onDelete={onDeleteConversationEmail ? (e) => onDeleteConversationEmail(e, conversationSource(e)) : undefined}
+      onMoveToMailbox={onMoveConversationEmail ? (e, mailboxId) => onMoveConversationEmail(e, mailboxId, conversationSource(e)) : undefined}
+      onSetTag={onTagConversationEmail ? (e, tagId) => onTagConversationEmail(e, tagId, conversationSource(e)) : undefined}
+      mailboxes={mailboxes}
+      moveHeading={moveHeading}
+      selectedMailbox={selectedMailbox}
       shortDates={!mvViewer}
       blobSource={conversationSource(target)}
       onDownloadAttachment={(blobId, name, type, source) => onDownloadAttachment?.(blobId, name, type, false, source)}
@@ -1752,6 +1763,13 @@ export function EmailViewer({
     onDelete: onDeleteConversationEmail && !isDraft && !isScheduled
       ? () => onDeleteConversationEmail(email, conversationSource(email))
       : undefined,
+    onMoveToMailbox: onMoveConversationEmail && !isDraft && !isScheduled
+      ? (mailboxId) => onMoveConversationEmail(email, mailboxId, conversationSource(email))
+      : undefined,
+    onSetTag: onTagConversationEmail && !isDraft && !isScheduled
+      ? (tagId) => onTagConversationEmail(email, tagId, conversationSource(email))
+      : undefined,
+    mailboxes, moveHeading, selectedMailbox,
   });
   const licenseAttachment = !IS_LITE && !IS_DESKTOP_BUILD && !isDemoMode && !savedFile && !phishingMarked && !isDraft && !isScheduled
     ? findBulwarkLicenseAttachment(email, effectiveAttachments)
