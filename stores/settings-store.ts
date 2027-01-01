@@ -196,10 +196,10 @@ export const useSettingsStore = create<SettingsState>()(
         // The choice to keep settings in sync stays: the confirm says other
         // devices change only when sync is on (settings-p2-18), and a reset
         // turning sync back on would push these defaults to all of them.
-        const { savedSearches, settingsSyncDisabled } = get();
+        const { savedSearches, dismissedContactDuplicates, settingsSyncDisabled } = get();
         // A theme that is on keeps its layout, without what was changed under it.
         const { themeOverrides } = withoutOverrides(get());
-        set({ ...DEFAULT_SETTINGS, savedSearches, settingsSyncDisabled, themeOverrides });
+        set({ ...DEFAULT_SETTINGS, savedSearches, dismissedContactDuplicates, settingsSyncDisabled, themeOverrides });
         // The defaults of this instance are the operator's, then the build's.
         applyAdminPolicyPatch();
         applyVisualSettings();

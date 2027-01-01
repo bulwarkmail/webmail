@@ -49,6 +49,13 @@ import { useSettingsStore } from './settings-store';
 import { CROSS_ACCOUNT_VIEW_KEYS } from './settings-state';
 import { useThemeStore } from './theme-store';
 import { sameJson } from '@/lib/same-json';
+import { accountIdFor } from '@/lib/account-utils';
+import { isRecord } from '@/lib/is-record';
+import {
+  mergeDismissedPairs,
+  sanitizeDismissedPairs,
+  type DismissedDuplicatePairs,
+} from '@/lib/contacts/not-duplicates';
 
 const CHANGE_DELAY_MS = 2000;
 /**
@@ -161,7 +168,7 @@ function accept(name: string, value: unknown): unknown {
 }
 
 /** This browser's side of every setting the app shares. */
-function localSettings(): LocalSetting[] {
+function localSettings(loginId: string): LocalSetting[] {
   const state = ownSettings(useSettingsStore.getState()) as unknown as Record<string, unknown> & { explicitSettings: string[] };
   const theme = useThemeStore.getState();
   const stamps = readLocalSettingStamps();
@@ -170,6 +177,22 @@ function localSettings(): LocalSetting[] {
   // With several logins here, the views spanning them stay as this browser has them.
   const severalAccounts = useAccountStore.getState().accounts.length > 1;
   return METADATA_SETTING_NAMES.map((name) => {
+    if (name === 'dismissedContactDuplicates') {
+      const pairs = (useSettingsStore.getState().dismissedContactDuplicates[loginId] ?? {}) as DismissedDuplicatePairs;
+      const chosen = Object.keys(pairs).length > 0;
+      return {
+        name,
+        value: pairs,
+        defaultValue: {},
+        at: stamps[name] ?? 0,
+        reset: !chosen,
+        chosen,
+        locked: false,
+        accept: (incoming: unknown) => (isRecord(incoming) ? sanitizeDismissedPairs(incoming) : undefined),
+        merge: (localVal: unknown, remoteVal: unknown) =>
+          mergeDismissedPairs(localVal as DismissedDuplicatePairs, remoteVal as DismissedDuplicatePairs),
+      };
+    }
     const defaultValue = builtInSettingDefault(name);
     const value = name === 'theme' ? theme.theme : state[name];
     const chosen = name === 'theme'
@@ -275,14 +298,31 @@ async function round(): Promise<void> {
   }
   const remote = readRemoteSettings(entries);
   if (store.getState().hadSettings === null) store.setState({ hadSettings: remote.settings.size > 0 });
-  const plan = planSettingsSync(localSettings(), remote);
+  const loginId = accountIdFor(useAccountStore.getState().accounts, target.username, target.serverUrl);
+  const plan = planSettingsSync(localSettings(loginId), remote);
+
+  // Scope dismissedContactDuplicates back to this login so other logins' entries stay untouched.
+  const take = { ...plan.take };
+  let resets = plan.reset;
+  if ('dismissedContactDuplicates' in take) {
+    const nextByLogin = { ...useSettingsStore.getState().dismissedContactDuplicates };
+    const nextPairs = take.dismissedContactDuplicates as DismissedDuplicatePairs;
+    if (Object.keys(nextPairs).length > 0) nextByLogin[loginId] = nextPairs;
+    else delete nextByLogin[loginId];
+    take.dismissedContactDuplicates = nextByLogin;
+  } else if (resets.includes('dismissedContactDuplicates')) {
+    resets = resets.filter((name) => name !== 'dismissedContactDuplicates');
+    const nextByLogin = { ...useSettingsStore.getState().dismissedContactDuplicates };
+    delete nextByLogin[loginId];
+    take.dismissedContactDuplicates = nextByLogin;
+  }
 
   // What the account has newer comes in first.
-  const changed = [...Object.keys(plan.take), ...plan.reset];
+  const changed = [...Object.keys(take), ...resets];
   if (changed.length > 0) {
     const stamps: Record<string, number> = {};
     for (const name of changed) stamps[name] = plan.stamps[name];
-    useSettingsStore.getState().applyMetadataSettings(plan.take, plan.reset, stamps);
+    useSettingsStore.getState().applyMetadataSettings(take, resets, stamps);
   }
   const unchanged = Object.fromEntries(Object.entries(plan.stamps).filter(([name]) => !changed.includes(name)));
   adoptSettingStamps(unchanged);

@@ -12,6 +12,14 @@
 
 import type { ContactCard } from '@/lib/jmap/types';
 import { hasStandInName } from '@/lib/contacts/card-name';
+import {
+  cardCanonicalOrderKey,
+  cardFallbackIdKey,
+  cardIdentityKey,
+  duplicatePairKey,
+  hash64,
+  parsePairKey,
+} from '@/lib/contacts/not-duplicates';
 
 // ─── Finding duplicates ─────────────────────────────────────────────────────
 
@@ -94,12 +102,320 @@ function differentPeople(a: PhoneOwner, b: PhoneOwner): boolean {
 }
 
 /**
+ * Dismissed pairs to keep apart in `findDuplicateGroups`: either a flat set of
+ * pair keys (single login / tests) or one active set per login id with the
+ * active login for unprefixed cards.
+ */
+export type DismissedPairsLookup =
+  | ReadonlySet<string>
+  | {
+      pairsByLogin: Readonly<Record<string, ReadonlySet<string>>>;
+      activeLoginId?: string;
+    };
+
+const MAX_CONFLICT_SPLITS = 64;
+
+function dismissedSetFor(
+  lookup: DismissedPairsLookup | undefined,
+  loginId: string | undefined,
+): ReadonlySet<string> | undefined {
+  if (!lookup) return undefined;
+  if (lookup instanceof Set || 'has' in lookup) {
+    const set = lookup as ReadonlySet<string>;
+    return set.size > 0 ? set : undefined;
+  }
+  const key = loginId || lookup.activeLoginId;
+  if (!key) return undefined;
+  const set = lookup.pairsByLogin[key];
+  return set && set.size > 0 ? set : undefined;
+}
+
+function hasAnyDismissed(lookup: DismissedPairsLookup | undefined): boolean {
+  if (!lookup) return false;
+  if (lookup instanceof Set || 'has' in lookup) return (lookup as ReadonlySet<string>).size > 0;
+  return Object.values(lookup.pairsByLogin).some((set) => set.size > 0);
+}
+
+/** Extracts the individual card hashes that appear in any pair of `set`, for O(|G|) skip checks. */
+function cardHashesInPairs(set: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const key of set) {
+    const parsed = parsePairKey(key);
+    if (parsed) {
+      out.add(parsed.a);
+      out.add(parsed.b);
+    }
+  }
+  return out;
+}
+
+/**
+ * Connected components of `adj` restricted to `vertices` (sorted ascending),
+ * returning only components of size >= 2 (each sorted ascending).
+ */
+function connectedComponentsOf(vertices: readonly number[], adj: readonly ReadonlySet<number>[]): number[][] {
+  const allowed = new Set(vertices);
+  const visited = new Set<number>();
+  const components: number[][] = [];
+  for (const start of vertices) {
+    if (visited.has(start)) continue;
+    const comp: number[] = [];
+    const queue = [start];
+    visited.add(start);
+    while (queue.length > 0) {
+      const cur = queue.pop()!;
+      comp.push(cur);
+      for (const next of adj[cur]) {
+        if (allowed.has(next) && !visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    if (comp.length >= 2) {
+      comp.sort((a, b) => a - b);
+      components.push(comp);
+    }
+  }
+  return components;
+}
+
+/**
+ * Enumerates maximal independent sets of `(vertices, conflictAdj)` via
+ * Bron-Kerbosch with pivoting (on the complement compatibility graph), capped
+ * at `MAX_CONFLICT_SPLITS` sets. Vertices are kept in canonical order so the
+ * output is independent of input card order.
+ */
+function maximalIndependentSets(
+  vertices: readonly number[],
+  conflictAdj: readonly ReadonlySet<number>[],
+): { sets: number[][]; hitCap: boolean } {
+  const sets: number[][] = [];
+  let hitCap = false;
+  const compatible = (u: number, v: number) => u !== v && !conflictAdj[u].has(v);
+
+  const bk = (r: number[], p: number[], x: number[]) => {
+    if (hitCap) return;
+    if (p.length === 0 && x.length === 0) {
+      sets.push([...r]);
+      if (sets.length >= MAX_CONFLICT_SPLITS) hitCap = true;
+      return;
+    }
+    // Pivot u in P ∪ X maximizing compatible neighbors in P.
+    let pivot = p[0] ?? x[0];
+    let bestCount = -1;
+    for (const u of [...p, ...x]) {
+      let count = 0;
+      for (const v of p) if (compatible(u, v)) count++;
+      if (count > bestCount) {
+        bestCount = count;
+        pivot = u;
+      }
+    }
+    const candidates = p.filter((v) => !compatible(pivot, v));
+    const pLeft = [...p];
+    const xNext = [...x];
+    for (const v of candidates) {
+      if (hitCap) return;
+      const pSub = pLeft.filter((w) => compatible(v, w));
+      const xSub = xNext.filter((w) => compatible(v, w));
+      bk([...r, v], pSub, xSub);
+      const idx = pLeft.indexOf(v);
+      if (idx >= 0) pLeft.splice(idx, 1);
+      xNext.push(v);
+    }
+  };
+
+  bk([], [...vertices], []);
+  return { sets, hitCap };
+}
+
+function isSubset(small: readonly number[], large: readonly number[]): boolean {
+  if (small.length > large.length) return false;
+  let j = 0;
+  for (let i = 0; i < small.length; i++) {
+    while (j < large.length && large[j] < small[i]) j++;
+    if (j >= large.length || large[j] !== small[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Splits a connected component that contains one or more dismissed pairs into
+ * inclusion-maximal conflict-free connected groups.
+ *
+ * Guarantees:
+ * - No dismissed pair ever appears in the same group (not even via a third card).
+ * - Every non-dismissed direct match edge appears in at least one emitted group.
+ * - Output is 100% deterministic and independent of input card order.
+ */
+function splitConflictGroup(
+  group: readonly ContactCard[],
+  dismissed: ReadonlySet<string>,
+  sharedPhones: ReadonlySet<string>,
+): ContactCard[][] {
+  const sorted = [...group].sort((a, b) => {
+    const ka = cardCanonicalOrderKey(a);
+    const kb = cardCanonicalOrderKey(b);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  const n = sorted.length;
+  const conflictAdj: Array<Set<number>> = Array.from({ length: n }, () => new Set());
+  const matchAdj: Array<Set<number>> = Array.from({ length: n }, () => new Set());
+
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const pk = duplicatePairKey(sorted[i], sorted[j]);
+      if (pk && dismissed.has(pk)) {
+        conflictAdj[i].add(j);
+        conflictAdj[j].add(i);
+      }
+    }
+  }
+
+  const addMatchEdge = (i: number, j: number) => {
+    if (i === j || conflictAdj[i].has(j)) return;
+    matchAdj[i].add(j);
+    matchAdj[j].add(i);
+  };
+
+  const owner = ownerKey(sorted[0]);
+  const byName = new Map<string, number[]>();
+  const byEmail = new Map<string, number[]>();
+  const byPhone = new Map<string, PhoneOwner[]>();
+
+  sorted.forEach((card, i) => {
+    const name = nameKey(card);
+    if (name) {
+      const list = byName.get(name);
+      if (list) list.push(i);
+      else byName.set(name, [i]);
+    }
+    const emails = new Set<string>();
+    for (const email of Object.values(card.emails ?? {})) {
+      const address = email?.address?.trim().toLowerCase();
+      if (!address) continue;
+      emails.add(address);
+      const list = byEmail.get(address);
+      if (list) list.push(i);
+      else byEmail.set(address, [i]);
+    }
+    const phones = new Set<string>();
+    for (const phone of Object.values(card.phones ?? {})) {
+      const key = phone?.number && !phone.features?.fax ? phoneKey(phone.number) : '';
+      if (key) phones.add(`${owner}|${key}`);
+    }
+    for (const key of phones) {
+      const list = byPhone.get(key);
+      const entry = phoneOwner(card, i, emails);
+      if (list) list.push(entry);
+      else byPhone.set(key, [entry]);
+    }
+  });
+
+  for (const bucket of byName.values()) {
+    for (let a = 0; a < bucket.length; a++) {
+      for (let b = a + 1; b < bucket.length; b++) addMatchEdge(bucket[a], bucket[b]);
+    }
+  }
+  for (const bucket of byEmail.values()) {
+    for (let a = 0; a < bucket.length; a++) {
+      for (let b = a + 1; b < bucket.length; b++) addMatchEdge(bucket[a], bucket[b]);
+    }
+  }
+  for (const [phoneBucketKey, owners] of byPhone) {
+    const shared = sharedPhones.has(phoneBucketKey);
+    for (let a = 0; a < owners.length; a++) {
+      for (let b = a + 1; b < owners.length; b++) {
+        if (!shared || namesAlike(owners[a].words, owners[b].words)) {
+          addMatchEdge(owners[a].index, owners[b].index);
+        }
+      }
+    }
+  }
+
+  const allIndices = Array.from({ length: n }, (_, i) => i);
+  const components = connectedComponentsOf(allIndices, matchAdj);
+  const emitted: number[][] = [];
+
+  for (const comp of components) {
+    const compSet = new Set(comp);
+    const conflictVertices: number[] = [];
+    const freeVertices: number[] = [];
+    for (const v of comp) {
+      let hasConflict = false;
+      for (const other of conflictAdj[v]) {
+        if (compSet.has(other)) {
+          hasConflict = true;
+          break;
+        }
+      }
+      if (hasConflict) conflictVertices.push(v);
+      else freeVertices.push(v);
+    }
+
+    if (conflictVertices.length === 0) {
+      emitted.push(comp);
+      continue;
+    }
+
+    const { sets, hitCap } = maximalIndependentSets(conflictVertices, conflictAdj);
+    const seenKeys = new Set<string>();
+    const rawCandidates: number[][] = [];
+    for (const indSet of sets) {
+      const allowed = [...freeVertices, ...indSet].sort((a, b) => a - b);
+      for (const sub of connectedComponentsOf(allowed, matchAdj)) {
+        const key = sub.join(',');
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          rawCandidates.push(sub);
+        }
+      }
+    }
+
+    // Keep only inclusion-maximal conflict-free connected groups.
+    rawCandidates.sort((a, b) => b.length - a.length);
+    const maximal: number[][] = [];
+    for (const cand of rawCandidates) {
+      if (!maximal.some((bigger) => isSubset(cand, bigger))) maximal.push(cand);
+    }
+
+    // Safety fallback if the cap triggered: cover any remaining uncovered match edge as a pair.
+    if (hitCap) {
+      for (const u of comp) {
+        for (const v of matchAdj[u]) {
+          if (v <= u || !compSet.has(v)) continue;
+          const covered = maximal.some((g) => g.includes(u) && g.includes(v));
+          if (!covered) maximal.push([u, v]);
+        }
+      }
+    }
+
+    emitted.push(...maximal);
+  }
+
+  emitted.sort((a, b) => {
+    const len = Math.min(a.length, b.length);
+    for (let i = 0; i < len; i++) {
+      if (a[i] !== b[i]) return a[i] - b[i];
+    }
+    return a.length - b.length;
+  });
+
+  return emitted.map((indices) => indices.map((i) => sorted[i]));
+}
+
+/**
  * Groups of likely duplicates within one account: the same name, e-mail
  * address or phone. A number two different people have, such as a company's
  * main line, says nothing about anybody: there the names have to be alike
- * too. Fax numbers never count.
+ * too. Fax numbers never count. Pairs in `dismissed` never appear in the same
+ * group, not even through a third card.
  */
-export function findDuplicateGroups(contacts: ContactCard[]): ContactCard[][] {
+export function findDuplicateGroups(
+  contacts: ContactCard[],
+  dismissed?: DismissedPairsLookup,
+): ContactCard[][] {
   const cards = contacts.filter((c) => c.kind !== 'group');
   const parent = cards.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
@@ -128,8 +444,12 @@ export function findDuplicateGroups(contacts: ContactCard[]): ContactCard[][] {
     }
     for (const key of phones) byPhone.set(key, [...(byPhone.get(key) ?? []), phoneOwner(card, i, emails)]);
   });
-  for (const owners of byPhone.values()) {
+
+  const checkDismissed = hasAnyDismissed(dismissed);
+  const sharedPhones = checkDismissed ? new Set<string>() : null;
+  for (const [phoneBucketKey, owners] of byPhone) {
     const shared = owners.some((a, n) => owners.slice(n + 1).some((b) => differentPeople(a, b)));
+    if (shared && sharedPhones) sharedPhones.add(phoneBucketKey);
     owners.forEach((a, n) => {
       for (const b of owners.slice(n + 1)) {
         if (find(a.index) !== find(b.index) && (!shared || namesAlike(a.words, b.words))) parent[find(b.index)] = find(a.index);
@@ -141,7 +461,54 @@ export function findDuplicateGroups(contacts: ContactCard[]): ContactCard[][] {
     const root = find(i);
     groups.set(root, [...(groups.get(root) ?? []), card]);
   });
-  return [...groups.values()].filter((g) => g.length > 1);
+  const rawGroups = [...groups.values()].filter((g) => g.length > 1);
+  if (!checkDismissed) return rawGroups;
+
+  const hashCache = new WeakMap<ReadonlySet<string>, Set<string>>();
+  const hashesOf = (set: ReadonlySet<string>) => {
+    let cached = hashCache.get(set);
+    if (!cached) {
+      cached = cardHashesInPairs(set);
+      hashCache.set(set, cached);
+    }
+    return cached;
+  };
+
+  const out: ContactCard[][] = [];
+  for (const group of rawGroups) {
+    const dismissedSet = dismissedSetFor(dismissed, group[0].localAccountId);
+    if (!dismissedSet) {
+      out.push(group);
+      continue;
+    }
+    if (group.length === 2) {
+      const pk = duplicatePairKey(group[0], group[1]);
+      if (!pk || !dismissedSet.has(pk)) out.push(group);
+      continue;
+    }
+    const cardHashes = hashesOf(dismissedSet);
+    // Quick check: at least two cards in the group must appear in a dismissed pair.
+    let hits = 0;
+    const seenIds = new Set<string>();
+    const dupIds = new Set<string>();
+    for (const card of group) {
+      const idKey = cardIdentityKey(card);
+      if (seenIds.has(idKey)) dupIds.add(idKey);
+      else seenIds.add(idKey);
+      if (cardHashes.has(hash64(idKey))) hits++;
+    }
+    if (hits < 2 && dupIds.size > 0) {
+      for (const card of group) {
+        if (dupIds.has(cardIdentityKey(card)) && cardHashes.has(hash64(cardFallbackIdKey(card)))) hits++;
+      }
+    }
+    if (hits < 2) {
+      out.push(group);
+      continue;
+    }
+    out.push(...splitConflictGroup(group, dismissedSet, sharedPhones!));
+  }
+  return out;
 }
 
 // ─── Merging ────────────────────────────────────────────────────────────────

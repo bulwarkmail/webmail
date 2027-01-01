@@ -27,7 +27,7 @@ import type { ContactsShell } from "./use-contacts-shell";
 
 type ContactsRightPanelProps =
   Pick<ContactsCategories, "canMoveContacts" | "handleMoveContacts" | "handleSelectCategory" | "isContactReadOnly"> &
-  Pick<ContactsContactActions, "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact"> &
+  Pick<ContactsContactActions, "dismissedCount" | "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleNotDuplicate" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact" | "handleShowDismissed"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
   Pick<ContactsEditorGuard, "formKey" | "guard" | "keepDraft" | "restored"> &
   Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleExportGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
@@ -60,6 +60,7 @@ export function ContactsRightPanel({
   createPrefill,
   defaultBookIdForCreate,
   directorySelectionPrimary,
+  dismissedCount,
   duplicateGroups,
   fetchContactFromServer,
   formKey,
@@ -80,6 +81,7 @@ export function ContactsRightPanel({
   handleEdit,
   handleEditGroup,
   handleMergeCards,
+  handleNotDuplicate,
   handleCopyToNew,
   handleMoveContacts,
   handleRemoveGroupMember,
@@ -89,6 +91,7 @@ export function ContactsRightPanel({
   handleSaveNew,
   handleSelectCategory,
   handleSelectContact,
+  handleShowDismissed,
   individuals,
   isContactReadOnly,
   isMobile,
@@ -255,6 +258,9 @@ export function ContactsRightPanel({
           groups={duplicateGroups}
           addressBooks={addressBooks}
           onMerge={handleMergeCards}
+          onNotDuplicate={handleNotDuplicate}
+          dismissedCount={dismissedCount}
+          onShowDismissed={handleShowDismissed}
           onOpen={(id) => { setSelectedContact(id); setView("detail"); }}
         />
       );

@@ -481,6 +481,8 @@ export const DENIED_SETTINGS: readonly string[] = [
   'folderIcons', 'folderCountModes', 'favoriteFolders', 'favoriteFolderNames', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',
+  // Dismissed contact duplicate pairs belong to their login and merge per pair.
+  'dismissedContactDuplicates',
   // App bookkeeping and UI state, not preferences.
   'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'emailKeywordsMoved', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',

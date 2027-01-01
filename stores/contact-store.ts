@@ -35,6 +35,7 @@ import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
+import { sharedOwnerTag } from '@/lib/contacts/not-duplicates';
 import { cardNameFromText, hasStandInName, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
@@ -134,8 +135,16 @@ export interface NotImported {
 const EVERY = '*';
 /** Accounts that didn't answer when the contacts were last loaded. */
 const unanswered = new WeakMap<IJMAPClient, Set<string>>();
+/** Accounts that didn't answer when the address books were last loaded. */
+const unansweredBooks = new WeakMap<IJMAPClient, Set<string>>();
 /** Accounts an import went to where a card had no answer, and when: it may be there. */
 const uncertain = new WeakMap<IJMAPClient, Map<string, number>>();
+
+function noteBookAnswers(client: IJMAPClient, error?: unknown): void {
+  const partial = error ? partialAccounts<AddressBook>(error) : null;
+  const failed = new Set(!error ? [] : partial ? partial.failedAccountIds.map((id) => (id === partial.primaryAccountId ? '' : id)) : [EVERY]);
+  unansweredBooks.set(client, failed);
+}
 
 /** Notes how a load went; `anewSince` is when one was asked for that shares no load already running. */
 function noteAnswers(client: IJMAPClient, anewSince: number | null, error?: unknown): void {
@@ -159,6 +168,37 @@ export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
   if (!client) return false;
   const open = openAccounts(client);
   return !open.has(EVERY) && !open.has('');
+}
+
+/**
+ * Which contact owners (own account `''` and/or shared accounts) of `client`
+ * have had all of their address books and cards read completely in the current
+ * store epoch. Used to gate stale dismissed-pair cleanup so a failed or partial
+ * load never drops pairs.
+ */
+export function completeContactOwners(
+  client: IJMAPClient | null,
+  localAccountId?: string,
+): { allComplete: true } | { allComplete: false; ownerTags: Set<string> } {
+  const state = useContactStore.getState();
+  if (!state.contactsLoaded) return { allComplete: false, ownerTags: new Set() };
+  if (!state.supportsSync || !client) return { allComplete: true };
+  const open = openAccounts(client);
+  const bookFail = unansweredBooks.get(client);
+  if (open.has(EVERY) || bookFail?.has(EVERY)) return { allComplete: false, ownerTags: new Set() };
+  if (open.size === 0 && (!bookFail || bookFail.size === 0)) return { allComplete: true };
+
+  const ownerTags = new Set<string>();
+  if (!open.has('') && !bookFail?.has('')) ownerTags.add('');
+  const belongs = (item: { localAccountId?: string }) =>
+    localAccountId ? item.localAccountId === localAccountId : !item.localAccountId;
+  for (const item of [...state.contacts, ...state.addressBooks]) {
+    if (!item.isShared || !item.accountId || !belongs(item)) continue;
+    if (!open.has(item.accountId) && !bookFail?.has(item.accountId)) {
+      ownerTags.add(sharedOwnerTag(item.accountId));
+    }
+  }
+  return { allComplete: false, ownerTags };
 }
 
 /** The server of this login can't be reached; another login's may be. */
@@ -953,10 +993,12 @@ export const useContactStore = create<ContactStore>()(
           const addressBooks = await pending.finally(() => {
             if (inFlightAddressBooks.get(client) === pending) inFlightAddressBooks.delete(client);
           });
+          noteBookAnswers(client);
           resolvedOwnAddressBooks.set(client, { at: Date.now(), books: addressBooks.filter((b) => !b.isShared) });
           if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
           set({ addressBooks });
         } catch (error) {
+          noteBookAnswers(client, error);
           if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
           console.error('Failed to fetch address books:', error);
           const partial = partialAccounts<AddressBook>(error);
@@ -1019,8 +1061,10 @@ export const useContactStore = create<ContactStore>()(
           accounts.map(async ({ client, localAccountId }) => {
             try {
               const list = await client.getAllAddressBooks();
+              noteBookAnswers(client);
               return prefixAddressBooksWithLocalAccount(list, localAccountId);
             } catch (error) {
+              noteBookAnswers(client, error);
               debug.error(`Failed to fetch address books for account ${localAccountId}:`, error);
               const held = get().addressBooks.filter((book) => book.localAccountId === localAccountId);
               const partial = partialAccounts<AddressBook>(error);

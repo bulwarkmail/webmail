@@ -57,6 +57,7 @@ export const METADATA_SETTING_NAMES: readonly string[] = [
   'filenameSpaceReplacement', 'filenameLowercase', 'filenameStripDiacritics', 'birthdayCalendarColor',
   'toastDuration', 'quickReplyEnabled', 'calendarTintedEvents', 'recipientMentionsEnabled', 'mentionAddsRecipientTo',
   'sharedSentRecipientSuggestions', 'collectRecipientAddresses', 'readingWidth', 'doNotDisturb', 'returnToListAfterAction',
+  'dismissedContactDuplicates',
 ];
 
 /**
@@ -157,6 +158,8 @@ export interface LocalSetting {
   locked: boolean;
   /** The value as this browser would store it, or undefined when it can't use it. */
   accept: (value: unknown) => unknown;
+  /** Optional item-level merge with the account's copy instead of whole-value last-writer-wins. */
+  merge?: (local: unknown, remote: unknown) => unknown;
 }
 
 export interface SettingPush {
@@ -217,6 +220,26 @@ export function planSettingsSync(local: LocalSetting[], remote: RemoteSettings):
       } else if (setting.chosen) {
         plan.stamps[setting.name] = UNKNOWN_AGE;
         pushOurs(UNKNOWN_AGE);
+      }
+      continue;
+    }
+    if (setting.merge && theirs.hasValue) {
+      const value = setting.accept(theirs.value);
+      if (value === undefined) {
+        if (theirs.at !== setting.at) plan.seen[setting.name] = theirs.at;
+        continue;
+      }
+      const merged = setting.merge(setting.value, value);
+      const localDiffers = !sameJson(merged, setting.value);
+      const remoteDiffers = !sameJson(merged, value);
+      if (remoteDiffers) {
+        const pushAt = nextStamp(Math.max(setting.at, theirs.at), Math.max(setting.at, theirs.at));
+        if (localDiffers) plan.take[setting.name] = merged;
+        plan.stamps[setting.name] = pushAt;
+        plan.push.push({ name: setting.name, at: pushAt, reset: false, value: merged, ownEntry });
+      } else {
+        if (localDiffers) plan.take[setting.name] = merged;
+        if (theirs.at > setting.at) plan.stamps[setting.name] = theirs.at;
       }
       continue;
     }

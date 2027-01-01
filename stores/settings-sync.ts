@@ -34,6 +34,8 @@ import {
   type SettingsState,
 } from './settings-state';
 import { isRecord } from '@/lib/is-record';
+import { sameJson } from '@/lib/same-json';
+import { sanitizeDismissedPairs } from '@/lib/contacts/not-duplicates';
 
 type SettingsStoreApi = Pick<StoreApi<SettingsState>, 'getState' | 'setState' | 'subscribe'> & {
   persist: { hasHydrated: () => boolean };
@@ -233,13 +235,19 @@ function signedInFolderOwners() {
 
 function forgetSignedOutViews(set: SetSettings, get: GetSettings, owners: ReadonlySet<string>) {
   const folders = get().customUnifiedFolders;
-  if (Object.keys(folders).every(id => owners.has(id))) return;
+  const dismissed = get().dismissedContactDuplicates;
+  const foldersStale = !Object.keys(folders).every(id => owners.has(id));
+  const dismissedStale = !Object.keys(dismissed).every(id => owners.has(id));
+  if (!foldersStale && !dismissedStale) return;
   // Removing the local copy must not replace the last pending push with
   // an empty list just before sign-out flushes it.
   const wasLoading = isLoadingFromServer;
   isLoadingFromServer = true;
   try {
-    set({ customUnifiedFolders: Object.fromEntries(Object.entries(folders).filter(([id]) => owners.has(id))) });
+    const patch: Partial<SettingsState> = {};
+    if (foldersStale) patch.customUnifiedFolders = Object.fromEntries(Object.entries(folders).filter(([id]) => owners.has(id)));
+    if (dismissedStale) patch.dismissedContactDuplicates = Object.fromEntries(Object.entries(dismissed).filter(([id]) => owners.has(id)));
+    set(patch);
   } finally {
     isLoadingFromServer = wasLoading;
   }
@@ -566,12 +574,15 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     // What this person changed under a theme isn't the next one's.
     defaults.themeOverrides = {};
     if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
-    // A login syncs only its own custom views. Keep the other logins' entries
-    // through the reset so the incoming copy can merge with them.
+    // A login syncs only its own custom views and dismissed duplicate pairs.
+    // Keep the other logins' entries through the reset so the incoming copy can merge with them.
     const owners = opts?.keepFolderOwners;
     if (owners) {
       defaults.customUnifiedFolders = Object.fromEntries(
         Object.entries(get().customUnifiedFolders).filter(([id]) => owners.has(id)),
+      );
+      defaults.dismissedContactDuplicates = Object.fromEntries(
+        Object.entries(get().dismissedContactDuplicates).filter(([id]) => owners.has(id)),
       );
     }
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
@@ -730,7 +741,13 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           isLoadingFromServer = false;
           forgetSignedOutChoices();
           // Changes kept over the server copy go up now.
-          pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings);
+          const localPairs = get().dismissedContactDuplicates[accountId] ?? {};
+          const serverRaw = isRecord(settings.dismissedContactDuplicates)
+            ? settings.dismissedContactDuplicates[accountId]
+            : undefined;
+          const serverPairs = sanitizeDismissedPairs(serverRaw);
+          const dismissedAhead = Object.keys(localPairs).length > 0 && !sameJson(localPairs, serverPairs);
+          pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings) || dismissedAhead;
           syncLog('Settings loaded from server successfully');
           outcome = 'copy';
           void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
