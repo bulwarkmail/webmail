@@ -93,16 +93,20 @@ function applyKnownAnswer(el: HTMLElement, items: HTMLElement[], known: { hidden
  * then those too. Reads every width in one pass.
  */
 function measureToolbarOverflow(el: HTMLElement, items: HTMLElement[]): { hidden: Set<number>; compact: ToolbarCompact } {
-  // Show all items, with their labels, to measure their natural widths
-  items.forEach(item => { item.style.display = ''; });
-  el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
+  // Batch all initial style resets before any layout read, skipping no-op
+  // writes so an untouched toolbar does not invalidate style before measuring.
+  for (const item of items) {
+    if (item.style.display !== '') item.style.display = '';
+  }
+  if (el.hasAttribute(TOOLBAR_COMPACT_ATTRIBUTE)) el.removeAttribute(TOOLBAR_COMPACT_ATTRIBUTE);
   const leftGroup = el.firstElementChild as HTMLElement;
   const rightGroup = el.lastElementChild as HTMLElement;
-  const mainGap = parseFloat(getComputedStyle(el).gap) || 0;
   // Temporarily prevent flex shrinking so we can measure natural widths
   leftGroup.style.flexShrink = '0';
   rightGroup.style.flexShrink = '0';
   el.style.overflow = 'hidden';
+  // Read gap, container width and scroll widths together after the setup writes.
+  const mainGap = parseFloat(getComputedStyle(el).gap) || 0;
   const containerWidth = el.clientWidth;
   const overflowNow = () => leftGroup.scrollWidth + rightGroup.scrollWidth + mainGap - (containerWidth + 1);
   let overflow = overflowNow();

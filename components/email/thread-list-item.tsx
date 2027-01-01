@@ -19,7 +19,7 @@ import type { Attachment } from "@/lib/jmap/types";
 import { densityShowsAttachmentChips, densityShowsAvatar } from "@/lib/density";
 import type { LoadListAttachments } from "@/lib/list-attachments";
 import { SelectableAvatar } from "@/components/email/selectable-avatar";
-import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock, Folder } from "@/components/icons";
+import { ArrowDown, Paperclip, Star, Pin, Circle, ChevronRight, ChevronDown, Loader2, MessageSquare, CheckSquare, Square, Reply, Forward, CalendarClock } from "@/components/icons";
 import type { AppIcon } from "@/components/icons";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -45,11 +45,12 @@ import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import { useEmailTagScope } from "@/hooks/use-account-tags";
 import { useRowTagDisplay } from "@/hooks/use-tag-display";
 import { TagBadge, TAG_LOZENGE_CLASS } from "./tag-badge";
+import { FolderChip } from "./folder-chip";
 import { ROW_TAG_GROUP_CLASS } from "./row-tag-classes";
 import { useEmailDrag } from "@/hooks/use-email-drag";
 import { useLongPress } from "@/hooks/use-long-press";
 import { ThreadEmailItem } from "./thread-email-item";
-import { EmailHoverActions } from "./email-hover-actions";
+import { EmailHoverActions, prepareHoverStripPlacement } from "./email-hover-actions";
 import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
@@ -172,16 +173,22 @@ function useSwipeRows(): boolean {
  * before it clicks, and would press the button that came up under it. Buttons
  * the mouse already brought up stay, and a finger can press them.
  */
-function useArmOnPointerOver(messageKey = ''): [boolean, () => void, (e: React.PointerEvent) => void] {
+function useArmOnPointerOver(messageKey = ''): [boolean, (row?: HTMLElement | null) => void, (e: React.PointerEvent<HTMLElement>) => void] {
   const [armedFor, setArmedFor] = React.useState<string | null>(null);
   const keyRef = React.useRef(messageKey);
   keyRef.current = messageKey;
-  const arm = React.useCallback(() => setArmedFor((prev) => (prev === keyRef.current ? prev : keyRef.current)), []);
+  const armedRef = React.useRef<string | null>(null);
+  armedRef.current = armedFor;
+  const arm = React.useCallback((row?: HTMLElement | null) => {
+    if (armedRef.current === keyRef.current) return;
+    prepareHoverStripPlacement(row ?? null);
+    setArmedFor(keyRef.current);
+  }, []);
   // Forgotten as soon as the row shows another message, so coming back to
   // this one (back to the folder) finds it unarmed too, as a new row would.
   if (armedFor !== null && armedFor !== messageKey) setArmedFor(null);
-  const onPointerOver = React.useCallback((e: React.PointerEvent) => {
-    if (e.pointerType !== 'touch') return arm();
+  const onPointerOver = React.useCallback((e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'touch') return arm(e.currentTarget);
     // The menus the buttons open bubble here from outside the row; they need the buttons mounted.
     const target = e.target as Element;
     if (e.currentTarget.contains(target) && !target.closest('[data-hover-strip], [data-floating-side]')) setArmedFor(null);
@@ -455,15 +462,7 @@ function SourceFolderTag({ name: serverName, role, tight }: { name: string; role
   // The sidebar's name for the folder: "Sent", not the server's "Sent Items".
   const tSidebar = useRowTranslators()!.sidebar;
   const name = localizeMailboxName(role, serverName, (key) => tSidebar(`mailboxes.${key}`));
-  return (
-    <span
-      className={cn("inline-flex shrink-0 items-center gap-1 truncate rounded-full border border-border bg-muted/40 px-1.5 py-0.5 text-2xs text-muted-foreground", tight ? "max-w-[4.5rem]" : "max-w-[8rem]")}
-      title={name}
-    >
-      <Folder className="h-3 w-3 shrink-0" />
-      <span className="truncate">{name}</span>
-    </span>
-  );
+  return <FolderChip name={name} className={tight ? "max-w-[4.5rem]" : "max-w-[8rem]"} />;
 }
 
 /**
@@ -823,7 +822,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         onPointerOver={armOnPointerOver}
         // The row itself takes focus on click and from the keyboard; its actions
         // come from Shift+F10 there, so only a control the keyboard focuses inside it arms them.
-        onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(); }}
+        onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(e.currentTarget); }}
         onPointerDown={(e) => {
           dragHandlers.onPointerDown?.();
           if (onPrefetch && isMousePressOnRow(e)) onPrefetch();
@@ -1519,7 +1518,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           onPointerOver={armOnPointerOver}
           // The row itself takes focus on click and from the keyboard; its actions
           // come from Shift+F10 there, so only a control the keyboard focuses inside it arms them.
-          onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(); }}
+          onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(e.currentTarget); }}
           onPointerDown={(e) => {
             dragHandlers.onPointerDown?.();
             if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail);

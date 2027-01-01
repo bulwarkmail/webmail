@@ -358,13 +358,19 @@ export function EmailBodyFrame({
         resizeObserver.observe(doc.body);
         // Re-fit when the iframe itself changes width. Height-only changes are
         // our own applyHeight writing back, so they're ignored - re-entering on
-        // those would spin the observer.
-        let lastFrameWidth = iframe.clientWidth;
+        // those would spin the observer. Read width from the observer entry so
+        // we never force a layout on the outer document via iframe.clientWidth.
+        let lastFrameWidth: number | null = null;
         frameSizeObserverRef.current?.disconnect();
-        const frameObserver = new ResizeObserver(() => {
+        const frameObserver = new ResizeObserver((entries) => {
           if (iframe.contentDocument !== doc) return;
-          if (iframe.clientWidth === lastFrameWidth) return;
-          lastFrameWidth = iframe.clientWidth;
+          const nextWidth = Math.round(entries[entries.length - 1]?.contentRect.width ?? 0);
+          if (lastFrameWidth === null) {
+            lastFrameWidth = nextWidth;
+            return;
+          }
+          if (nextWidth === lastFrameWidth) return;
+          lastFrameWidth = nextWidth;
           applyHeight(true);
         });
         frameObserver.observe(iframe);
