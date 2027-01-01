@@ -15,6 +15,8 @@ import * as webdav from '@/lib/webdav/calendar-collection';
 import { TaskModal } from '../task-modal';
 import { CalendarSidebarPanel } from '../calendar-sidebar-panel';
 import { TaskListView, defaultTaskList, taskListsOf, useTaskMenu } from '../task-list-view';
+import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
+import { jmapSetError } from '@/lib/jmap/core/errors';
 import { useAccountStore } from '@/stores/account-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -648,5 +650,86 @@ describe('TaskContextMenu Move to list with shared accounts', () => {
     fireEvent.click(screen.getByTestId('task-menu-move'));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Team' }));
     expect(onMoveTask).toHaveBeenCalledWith(series, 'f:b');
+  });
+});
+
+describe('Read-only and mayWriteOwn shared task lists', () => {
+  it('opens a read-only shared task without edit controls, Save, Delete, or Add subtask', () => {
+    const roCal = makeCal({ id: 'a:ro', originalId: 'ro', name: 'Alice ReadOnly', isShared: true, accountId: 'a', accountName: 'alice@example.org', myRights: readOnly });
+    const roTask = makeTask('a:t1', 'a:ro', { title: 'Quarterly plan', description: 'Read carefully', due: '2026-12-01', priority: 1 });
+    const onSave = vi.fn();
+    const onDelete = vi.fn();
+
+    const { container } = render(
+      <TaskModal
+        task={roTask}
+        calendars={[roCal]}
+        onSave={onSave}
+        onDelete={onDelete}
+        onAddSubtask={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Quarterly plan' })).toBeInTheDocument();
+    expect(screen.getByText('Alice ReadOnly')).toBeInTheDocument();
+    expect(screen.getByText('Read carefully')).toBeInTheDocument();
+    expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('task-add-subtask')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter', ctrlKey: true });
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('disables toggle, Delete key, and write context-menu items for read-only tasks in TaskListView', () => {
+    const ownCal = makeCal({ id: 'b', name: 'Calendar', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const roCal = makeCal({ id: 'a:ro', originalId: 'ro', name: 'Alice ReadOnly', isShared: true, accountId: 'a', accountName: 'alice@example.org', myRights: readOnly });
+    const roTask = makeTask('a:t1', 'a:ro', { title: 'Look only' });
+    const onToggleComplete = vi.fn();
+    const onDeleteTask = vi.fn();
+
+    render(
+      <TaskListView
+        tasks={[roTask]}
+        calendars={[ownCal, roCal]}
+        moveLists={[ownCal]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={onToggleComplete}
+        onDeleteTask={onDeleteTask}
+        onSetDue={vi.fn()}
+        onMoveTask={vi.fn()}
+        onAddSubtask={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /mark complete/i })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByText('Look only'), { key: 'Delete' });
+    expect(onDeleteTask).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(screen.getByText('Look only'));
+    expect(screen.getByRole('menuitem', { name: /open/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('task-menu-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('task-menu-due')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('task-menu-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('task-menu-add-subtask')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('task-menu-delete')).not.toBeInTheDocument();
+  });
+
+  it('explains a server forbidden refusal in a mayWriteOwn-only list', () => {
+    let message = '';
+    let fallbackMessage = '';
+    function ErrorHarness() {
+      const describeError = useCalendarErrorMessage();
+      message = describeError(jmapSetError('Forbidden', { type: 'forbidden' }), 'Failed to update task', { ownOnlyList: true });
+      fallbackMessage = describeError(jmapSetError('Forbidden', { type: 'forbidden' }), 'Failed to update task');
+      return null;
+    }
+
+    render(<ErrorHarness />);
+    expect(message).toBe('task_own_only');
+    expect(fallbackMessage).toBe('Failed to update task');
   });
 });

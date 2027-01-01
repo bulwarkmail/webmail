@@ -5679,6 +5679,7 @@
       "task_updated": "Feladat frissítve",
       "task_save_error": "Nem sikerült menteni a feladatot",
       "task_update_error": "Nem sikerült frissíteni a feladatot",
+      "task_own_only": "Ebben a listában csak a saját feladataidat módosíthatod",
       "calendar_created": "Naptár létrehozva",
       "calendar_deleted": "Naptár törölve",
       "event_move_error": "Nem sikerült áthelyezni az eseményt",

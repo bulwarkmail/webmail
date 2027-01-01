@@ -5686,6 +5686,7 @@
       "task_updated": "Tarefa atualizada",
       "task_save_error": "Não foi possível salvar a tarefa",
       "task_update_error": "Não foi possível atualizar a tarefa",
+      "task_own_only": "Você só pode alterar suas próprias tarefas nesta lista",
       "calendar_created": "Calendário criado",
       "calendar_deleted": "Calendário excluído",
       "event_move_error": "Não foi possível mover o evento",

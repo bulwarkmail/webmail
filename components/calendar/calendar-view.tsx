@@ -12,6 +12,7 @@ import { CalendarTeamView } from "@/components/calendar/calendar-team-view";
 import { useCalendarPlaceMenu } from "@/components/calendar/calendar-place-menu";
 import { TaskChipMenuContext } from "@/components/calendar/task-chip";
 import { TaskListView, useTaskMenu, type TaskMenuActions } from "@/components/calendar/task-list-view";
+import { canCreateEventsIn } from "@/lib/calendar-editability";
 import { defaultTaskList } from "@/lib/calendar-targets";
 import { CalendarLoadErrorNotice } from "@/components/calendar/calendar-load-error-notice";
 import { TaskToolbar } from "@/components/calendar/task-toolbar";
@@ -26,6 +27,13 @@ import { isTeamView } from "@/lib/team-availability";
 /** What a task's menu does, for the list and for the chips in the grids. */
 function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDeleteTask"]): TaskMenuActions {
   const { handleToggleTaskComplete, handleSetTaskDue, handleMoveTask } = page.tasks;
+  const { isSubscriptionCalendar } = page.data;
+  const { displayCalendars } = page.visible;
+  const isReadOnly = (task: import("@/lib/jmap/types").CalendarTask) => Object.keys(task.calendarIds ?? {}).some((id) => {
+    if (!task.calendarIds[id]) return false;
+    const cal = displayCalendars.find((c) => c.id === id);
+    return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
+  });
   return {
     onSelectTask: page.openEditors.openEditTaskModal,
     onToggleComplete: handleToggleTaskComplete,
@@ -34,6 +42,7 @@ function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDe
     moveLists: page.create.writableTaskCalendars,
     onMoveTask: handleMoveTask,
     onAddSubtask: page.openEditors.openCreateSubtaskModal,
+    isReadOnly,
   };
 }
 

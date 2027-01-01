@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/ui/time-field";
 import { DateField } from "@/components/ui/date-field";
-import { X, Trash2, Pencil, Repeat, Bell, Flag, Subtask, Mail, ExternalLink, CalendarDue } from "@/components/icons";
+import { Check, X, Trash2, Pencil, Repeat, Bell, Flag, Subtask, Mail, ExternalLink, CalendarDue } from "@/components/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { parseISO } from "date-fns";
 import { formStart, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
@@ -33,7 +33,12 @@ import { taskToView } from "@/lib/plugin-projection";
 import { generateUUID } from "@/lib/uuid";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { useTaskStore } from "@/stores/task-store";
-import { defaultTaskList } from "@/lib/calendar-targets";
+import { useSettingsStore } from "@/stores/settings-store";
+import { useCvdColor } from "@/hooks/use-cvd-color";
+import { useCollectionNames } from "@/hooks/use-collection-names";
+import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
+import { canCreateEventsIn } from "@/lib/calendar-editability";
+import { defaultTaskList, disambiguateCalendarLabel } from "@/lib/calendar-targets";
 import { SeriesScopeField, useScopeSeen, useSeriesSaveLabel } from "@/components/calendar/series-scope";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
@@ -202,8 +207,17 @@ function useTaskFields({
   // events or a read-only one (pim-p2-13). An account without one keeps
   // its default calendar, where its tasks already are.
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
+  const savedAccounts = useAccountStore((s) => s.accounts);
   const tasks = useTaskStore((s) => s.tasks);
   const taskCalendarId = task ? Object.keys(task.calendarIds)[0] : undefined;
+  const taskCalendar = taskCalendarId ? calendars.find((c) => c.id === taskCalendarId) : undefined;
+  const isReadOnly = Boolean(
+    isEdit && task && Object.keys(task.calendarIds ?? {}).some((cid) => {
+      if (!task.calendarIds[cid]) return false;
+      const cal = calendars.find((c) => c.id === cid);
+      return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
+    }),
+  );
   const writableCalendars = useWritableTaskLists(calendars, tasks, isSubscriptionCalendar);
   // A new task goes to the first writable own task list of the active login.
   // Never presets a shared list or another login's list; without one the
@@ -298,8 +312,8 @@ function useTaskFields({
   const [initialForm] = useState(() => JSON.stringify(fields));
   const isDirty = JSON.stringify(fields) !== initialForm;
   const draft = useMemo<TaskFormDraft | null>(
-    () => (isDirty ? { fields, scope, alertTouched, editingRule: showRecurrenceEditor } : null),
-    [isDirty, fields, scope, alertTouched, showRecurrenceEditor],
+    () => (!isReadOnly && isDirty ? { fields, scope, alertTouched, editingRule: showRecurrenceEditor } : null),
+    [isReadOnly, isDirty, fields, scope, alertTouched, showRecurrenceEditor],
   );
   useEffect(() => { onDraftChange?.(draft); }, [draft, onDraftChange]);
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
@@ -320,11 +334,12 @@ function useTaskFields({
 
   const autoFocusRef = useRef(autoFocus);
   useEffect(() => {
-    if (autoFocusRef.current) titleRef.current?.focus();
-  }, []);
+    if (autoFocusRef.current && !isReadOnly) titleRef.current?.focus();
+  }, [isReadOnly]);
 
   return {
-    task, onSave, onDelete, onClose, isMobile, onAddSubtask, t, tUx, tP2, tCommon, setHeader,
+    task, calendars, savedAccounts, activeLocalAccountId, taskCalendar, isReadOnly,
+    onSave, onDelete, onClose, isMobile, onAddSubtask, t, tUx, tP2, tCommon, setHeader,
     closeFirst, id, isEdit, titleRef, pluginTaskProps, writableCalendars, newParent, shownParent,
     title, setTitle, description, setDescription, links, initialDue, dueDate, setDueDate, dueTime, setDueTime,
     showTime, setShowTime, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError, setListError,
@@ -421,7 +436,7 @@ function taskChanges(form: TaskForm) {
 function useTaskActions(form: TaskForm) {
   const {
     onSave, onClose, onDraftChange, title, setSaving, isDirty, repeats, scope, question,
-    calendarId, calendarOptions, writableCalendars, isEdit, taskCalendarId, setListError,
+    calendarId, calendarOptions, writableCalendars, isEdit, isReadOnly, taskCalendarId, setListError,
   } = form;
 
   const scoped = repeats && isDirty;
@@ -429,7 +444,7 @@ function useTaskActions(form: TaskForm) {
   // The shortcut can come again, or repeat, while a save is still running.
   const savingRef = useRef(false);
   const handleSave = async () => {
-    if (savingRef.current || question || !title.trim()) return;
+    if (isReadOnly || savingRef.current || question || !title.trim()) return;
     // Nothing to save, and nothing to say which occurrences it would be for.
     if (repeats && !isDirty) { onClose(); return; }
     const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
@@ -468,7 +483,7 @@ function useTaskActions(form: TaskForm) {
       e.preventDefault();
       onClose();
     }
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    if (!isReadOnly && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       // The due time field hands on its typed time on this Enter, and React
       // renders it in a microtask queued before this one: save after that,
@@ -476,7 +491,7 @@ function useTaskActions(form: TaskForm) {
       seen.press();
       queueMicrotask(() => { if (seen.counts()) void saveRef.current(); });
     }
-  }, [onClose, seen]);
+  }, [isReadOnly, onClose, seen]);
   return { handleSave, handleKeyDown, scoped, seen };
 }
 
@@ -733,15 +748,151 @@ function TaskOptions({ form }: { form: TaskForm }) {
   );
 }
 
+function TaskReadOnlyView({ form, onKeyDown }: { form: TaskForm; onKeyDown: (e: React.KeyboardEvent) => void }) {
+  const {
+    task, calendars, savedAccounts, activeLocalAccountId, taskCalendar, isMobile, t, tUx, tCommon,
+    setHeader, closeFirst, id, pluginTaskProps, shownParent, links, priority, onClose,
+  } = form;
+  const paint = useCvdColor();
+  const shownName = useCollectionNames();
+  const timeFormat = useSettingsStore((s) => s.timeFormat);
+  const { dateTime: formatDate } = useDisplayDateFormatter();
+  if (!task) return null;
+
+  const color = paint(taskCalendar?.color || "#3b82f6");
+  const listLabel = taskCalendar
+    ? disambiguateCalendarLabel(taskCalendar, calendars, (c) => shownName.calendar(c as Calendar), savedAccounts, activeLocalAccountId)
+    : null;
+  const isCompleted = task.progress === "completed";
+  const dueDisplay = taskDueDisplayDate(task);
+  const dueLabel = dueDisplay
+    ? (task.showWithoutTime
+      ? formatDate(dueDisplay, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+      : formatDate(dueDisplay, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: timeFormat === "12h" }))
+    : null;
+  const progressLabel = task.progress === "in-process"
+    ? tUx("task_status_in_progress")
+    : task.progress === "completed"
+      ? t("tasks.progress_completed")
+      : task.progress === "cancelled"
+        ? t("tasks.progress_cancelled")
+        : tUx("task_status_not_started");
+  const priorityLabel = priority === "high"
+    ? t("tasks.priority_high")
+    : priority === "medium"
+      ? t("tasks.priority_medium")
+      : priority === "low"
+        ? t("tasks.priority_low")
+        : null;
+  const close = (
+    <IconButton label={tCommon("close")} onClick={onClose} className="flex-shrink-0 mt-0.5 text-muted-foreground">
+      <X />
+    </IconButton>
+  );
+
+  return (
+    <div
+      role={isMobile ? undefined : "dialog"}
+      aria-labelledby={isMobile ? undefined : `${id}-heading`}
+      className="flex flex-col h-full bg-background"
+      onKeyDown={onKeyDown}
+    >
+      <div className="h-1 w-full flex-shrink-0" style={{ backgroundColor: color }} />
+
+      <div ref={setHeader} data-window-top-row="" data-side-panel-head="" className={cn(PANE_HEAD_CLASS, "py-1")}>
+        {closeFirst && close}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+            <h2 id={`${id}-heading`} className="text-lg font-semibold truncate" title={task.title || t("tasks.no_title")}>
+              {task.title || t("tasks.no_title")}
+            </h2>
+          </div>
+          {listLabel && (
+            <p className="text-xs text-muted-foreground mt-0.5 ps-[18px]">{listLabel}</p>
+          )}
+        </div>
+        {!closeFirst && close}
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        {shownParent && (
+          <p data-testid="task-parent" className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <Subtask className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{t("tasks.subtask_of", { title: shownParent.title || t("tasks.no_title") })}</span>
+          </p>
+        )}
+
+        <div className="flex items-center gap-2 text-sm">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0",
+              isCompleted ? "bg-success border-success text-success-foreground" : "border-muted-foreground/40",
+            )}
+          >
+            {isCompleted && <Check className="h-2.5 w-2.5" />}
+          </span>
+          <span>{progressLabel}</span>
+        </div>
+
+        {dueLabel && (
+          <div className="flex items-center gap-2 text-sm">
+            <CalendarDue className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+            <span>{dueLabel}</span>
+          </div>
+        )}
+
+        {priorityLabel && (
+          <div className="flex items-center gap-2 text-sm">
+            <Flag className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+            <span>{priorityLabel}</span>
+          </div>
+        )}
+
+        {task.description && (
+          <p className="text-sm whitespace-pre-wrap break-words text-foreground">{task.description}</p>
+        )}
+
+        {links.length > 0 && (
+          <ul data-testid="task-links" className="space-y-1">
+            {links.map((link) => (
+              <li key={link.id} className="flex min-w-0 items-center gap-1.5 text-xs">
+                {link.mailPath
+                  ? <Mail className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />
+                  : <ExternalLink className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" aria-hidden="true" />}
+                <a
+                  href={link.href}
+                  {...(link.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  onClick={link.mailPath ? (e) => { e.preventDefault(); goInApp(link.mailPath as string, link.href); } : undefined}
+                  className="truncate text-primary hover:underline underline-offset-2"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {pluginTaskProps && <PluginSlot name="task-detail-section" className="w-full" extraProps={pluginTaskProps} />}
+      </div>
+    </div>
+  );
+}
+
 export function TaskModal(props: TaskModalProps) {
   useCornerInUse();
   const form = useTaskFields(props);
   const { handleSave, handleKeyDown, scoped, seen } = useTaskActions(form);
   const {
-    task, onDelete, isMobile, t, tCommon, setHeader, closeFirst, id, isEdit, pluginTaskProps, title,
+    task, onDelete, isMobile, t, tCommon, setHeader, closeFirst, id, isEdit, isReadOnly, pluginTaskProps, title,
     saving, onClose, question, scope, setScope, disabledScopes,
   } = form;
   const saveSeries = useSeriesSaveLabel("task", scope);
+
+  if (isReadOnly && task) {
+    return <TaskReadOnlyView form={form} onKeyDown={handleKeyDown} />;
+  }
   const close = (
     <IconButton label={tCommon("close")} onClick={onClose}>
       <X />

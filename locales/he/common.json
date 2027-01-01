@@ -5509,6 +5509,7 @@
       "task_updated": "המשימה עודכנה",
       "task_save_error": "לא ניתן היה לשמור את המשימה",
       "task_update_error": "לא ניתן היה לעדכן את המשימה",
+      "task_own_only": "באפשרותך לשנות רק את המשימות שלך ברשימה זו",
       "calendar_created": "יומן נוצר",
       "calendar_deleted": "לוח השנה נמחק",
       "event_move_error": "העברת האירוע נכשלה",

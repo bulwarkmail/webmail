@@ -5687,6 +5687,7 @@
       "task_updated": "Opravilo je posodobljeno",
       "task_save_error": "Opravila ni bilo mogoče shraniti",
       "task_update_error": "Opravila ni bilo mogoče posodobiti",
+      "task_own_only": "Na tem seznamu lahko spreminjate samo svoja opravila",
       "calendar_created": "Koledar je ustvarjen",
       "calendar_deleted": "Koledar je izbrisan",
       "event_move_error": "Dogodka ni bilo mogoče premakniti",

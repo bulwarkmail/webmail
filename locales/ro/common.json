@@ -5683,6 +5683,7 @@
       "task_updated": "Sarcină actualizată",
       "task_save_error": "Sarcina nu a putut fi salvată",
       "task_update_error": "Sarcina nu a putut fi actualizată",
+      "task_own_only": "În această listă poți modifica doar sarcinile tale",
       "calendar_created": "Calendar creat",
       "calendar_deleted": "Calendar șters",
       "event_move_error": "Nu s-a putut muta evenimentul",

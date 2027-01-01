@@ -5685,6 +5685,7 @@
       "task_updated": "Task updated",
       "task_save_error": "Couldn't save task",
       "task_update_error": "Couldn't update task",
+      "task_own_only": "You can only change your own tasks in this list",
       "calendar_created": "Calendar created",
       "calendar_deleted": "Calendar deleted",
       "event_move_error": "Couldn't move event",

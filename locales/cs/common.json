@@ -5657,6 +5657,7 @@
       "task_updated": "Úkol byl aktualizován",
       "task_save_error": "Úkol se nepodařilo uložit",
       "task_update_error": "Úkol se nepodařilo aktualizovat",
+      "task_own_only": "V tomto seznamu můžete měnit jen své vlastní úkoly",
       "calendar_created": "Kalendář byl vytvořen",
       "calendar_deleted": "Kalendář byl odstraněn",
       "event_move_error": "Přesun události selhal",

@@ -5683,6 +5683,7 @@
       "task_updated": "Tasca actualitzada",
       "task_save_error": "No s'ha pogut desar la tasca",
       "task_update_error": "No s'ha pogut actualitzar la tasca",
+      "task_own_only": "Només pots canviar les teves pròpies tasques en aquesta llista",
       "calendar_created": "Calendari creat",
       "calendar_deleted": "Calendari suprimit",
       "event_move_error": "No s'ha pogut moure l'esdeveniment",

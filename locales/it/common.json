@@ -5659,6 +5659,7 @@
       "task_updated": "Attività aggiornata",
       "task_save_error": "Impossibile salvare l'attività",
       "task_update_error": "Impossibile aggiornare l'attività",
+      "task_own_only": "In questo elenco puoi modificare solo le tue attività",
       "calendar_created": "Calendario creato",
       "calendar_deleted": "Calendario eliminato",
       "event_move_error": "Spostamento dell'evento non riuscito",

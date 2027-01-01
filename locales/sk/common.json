@@ -5682,6 +5682,7 @@
       "task_updated": "Úloha bola aktualizovaná",
       "task_save_error": "Úlohu sa nepodarilo uložiť",
       "task_update_error": "Úlohu sa nepodarilo aktualizovať",
+      "task_own_only": "V tomto zozname môžete meniť iba vlastné úlohy",
       "calendar_created": "Kalendár bol vytvorený",
       "calendar_deleted": "Kalendár bol odstránený",
       "event_move_error": "Presun udalosti zlyhal",

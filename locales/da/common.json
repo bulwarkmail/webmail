@@ -5680,6 +5680,7 @@
       "task_updated": "Opgave opdateret",
       "task_save_error": "Opgaven kunne ikke gemmes",
       "task_update_error": "Opgaven kunne ikke opdateres",
+      "task_own_only": "Du kan kun ændre dine egne opgaver i denne liste",
       "calendar_created": "Kalender oprettet",
       "calendar_deleted": "Kalender slettet",
       "event_move_error": "Kunne ikke flytte begivenhed",

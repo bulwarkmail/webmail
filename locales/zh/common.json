@@ -5656,6 +5656,7 @@
       "task_updated": "任务已更新",
       "task_save_error": "无法保存任务",
       "task_update_error": "无法更新任务",
+      "task_own_only": "在此列表中您只能修改自己的任务",
       "calendar_created": "已创建日历",
       "calendar_deleted": "日历已删除",
       "event_move_error": "移动事件失败",

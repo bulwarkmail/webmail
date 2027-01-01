@@ -5682,6 +5682,7 @@
       "task_updated": "任務已更新",
       "task_save_error": "無法儲存任務",
       "task_update_error": "無法更新任務",
+      "task_own_only": "在此清單中您只能修改自己的工作",
       "calendar_created": "已建立行事曆",
       "calendar_deleted": "行事曆已刪除",
       "event_move_error": "無法移動活動",

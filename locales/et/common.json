@@ -5680,6 +5680,7 @@
       "task_updated": "Ülesanne uuendatud",
       "task_save_error": "Ülesannet ei saanud salvestada",
       "task_update_error": "Ülesannet ei saanud uuendada",
+      "task_own_only": "Selles loendis saad muuta ainult enda ülesandeid",
       "calendar_created": "Kalender loodud",
       "calendar_deleted": "Kalender kustutatud",
       "event_move_error": "Sündmuse liigutamine ebaõnnestus",

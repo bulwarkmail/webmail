@@ -5687,6 +5687,7 @@
       "task_updated": "Tâche mise à jour",
       "task_save_error": "Impossible d'enregistrer la tâche",
       "task_update_error": "Impossible de mettre à jour la tâche",
+      "task_own_only": "Vous ne pouvez modifier que vos propres tâches dans cette liste",
       "calendar_created": "Calendrier créé",
       "calendar_deleted": "Calendrier supprimé",
       "event_move_error": "Échec du déplacement de l'événement",

@@ -5657,6 +5657,7 @@
       "task_updated": "タスクを更新しました",
       "task_save_error": "タスクを保存できませんでした",
       "task_update_error": "タスクを更新できませんでした",
+      "task_own_only": "このリストでは自分のタスクのみ変更できます",
       "calendar_created": "カレンダーを作成しました",
       "calendar_deleted": "カレンダーを削除しました",
       "event_move_error": "イベントの移動に失敗しました",

@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { Check } from "@/components/icons";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCvdColor } from "@/hooks/use-cvd-color";
+import { canCreateEventsIn } from "@/lib/calendar-editability";
 
 interface CalendarTaskChipProps {
   task: CalendarTask;
@@ -31,8 +32,22 @@ export function CalendarTaskChip({ task, calendar, onToggleComplete, onSelect, t
   const paint = useCvdColor();
   const menuTarget = useContext(TaskChipMenuContext);
   const isCompleted = task.progress === "completed";
+  const readOnly = !!calendar && (calendar.isCompany || !canCreateEventsIn(calendar));
   const color = paint(calendar?.color || "#3b82f6");
   const title = task.title || t("tasks.no_title");
+
+  const indicator = (
+    <span
+      className={cn(
+        "rounded-full border flex items-center justify-center",
+        touch ? "w-4 h-4" : "w-2.5 h-2.5",
+        isCompleted ? "bg-success border-success text-success-foreground" : (!readOnly && "group-hover:bg-background"),
+      )}
+      style={isCompleted ? undefined : { borderColor: color }}
+    >
+      {isCompleted && <Check className={touch ? "h-3 w-3" : "h-2 w-2"} />}
+    </span>
+  );
 
   return (
     <div
@@ -45,28 +60,31 @@ export function CalendarTaskChip({ task, calendar, onToggleComplete, onSelect, t
       )}
       style={{ backgroundColor: `${color}20`, "--start-bar": color } as React.CSSProperties}
     >
-      <button
-        type="button"
-        tabIndex={tabbable ? undefined : -1}
-        onClick={(e) => { e.stopPropagation(); onToggleComplete?.(task); }}
-        className={cn(
-          "group flex items-center flex-shrink-0",
-          // 24px wide, so the circle keeps a 24px target next to the title.
-          touch ? "self-stretch w-11 justify-center" : "h-full w-6 justify-center",
-        )}
-        aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
-      >
+      {readOnly ? (
         <span
+          aria-hidden="true"
           className={cn(
-            "rounded-full border flex items-center justify-center",
-            touch ? "w-4 h-4" : "w-2.5 h-2.5",
-            isCompleted ? "bg-success border-success text-success-foreground" : "group-hover:bg-background",
+            "flex items-center flex-shrink-0",
+            touch ? "self-stretch w-11 justify-center" : "h-full w-6 justify-center",
           )}
-          style={isCompleted ? undefined : { borderColor: color }}
         >
-          {isCompleted && <Check className={touch ? "h-3 w-3" : "h-2 w-2"} />}
+          {indicator}
         </span>
-      </button>
+      ) : (
+        <button
+          type="button"
+          tabIndex={tabbable ? undefined : -1}
+          onClick={(e) => { e.stopPropagation(); onToggleComplete?.(task); }}
+          className={cn(
+            "group flex items-center flex-shrink-0",
+            // 24px wide, so the circle keeps a 24px target next to the title.
+            touch ? "self-stretch w-11 justify-center" : "h-full w-6 justify-center",
+          )}
+          aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
+        >
+          {indicator}
+        </button>
+      )}
       <button
         type="button"
         tabIndex={tabbable ? undefined : -1}

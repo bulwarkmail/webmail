@@ -25,6 +25,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { defaultTaskList, disambiguateCalendarLabel } from "@/lib/calendar-targets";
 export { defaultTaskList };
+import { canCreateEventsIn } from "@/lib/calendar-editability";
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -60,19 +61,22 @@ export interface TaskMenuActions {
   onMoveTask?: (task: CalendarTask, calendarId: string) => void;
   /** Right-click "Add subtask…" (#1048). */
   onAddSubtask?: (parent: CalendarTask) => void;
+  /** Tasks in read-only calendars only offer Open in their context menu. */
+  isReadOnly?: (task: CalendarTask) => boolean;
 }
 
 /** A task's menu for whatever shows tasks: spread `task(shown)` on each and draw `menu` once. `tasks` are the stored ones. */
 export function useTaskMenu(
   tasks: CalendarTask[],
-  { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask }: TaskMenuActions,
+  { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask, isReadOnly }: TaskMenuActions,
   orderFor?: (task: CalendarTask) => TaskMenuOrderControl | null,
 ) {
   const menu = useContextMenu<CalendarTask>();
   const task = useMenuTarget(menu);
   const shown = menu.contextMenu.data;
   const raw = shown ? (tasks.find((x) => x.id === taskSeriesId(shown)) ?? shown) : null;
-  const order = shown ? orderFor?.(shown) ?? null : null;
+  const readOnly = shown ? Boolean(isReadOnly?.(raw ?? shown)) : false;
+  const order = shown && !readOnly ? orderFor?.(shown) ?? null : null;
   return {
     task,
     menu: shown && raw && (
@@ -83,16 +87,16 @@ export function useTaskMenu(
         onClose={menu.closeContextMenu}
         menuRef={menu.menuRef}
         onOpen={() => onSelectTask(shown)}
-        onToggleComplete={() => onToggleComplete(shown)}
-        onSetDue={onSetDue ? (choice) => onSetDue(shown, choice) : undefined}
-        lists={moveLists}
-        onMoveTo={onMoveTask ? (calendarId) => onMoveTask(raw, calendarId) : undefined}
-        onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => raw.calendarIds?.[list.id])) ? () => onAddSubtask(raw) : undefined}
+        onToggleComplete={readOnly ? undefined : () => onToggleComplete(shown)}
+        onSetDue={!readOnly && onSetDue ? (choice) => onSetDue(shown, choice) : undefined}
+        lists={readOnly ? undefined : moveLists}
+        onMoveTo={!readOnly && onMoveTask ? (calendarId) => onMoveTask(raw, calendarId) : undefined}
+        onAddSubtask={!readOnly && onAddSubtask && (!moveLists || moveLists.some((list) => raw.calendarIds?.[list.id])) ? () => onAddSubtask(raw) : undefined}
         onMoveUp={order?.onMoveUp}
         onMoveDown={order?.onMoveDown}
         canMoveUp={order?.canMoveUp}
         canMoveDown={order?.canMoveDown}
-        onDelete={onDeleteTask ? () => onDeleteTask(shown) : undefined}
+        onDelete={!readOnly && onDeleteTask ? () => onDeleteTask(shown) : undefined}
       />
     ),
   };
@@ -273,6 +277,7 @@ export function TaskListView({
   moveLists,
   onMoveTask,
   onAddSubtask,
+  isReadOnly: isReadOnlyProp,
   asking,
   onReorderTasks,
   isSubscriptionCalendar,
@@ -467,9 +472,18 @@ export function TaskListView({
     };
   }, [canReorderTask, rowInfo, groups, moveTaskTo]);
 
+  const isTaskReadOnly = useCallback((task: CalendarTask): boolean => {
+    if (isReadOnlyProp?.(task)) return true;
+    return Object.keys(task.calendarIds ?? {}).some((id) => {
+      if (!task.calendarIds[id]) return false;
+      const cal = calendarsById.get(id);
+      return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
+    });
+  }, [isReadOnlyProp, calendarsById, isSubscriptionCalendar]);
+
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(
     tasks,
-    { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask },
+    { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask, isReadOnly: isTaskReadOnly },
     orderControlFor,
   );
 
@@ -704,7 +718,7 @@ export function TaskListView({
       moveTaskTo(task.id, nextIndex, true);
       return;
     }
-    if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask) return;
+    if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask || isTaskReadOnly(task)) return;
     e.preventDefault();
     e.stopPropagation();
     onDeleteTask(task);
@@ -757,6 +771,7 @@ export function TaskListView({
           <div className="divide-y divide-border">
             {section.rows.map(({ task, depth, parent }) => {
               const cal = calendarsById.get(primaryTaskCalendarId(task));
+              const readOnly = isTaskReadOnly(task);
               const question = asking?.taskId === task.id ? asking.question : null;
               const isCompleted = task.progress === "completed";
               const priorityIcon = getTaskPriorityIcon(task.priority);
@@ -786,18 +801,32 @@ export function TaskListView({
                     )}
                   >
                     {/* Checkbox */}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
-                      className={cn(
-                        "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
-                        isCompleted
-                          ? "bg-success border-success text-success-foreground"
-                          : "border-muted-foreground/40 hover:border-primary"
-                      )}
-                      aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
-                    >
-                      {isCompleted && <Check className="h-3 w-3" />}
-                    </button>
+                    {readOnly ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center",
+                          isCompleted
+                            ? "bg-success border-success text-success-foreground"
+                            : "border-muted-foreground/30",
+                        )}
+                      >
+                        {isCompleted && <Check className="h-3 w-3" />}
+                      </span>
+                    ) : (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
+                        className={cn(
+                          "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
+                          isCompleted
+                            ? "bg-success border-success text-success-foreground"
+                            : "border-muted-foreground/40 hover:border-primary"
+                        )}
+                        aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
+                      >
+                        {isCompleted && <Check className="h-3 w-3" />}
+                      </button>
+                    )}
 
                     {/* Content: a button, so Tab reaches the task and Enter opens it. */}
                     <button

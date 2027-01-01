@@ -5680,6 +5680,7 @@
       "task_updated": "Oppgaven er oppdatert",
       "task_save_error": "Kunne ikke lagre oppgaven",
       "task_update_error": "Kunne ikke oppdatere oppgaven",
+      "task_own_only": "Du kan bare endre dine egne oppgaver i denne listen",
       "calendar_created": "Kalenderen er opprettet",
       "calendar_deleted": "Kalenderen er slettet",
       "event_move_error": "Kunne ikke flytte hendelsen",

@@ -5663,6 +5663,7 @@
       "task_updated": "Tarea actualizada",
       "task_save_error": "No se pudo guardar la tarea",
       "task_update_error": "No se pudo actualizar la tarea",
+      "task_own_only": "Solo puedes cambiar tus propias tareas en esta lista",
       "calendar_created": "Calendario creado",
       "calendar_deleted": "Calendario eliminado",
       "event_move_error": "Error al mover el evento",

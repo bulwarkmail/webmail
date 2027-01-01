@@ -5657,6 +5657,7 @@
       "task_updated": "Taak bijgewerkt",
       "task_save_error": "Kan taak niet opslaan",
       "task_update_error": "Kan taak niet bijwerken",
+      "task_own_only": "In deze lijst kun je alleen je eigen taken wijzigen",
       "calendar_created": "Agenda aangemaakt",
       "calendar_deleted": "Agenda verwijderd",
       "event_move_error": "Evenement verplaatsen mislukt",

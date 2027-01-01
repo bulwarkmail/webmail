@@ -61,7 +61,7 @@ interface TaskContextMenuProps {
   onClose: () => void;
   menuRef: React.RefObject<HTMLDivElement | null>;
   onOpen: () => void;
-  onToggleComplete: () => void;
+  onToggleComplete?: () => void;
   onSetDue?: (choice: TaskDueChoice) => void;
   /** The lists the task can go to; the one it's in is marked. */
   lists?: Calendar[];
@@ -104,7 +104,7 @@ export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOp
   return (
     <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose} label={task.title || t("tasks.no_title")}>
       <ContextMenuItem icon={Eye} label={tPc("task_open")} onClick={handle(onOpen)} shortcut="Enter" />
-      <ContextMenuItem icon={done ? RotateCcw : Check} label={done ? t("tasks.mark_incomplete") : t("tasks.mark_complete")} onClick={handle(onToggleComplete)} testId="task-menu-toggle" />
+      {onToggleComplete && <ContextMenuItem icon={done ? RotateCcw : Check} label={done ? t("tasks.mark_incomplete") : t("tasks.mark_complete")} onClick={handle(onToggleComplete)} testId="task-menu-toggle" />}
       {onAddSubtask && <ContextMenuItem icon={Subtask} label={t("tasks.add_subtask")} onClick={handle(onAddSubtask)} testId="task-menu-add-subtask" />}
       {onSetDue && (
         <ContextMenuSubMenu icon={CalendarDue} label={t("tasks.due_date")} testId="task-menu-due">

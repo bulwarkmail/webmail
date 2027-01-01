@@ -5681,6 +5681,7 @@
       "task_updated": "Oppgåve oppdatert",
       "task_save_error": "Klarte ikkje lagre oppgåva",
       "task_update_error": "Klarte ikkje oppdatere oppgåva",
+      "task_own_only": "Du kan berre endre dine eigne oppgåver i denne lista",
       "calendar_created": "Kalender oppretta",
       "calendar_deleted": "Kalender sletta",
       "event_move_error": "Klarte ikkje flytte hendinga",

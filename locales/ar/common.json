@@ -5678,6 +5678,7 @@
       "task_updated": "تم تحديث المهمة",
       "task_save_error": "تعذّر حفظ المهمة",
       "task_update_error": "تعذّر تحديث المهمة",
+      "task_own_only": "يمكنك تعديل مهامك الخاصة فقط في هذه القائمة",
       "calendar_created": "تم إنشاء التقويم",
       "calendar_deleted": "تم حذف التقويم",
       "event_move_error": "فشل نقل الحدث",

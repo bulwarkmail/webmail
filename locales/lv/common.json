@@ -5655,6 +5655,7 @@
       "task_updated": "Uzdevums atjaunināts",
       "task_save_error": "Neizdevās saglabāt uzdevumu",
       "task_update_error": "Neizdevās atjaunināt uzdevumu",
+      "task_own_only": "Šajā sarakstā varat mainīt tikai savus uzdevumus",
       "calendar_created": "Kalendārs izveidots",
       "calendar_deleted": "Kalendārs izdzēsts",
       "event_move_error": "Neizdevās pārvietot pasākumu",

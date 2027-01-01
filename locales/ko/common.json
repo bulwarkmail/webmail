@@ -5655,6 +5655,7 @@
       "task_updated": "할 일을 업데이트했습니다",
       "task_save_error": "할 일을 저장하지 못했습니다",
       "task_update_error": "할 일을 업데이트하지 못했습니다",
+      "task_own_only": "이 목록에서는 내 할 일만 변경할 수 있습니다",
       "calendar_created": "캘린더가 만들어졌어요",
       "calendar_deleted": "캘린더가 삭제되었어요",
       "event_move_error": "일정을 이동하지 못했어요",

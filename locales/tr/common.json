@@ -5684,6 +5684,7 @@
       "task_updated": "Görev güncellendi",
       "task_save_error": "Görev kaydedilemedi",
       "task_update_error": "Görev güncellenemedi",
+      "task_own_only": "Bu listede yalnızca kendi görevlerinizi değiştirebilirsiniz",
       "calendar_created": "Takvim oluşturuldu",
       "calendar_deleted": "Takvim silindi",
       "event_move_error": "Etkinlik taşınamadı",
