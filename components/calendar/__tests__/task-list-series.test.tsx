@@ -3,7 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 import { createRecurrenceRule } from '@/lib/recurrence-rule';
 
-import { TaskListView, filterTasksForList } from '@/components/calendar/task-list-view';
+import { TaskListView } from '@/components/calendar/task-list-view';
+import { filterTasksForList } from '@/lib/calendar-tasks';
 
 // The task list shows a series as its first open occurrence under the series'
 // id, so opening or deleting it targets that occurrence in the scope dialog

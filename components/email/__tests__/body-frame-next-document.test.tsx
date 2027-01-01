@@ -10,7 +10,7 @@ it('keeps the last body on screen until the next one is set up', () => {
     <EmailBodyFrame
       frameRef={ref} srcDoc={srcDoc} title="body" emailId={srcDoc} style={{ minHeight: '100px' }} printable recolorDark={false} ownDarkStyles={false} remoteContentAllowed={false}
       reading={{ textFactor: 1, minFontSize: 0, overrideStyles: false, pauseImages: false } as never} fit={{ enabled: false }} downloadsOffRef={{ current: false }}
-      selectionMenu={{ openRef: { current: () => false } }} onCidLink={() => {}}
+      selectionMenu={{ openRef: { current: () => false } }} onCidLink={() => {}} cidParts={new Map()}
     />
   );
   const { container, rerender } = render(body('<p>one</p>'));

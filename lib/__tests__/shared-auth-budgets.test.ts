@@ -336,6 +336,53 @@ describe('sign-in budgets with a shared store', () => {
     }
     expect(await (await handoff()).reserveHandoffRedeem(CLIENT, T0)).toBeNull();
   });
+
+  it('stops a steady stream from many subnets of one IPv6 network at its limit, across replicas', async () => {
+    const mods = [await budgets(), await budgets()];
+    let wrong = 0;
+    let next = 0;
+    await Promise.all(Array.from({ length: 30 }, async (_, worker) => {
+      for (let round = 0; round < 6; round++) {
+        const attempt = await mods[worker % 2].reserveLoginAttempt(`2001:db8:50:${(next++ % 256).toString(16)}::1`, T0);
+        if (!attempt) continue;
+        wrong++;
+        await attempt.fail(T0);
+      }
+    }));
+    expect(wrong).toBeGreaterThan(10);
+    expect(wrong).toBeLessThanOrEqual(20);
+    expect(await store.counters.get('budget:login:client:2001:db8:50:0::/56', T0)).toMatchObject({ count: wrong });
+  });
+
+  it('shares IPv6 /56 and /48 counts across replicas in one round trip and allocates no keys past a full step', async () => {
+    const reserveSpy = vi.spyOn(store.counters, 'reserve');
+    const refundSpy = vi.spyOn(store.counters, 'refund');
+    const a = await budgets();
+    const b = await budgets();
+
+    // 20 across replicas fill 2001:db8:30:0::/56; one reserve call per attempt.
+    for (let i = 0; i < 20; i++) {
+      const mod = i % 2 === 0 ? a : b;
+      expect(await mod.reserveLoginAttempt(`2001:db8:30:${i.toString(16)}::1`, T0)).not.toBeNull();
+    }
+    expect(reserveSpy).toHaveBeenCalledTimes(20);
+    expect(await b.reserveLoginAttempt('2001:db8:30:ff::1', T0)).toBeNull();
+    // Refused attempt created no /64 counter for the new subnet.
+    expect(await store.counters.get('budget:login:inflight:client:2001:db8:30:ff::/64', T0)).toBeNull();
+    // Neighbour in next /56 of the same /48 gets 20 more, filling 2001:db8:30::/48 at 40.
+    for (let i = 0; i < 20; i++) {
+      const mod = i % 2 === 0 ? a : b;
+      expect(await mod.reserveLoginAttempt(`2001:db8:30:${(0x100 + i).toString(16)}::1`, T0)).not.toBeNull();
+    }
+    expect(await a.reserveLoginAttempt('2001:db8:30:200::1', T0)).toBeNull();
+    expect(await store.counters.get('budget:login:inflight:client:2001:db8:30:200::/64', T0)).toBeNull();
+    // Neighbour outside the /48 still gets in, and a refund takes one call.
+    const neighbour = await b.reserveLoginAttempt('2001:db8:31:0::1', T0);
+    expect(neighbour).not.toBeNull();
+    await neighbour!.refund();
+    expect(refundSpy).toHaveBeenCalledTimes(1);
+    expect(await store.counters.get('budget:login:inflight:client:2001:db8:31::/48', T0)).toMatchObject({ count: 0 });
+  });
 });
 
 describe('the mobile hand-off with a shared store', () => {

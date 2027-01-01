@@ -67,7 +67,8 @@ export function useSavedDraft(
         return;
       }
       const transformed = await emailHooks.onBeforeEditDraft.transform(found);
-      if (!cancelled) setDraft(transformed);
+      // The version the composer replaces, as it was read, not as a plugin hands it back.
+      if (!cancelled) setDraft({ ...transformed, id: found.id, blobId: found.blobId });
     }).catch((error) => {
       debug.error("Failed to reopen a draft:", error);
       if (!cancelled) setFailed(true);
@@ -97,7 +98,7 @@ export function useSavedDraft(
     // The identity may still be on its way: wait for it, then keep the address as it was.
     if (!matched && from && !waitOver) return;
     const data = composerDataFromDraft(draft, {
-      accountId: owner,
+      accountId: owner ?? client?.getAccountId?.(),
       localAccountId: login,
       identities,
       noSubject: t("no_subject"),

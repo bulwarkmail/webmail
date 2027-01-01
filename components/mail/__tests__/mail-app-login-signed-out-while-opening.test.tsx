@@ -130,7 +130,7 @@ beforeEach(() => {
   const open = message('B payroll');
   useEmailStore.setState({
     // Login B's Inbox in the Pro sidebar, its message in the reader.
-    emails: [open], selectedEmail: open, selectedMailbox: 'a', selectedKeyword: null, mailboxes: own,
+    emails: [open], oldRows: false, selectedEmail: open, selectedMailbox: 'a', selectedKeyword: null, mailboxes: own,
     viewingAccountId: 'login-b', accountMailboxes: { 'login-b': theirs },
     isUnifiedView: false, unifiedRole: null,
     isScheduledView: false, isLoadingEmail: false, isLoading: false, searchQuery: '',

@@ -6,6 +6,7 @@
 import { vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import { setOfflineHooks } from '@/lib/jmap/offline-hooks';
+import type { RealRecord } from '@/lib/jmap/stand-in-ids';
 import type { JmapMethodCall as OfflineMethodCall, JmapResponse as OfflineResponse } from '@/lib/jmap/core/protocol';
 import { DEFAULT_SCOPE, type StoreArea } from '../../area';
 import { AccountEngine } from '../../engine/account-engine';
@@ -96,7 +97,7 @@ export function wire(server: FakeCalendarJmap, areas: readonly StoreArea[], now:
     blob: async () => null,
     recordBlob: () => {},
     holdUpload: async () => null,
-    resolveStandIns: (_client, ids) => engine.areaCall('calendar.resolveStandIns', { ids }) as Promise<Record<string, string | null>>,
+    resolveStandIns: (_client, ids) => engine.areaCall('calendar.resolveStandIns', { ids }) as Promise<Record<string, RealRecord | null>>,
   });
   return state;
 }

@@ -11,6 +11,7 @@ import { useAccountSubjects } from '@/lib/org/account-subjects';
 import { emailKeyFor } from '@/lib/thread-utils';
 import { usePolicyStore } from '@/stores/policy-store';
 import { useEmailStore } from '@/stores/email-store';
+import { captureListPlace } from '@/stores/email/list-requests';
 import { mailboxesInView } from '@/stores/email/routing';
 import { usePhishingReportStore } from '@/stores/phishing-report-store';
 import { useEmailStoreApi } from '@/hooks/use-email-store-api';
@@ -27,7 +28,10 @@ export function requestPhishingReport(get: StoreGet, emails: Email[], mailboxRol
   if (list.length === 0) return;
   // A selection across accounts may go to more than one address: name each.
   const addresses = [...new Set(list.map((email) => phishingSetupForEmail(email)!.address))];
-  usePhishingReportStore.getState().ask(list, addresses);
+  // Messages without an account of their own are in the list shown: the question goes with it.
+  const isSameList = captureListPlace(get);
+  const ownAccount = list.every((email) => email.sourceAccountId);
+  usePhishingReportStore.getState().ask(list, addresses, get, ownAccount ? undefined : () => !isSameList());
 }
 
 /**

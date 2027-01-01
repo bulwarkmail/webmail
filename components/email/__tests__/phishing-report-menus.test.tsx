@@ -146,7 +146,7 @@ describe('the row menu', () => {
     setAddress('soc@example.org');
     rowMenu('inbox');
     fireEvent.click(screen.getByTestId('ctx-report-phishing'));
-    expect(usePhishingReportStore.getState().pending).toEqual({ emails: [email], addresses: ['soc@example.org'] });
+    expect(usePhishingReportStore.getState().pending).toMatchObject({ emails: [email], addresses: ['soc@example.org'] });
   });
 
   it('shows up when the policy arrives after the menu opened', () => {

@@ -1,4 +1,6 @@
 import type { FileNode } from '@/lib/jmap/types';
+import type { FileContentMatches, FileContentSearch } from '@/lib/jmap/files';
+import { wordMatcher } from '@/lib/word-matcher';
 import { generateDemoId } from './demo-utils';
 import { DemoDomain } from './demo-domain';
 import { subtreeIds } from '@/lib/files-trash';
@@ -27,6 +29,19 @@ export class DemoFiles extends DemoDomain {
     return this.data.fileNodes.filter(n => ids.includes(n.id));
   }
 
+  /** The demo's text files are read here; there is no server that knows the others. */
+  async searchFileContents(query: string, { folderId = null, limit }: FileContentSearch): Promise<FileContentMatches> {
+    const nodes = this.data.fileNodes;
+    const below = folderId === null ? null : subtreeIds(nodes, [folderId]);
+    const matches = wordMatcher(query);
+    const ids: string[] = [];
+    for (const node of nodes) {
+      if (!node.blobId || !/^text\/|json$/.test(node.type) || (below && !below.has(node.id))) continue;
+      if (matches(await (await this.host.api.fetchBlob(node.blobId)).text())) ids.push(node.id);
+    }
+    return { ids: ids.slice(0, limit), hasMore: ids.length > limit, supported: true, failed: false };
+  }
+
   async createFileDirectory(name: string, parentId: string | null): Promise<FileNode> {
     const node: FileNode = {
       id: generateDemoId('file'),
@@ -37,7 +52,7 @@ export class DemoFiles extends DemoDomain {
     return node;
   }
 
-  async copyBlobs(_fromAccountId: string, blobIds: string[], _toAccountId: string): Promise<Record<string, string>> {
+  async copyBlobs(_fromAccountId: string, blobIds: string[], _toAccountId: string, _options?: { networkOnly?: boolean }): Promise<Record<string, string>> {
     // One demo store holds every account's blobs.
     return Object.fromEntries(blobIds.map((id) => [id, id]));
   }

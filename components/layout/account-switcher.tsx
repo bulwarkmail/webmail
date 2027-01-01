@@ -22,6 +22,7 @@ import { inboxUnread, totalInboxUnread } from "@/lib/account-inbox-unread";
 import { cn } from "@/lib/cn";
 import { formatFileSize } from "@/lib/file-size";
 import { useRouter } from "@/i18n/navigation";
+import { useOpenSettings } from "@/hooks/use-open-settings";
 import { onRefusedLoginsChanged, siblingWaits, waitDate } from "@/lib/devices/wipe-state";
 import { Avatar } from "@/components/ui/avatar";
 import { BreakableAddress } from "@/components/ui/breakable-address";
@@ -107,6 +108,7 @@ export function AccountSwitcher({
   const tAccounts = useTranslations("settings.account.accounts");
   const tFolders = useTranslations("uxs_folders");
   const router = useRouter();
+  const openSettings = useOpenSettings();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -622,7 +624,7 @@ export function AccountSwitcher({
               </div>
               <button
                 type="button"
-                onClick={() => { setOpen(false); router.push("/settings" as never); }}
+                onClick={() => { setOpen(false); openSettings(); }}
                 className="mt-2 w-full flex items-center gap-4 rounded-full bg-background px-5 py-3 text-sm text-start hover:bg-muted transition-colors"
                 role="menuitem"
                 data-mv-manage-account=""

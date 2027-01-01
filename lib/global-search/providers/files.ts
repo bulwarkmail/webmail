@@ -1,16 +1,18 @@
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
 import type { FileHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
+import type { FileContentMatches, FileContentSearch } from '@/lib/jmap/files';
 import type { FileNode } from '@/lib/jmap/types';
+import { debug } from '@/lib/debug';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { findTrashFolder, trashSubtreeIds } from '@/lib/files-trash';
 import { useFileStore } from '@/stores/file-store';
 
 /**
- * Files have no usable server search (`FileNode/query` matches `name` exactly
- * and `text` matches everything - plan §2.1), so both passes filter the full
- * listing the Files app fetches anyway (`FileNode/get {ids: null}`), cached
- * per login for a short while. Thousands of nodes filter client-side without
- * noticeable cost.
+ * Names are found in the full listing the Files app fetches anyway
+ * (`FileNode/get {ids: null}`), cached per login for a short while: the
+ * server's `name` is the whole name, and what `text` finds in names differs
+ * between versions. Thousands of nodes filter client-side without noticeable
+ * cost. What is inside the files the server finds (searchFileContents).
  */
 export const FILE_LISTING_TTL_MS = 60_000;
 
@@ -41,25 +43,58 @@ function subscribeToFileMutations(): void {
   });
 }
 
-function loadListing(account: SearchAccount): CachedListing {
+function loadListing({ localAccountId, client }: Pick<SearchAccount, 'localAccountId' | 'client'>): CachedListing {
   subscribeToFileMutations();
-  const cached = listings.get(account.localAccountId);
+  const cached = listings.get(localAccountId);
   const now = Date.now();
   if (cached && now - cached.fetchedAt < FILE_LISTING_TTL_MS) return cached;
   const entry: CachedListing = {
     fetchedAt: now,
     nodes: null,
-    promise: account.client.listAllFileNodesAcrossAccounts().then((nodes) => {
+    promise: client.listAllFileNodesAcrossAccounts().then((nodes) => {
       entry.nodes = nodes;
       return nodes;
     }, (error) => {
       // A failed fetch must not be served as "no files" for a minute.
-      if (listings.get(account.localAccountId) === entry) listings.delete(account.localAccountId);
+      if (listings.get(localAccountId) === entry) listings.delete(localAccountId);
       throw error;
     }),
   };
-  listings.set(account.localAccountId, entry);
+  listings.set(localAccountId, entry);
   return entry;
+}
+
+/** Every file and folder a login can see, from the cache or the server. */
+export function loadFileListing(login: Pick<SearchAccount, 'localAccountId' | 'client'>): Promise<FileNode[]> {
+  return loadListing(login).promise;
+}
+
+export interface FilesFoundInside extends Omit<FileContentMatches, 'ids'> {
+  /** Newest first. */
+  found: FileNode[];
+  /** The listing they are from, for their folders. */
+  nodes: FileNode[];
+}
+
+/** The files of a login with the words of `query` inside them, without the Files trash. */
+export async function findInsideFiles(
+  login: Pick<SearchAccount, 'localAccountId' | 'client'>,
+  query: string,
+  options: Omit<FileContentSearch, 'exceptFolderId'>,
+): Promise<FilesFoundInside> {
+  let nodes = await loadFileListing(login);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { found: [], nodes, hasMore: false, supported: false, failed: false };
+  const { ids, ...rest } = await login.client.searchFileContents(query, { ...options, exceptFolderId: findTrashFolder(nodes)?.id });
+  let byId = nodesById(nodes);
+  // A file added since the listing.
+  if (ids.some((id) => !byId.has(id))) {
+    invalidateFileSearchCache(login.localAccountId);
+    nodes = await loadFileListing(login);
+    byId = nodesById(nodes);
+  }
+  const found = ids.flatMap((id) => byId.get(id) ?? [])
+    .sort((a, b) => (b.modified || b.created || '').localeCompare(a.modified || a.created || ''));
+  return { ...rest, found, nodes };
 }
 
 /** Cached nodes for a login when they are already in memory (the palette's synchronous pass). */
@@ -96,6 +131,25 @@ export function rawFileNodeId(node: FileNode): string {
   return node.id;
 }
 
+function toHit(node: FileNode, byId: ReadonlyMap<string, FileNode>, account: SearchAccount, source: 'local' | 'remote'): FileHit {
+  const folderPath = pathOfNode(byId, node);
+  return {
+    kind: 'files',
+    serverUrl: account.serverUrl,
+    localAccountId: account.localAccountId,
+    jmapAccountId: node.accountId ?? account.client.getFilesAccountId(),
+    id: rawFileNodeId(node),
+    accountLabel: account.label,
+    title: node.name,
+    subtitle: [node.isShared && node.accountName ? node.accountName : '', folderPath].filter(Boolean).join(' · '),
+    date: node.modified || node.created || null,
+    source,
+    node,
+    folderPath,
+    isFolder: fileNodeKind(node) === 'directory',
+  };
+}
+
 function filterNodes(parsed: ParsedQuery, nodes: FileNode[], account: SearchAccount, limit: number, source: 'local' | 'remote'): FileHit[] {
   const hits: FileHit[] = [];
   // The Files trash (.Trash, one folder per delete, what was deleted) is no hit.
@@ -108,22 +162,7 @@ function filterNodes(parsed: ParsedQuery, nodes: FileNode[], account: SearchAcco
     // A symlink has nothing a hit could open.
     if (kind === 'symlink') continue;
     if (!matchesTerms(parsed.terms, [node.name, kind === 'directory' ? 'folder' : node.type])) continue;
-    const folderPath = pathOfNode(byId, node);
-    hits.push({
-      kind: 'files',
-      serverUrl: account.serverUrl,
-      localAccountId: account.localAccountId,
-      jmapAccountId: node.accountId ?? account.client.getFilesAccountId(),
-      id: rawFileNodeId(node),
-      accountLabel: account.label,
-      title: node.name,
-      subtitle: [node.isShared && node.accountName ? node.accountName : '', folderPath].filter(Boolean).join(' · '),
-      date: node.modified || node.created || null,
-      source,
-      node,
-      folderPath,
-      isFolder: kind === 'directory',
-    });
+    hits.push(toHit(node, byId, account, source));
     if (hits.length >= limit) break;
   }
   return hits;
@@ -146,9 +185,27 @@ export const filesProvider: SearchProvider = {
   },
 
   remote: async (parsed, account, { limit, signal }) => {
-    const nodes = await loadListing(account).promise;
+    let nodes = await loadFileListing(account);
+    let inside: FilesFoundInside | null = null;
+    let failure: unknown = null;
+    try {
+      inside = await findInsideFiles(account, parsed.text, { limit, signal });
+      nodes = inside.nodes;
+      if (inside.failed) failure = new Error('An account could not search inside its files');
+    } catch (error) {
+      debug.warn('files', 'Search inside files failed; showing names only', error);
+      failure = error;
+    }
     if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-    const hits = filterNodes(parsed, nodes, account, limit + 1, 'remote');
-    return { hits: hits.slice(0, limit), hasMore: hits.length > limit };
+    const named = filterNodes(parsed, nodes, account, limit + 1, 'remote');
+    const byName = new Set(named.map((hit) => hit.node.id));
+    const byId = nodesById(nodes);
+    const found = (inside?.found ?? []).filter((node) => !byName.has(node.id))
+      .map((node): FileHit => ({ ...toHit(node, byId, account, 'remote'), foundInside: true }));
+    return {
+      hits: [...named.slice(0, limit), ...found],
+      hasMore: named.length > limit || !!inside?.hasMore,
+      ...(failure ? { error: failure } : {}),
+    };
   },
 };

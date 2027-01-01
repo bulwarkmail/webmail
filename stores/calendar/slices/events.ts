@@ -3,10 +3,16 @@ import type { Calendar, CalendarEvent, CalendarParticipant } from '@/lib/jmap/ty
 import { debug } from '@/lib/debug';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { eventStartInstant } from '@/lib/calendar-event-time';
-import { sanitizeOutgoingCalendarEventData } from '@/lib/calendar-event-normalization';
+import { sanitizeOutgoingCalendarEventData, normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
+import { CalendarMoveError, isUnclearMoveOutcome } from '@/lib/jmap/calendar-move-error';
+import { isServerRecurrenceInstance } from '@/lib/recurrence-instances';
+import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
+import { currentStoreEpoch } from '@/lib/store-epoch';
+import { useAuthStore } from '@/stores/auth-store';
+import { notifyCalendarMoved } from '@/stores/calendar/slices/event-range';
 import { SchedulingDeniedError } from '@/lib/jmap/scheduling-error';
 import { participantLimitOf } from '@/lib/calendar-participants';
-import { withNewOverrideDetails } from '@/lib/recurrence-instances';
+import { baseEventStoreId, withNewOverrideDetails } from '@/lib/recurrence-instances';
 import type { EventUpdateOptions } from '@/lib/recurrence-scope-edit';
 import { calendarHooks } from '@/lib/plugin-hooks';
 import { eventToView } from '@/lib/plugin-projection';
@@ -14,7 +20,7 @@ import { isPartialCalendarEvent } from '@/lib/plugin-calendar-hooks';
 import { sentByPatchValue } from '@/lib/calendar-delegate';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient } from '@/lib/cross-account-ids';
-import { mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
+import { OtherAccountCalendarError, isInOtherAccount, mapServerEventToStoreEvent, splitStoreId } from '@/stores/calendar/routing';
 import {
   type MutationTarget,
   resolveMutationTarget,
@@ -183,7 +189,7 @@ async function writeEventUpdate(
 }
 
 export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
-  'createEvent' | 'updateEvent' | 'rsvpEvent' | 'deleteEvent'
+  'createEvent' | 'updateEvent' | 'moveEventToAccount' | 'rsvpEvent' | 'deleteEvent'
 > {
   return {
     createEvent: async (client, event, sendSchedulingMessages) => {
@@ -256,6 +262,17 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         // Resolve shared event IDs and client-side expanded occurrence IDs
         const target = resolveMutationTarget(get().events, id, 'occurrence');
         const { storeEvent, realId, targetAccountId } = target;
+        const isShared = storeEvent
+          ? !!storeEvent.isShared
+          : (get().events.find(e => baseEventStoreId(e) === id)?.isShared ?? !!splitStoreId(id).accountId);
+        if (isInOtherAccount(
+          { accountId: targetAccountId, localAccountId: target.localAccountId, isShared },
+          updates.calendarIds,
+          get().calendars,
+          get().accountClientsActiveId,
+        )) {
+          throw new OtherAccountCalendarError();
+        }
         client = resolveAccountClient(client, target.localAccountId);
         debug.log('calendar', 'Calendar updateEvent', {
           storeId: id,
@@ -311,6 +328,160 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         throw error;
       }
       return true;
+    },
+
+    moveEventToAccount: async (client, event, destCalendarId, options = {}): Promise<CalendarEvent | null> => {
+      // Capture epoch, auth client, and calendars BEFORE the first await so a
+      // login switch or sign-out while the move runs never writes into the new
+      // account's store, while letting the server-side move finish cleanly.
+      const startEpoch = currentStoreEpoch();
+      const startAuthClient = useAuthStore.getState().client;
+      const isSameSession = () => currentStoreEpoch() === startEpoch && useAuthStore.getState().client === startAuthClient;
+      const startCalendars = get().calendars;
+      const isSubscriptionCalendar = get().isSubscriptionCalendar;
+      const userEmails = options.userEmails ?? [];
+
+      set({ error: null });
+
+      let sourceClient: IJMAPClient | null = null;
+      let destClient: IJMAPClient | null = null;
+      let sourceAccountId = '';
+      let destAccountId = '';
+
+      const refreshBothAccounts = async () => {
+        if (sourceClient && sourceAccountId) notifyOfflineCalendarChanged(sourceClient, sourceAccountId);
+        if (destClient && destAccountId) notifyOfflineCalendarChanged(destClient, destAccountId);
+        const affected = [sourceAccountId, destAccountId].filter(Boolean);
+        if (affected.length > 0) notifyCalendarMoved(affected);
+        if (!isSameSession()) return;
+        const { dateRange, accountClients } = get();
+        if (dateRange) {
+          if (accountClients && accountClients.length > 0) {
+            await get().fetchAllAccountsEvents(accountClients, dateRange.start, dateRange.end, { silent: true }).catch(() => {});
+          } else if (affected.length > 0) {
+            await get().fetchEvents(client, dateRange.start, dateRange.end, { silent: true, accountIds: affected }).catch(() => {});
+          }
+        } else {
+          if (destAccountId) await refetchAfterOccurrenceMutation(destAccountId).catch(() => {});
+          if (sourceAccountId && sourceAccountId !== destAccountId && !accountClients) {
+            await refetchAfterOccurrenceMutation(sourceAccountId).catch(() => {});
+          }
+        }
+      };
+
+      try {
+        const {
+          assertEventMovableAcrossAccounts,
+          assertMoveClientsOnline,
+          moveCalendarObjectAcrossAccounts,
+        } = await import('@/lib/jmap/calendar-move');
+
+        assertEventMovableAcrossAccounts(event, {
+          calendars: startCalendars,
+          isSubscriptionCalendar,
+          userEmails,
+          destCalendarId,
+          scope: options.scope,
+        });
+
+        const destCal = startCalendars.find((c) => c.id === destCalendarId);
+        if (!destCal) throw new CalendarMoveError('readonly');
+        const sourceCalId = Object.keys(event.calendarIds ?? {}).find((id) => event.calendarIds?.[id]);
+        const sourceCal = sourceCalId ? startCalendars.find((c) => c.id === sourceCalId) ?? null : null;
+
+        sourceClient = resolveAccountClient(client, event.localAccountId);
+        destClient = resolveAccountClient(client, destCal.localAccountId);
+
+        assertMoveClientsOnline([sourceClient, destClient], 'event');
+
+        const sourceStoreBaseId = baseEventStoreId(event) ?? event.id;
+        const sourceParts = splitStoreId(sourceStoreBaseId);
+        const sourceRawId = isServerRecurrenceInstance(event) && event.baseEventId
+          ? event.baseEventId
+          : (event.originalId && !event.recurrenceId ? event.originalId : sourceParts.rawId);
+        sourceAccountId = event.accountId || sourceParts.accountId || sourceClient.getCalendarsAccountId();
+
+        const destParts = splitStoreId(destCal.id);
+        const destRawCalId = destCal.originalId || destParts.rawId;
+        destAccountId = destCal.accountId || destParts.accountId || destClient.getCalendarsAccountId();
+
+        // Plugin intercept hooks for both create (destination) and delete (source) before any write.
+        const plannedEvent: CalendarEvent = {
+          ...event,
+          id: '',
+          calendarIds: { [destCalendarId]: true },
+        };
+        if (!(await calendarHooks.onBeforeEventCreate.intercept(eventToView(plannedEvent)))) return null;
+        if (!(await calendarHooks.onBeforeEventDelete.intercept({ eventId: sourceStoreBaseId, title: event.title || '' }))) return null;
+
+        debug.log('calendar', 'Calendar moveEventToAccount', {
+          sourceStoreBaseId,
+          sourceRawId,
+          sourceAccountId,
+          sourceLogin: event.localAccountId ?? null,
+          destCalendarId,
+          destRawCalId,
+          destAccountId,
+          destLogin: destCal.localAccountId ?? null,
+          uid: event.uid,
+        });
+
+        const result = await moveCalendarObjectAcrossAccounts(
+          { client: sourceClient, accountId: sourceAccountId, id: sourceRawId },
+          { client: destClient, accountId: destAccountId, calendarId: destRawCalId },
+          {
+            kind: 'event',
+            userEmails,
+            sourceCalendar: sourceCal,
+            destCalendar: destCal,
+            sourceCalendarName: sourceCal?.name,
+            destCalendarName: destCal.name,
+          },
+        );
+
+        notifyCalendarMoved([sourceAccountId, destAccountId]);
+
+        const created = normalizeCalendarEventLike(result.createdObject as unknown as CalendarEvent, 'server');
+        const destLoginCalendars = destCal.localAccountId
+          ? startCalendars.filter((c) => c.localAccountId === destCal.localAccountId)
+          : startCalendars;
+        const mappedCreated = mapServerEventToStoreEvent(created, destLoginCalendars, destAccountId);
+
+        // Never write into a different login's store after an account switch or sign-out.
+        if (isSameSession()) {
+          const hadOccurrences = (event.recurrenceRules?.length ?? 0) > 0
+            || (mappedCreated.recurrenceRules?.length ?? 0) > 0
+            || event.recurrenceId != null
+            || get().events.some((e) => e.id !== event.id && baseEventStoreId(e) === sourceStoreBaseId);
+
+          set((state) => ({
+            events: [
+              ...state.events.filter((e) => e.id !== event.id && e.id !== sourceStoreBaseId && baseEventStoreId(e) !== sourceStoreBaseId),
+              mappedCreated,
+            ],
+            selectedEventId: state.selectedEventId === event.id || state.selectedEventId === sourceStoreBaseId
+              ? mappedCreated.id
+              : state.selectedEventId,
+          }));
+
+          if (hadOccurrences) {
+            await refetchAfterOccurrenceMutation(destAccountId);
+            if (sourceAccountId !== destAccountId && !get().accountClients) {
+              await refetchAfterOccurrenceMutation(sourceAccountId);
+            }
+          }
+        }
+
+        void calendarHooks.onAfterEventCreate.emit(eventToView(mappedCreated));
+        void calendarHooks.onAfterEventDelete.emit({ eventId: sourceStoreBaseId, title: event.title || '' });
+        return mappedCreated;
+      } catch (error) {
+        if (isUnclearMoveOutcome(error)) {
+          void refreshBothAccounts();
+        }
+        debug.error('Failed to move event to another account:', error);
+        throw error;
+      }
     },
 
     rsvpEvent: async (client, eventId, participantId, status, replyTo, scope = 'series', options): Promise<boolean> => {

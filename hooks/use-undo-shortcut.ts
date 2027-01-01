@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { isEditableEventTarget, shortcutKey } from "@/lib/keyboard";
+import { isEditableEventTarget, isMailCovered, shortcutKey } from "@/lib/keyboard";
 import { clearUndoHistory, undoLatest } from "@/lib/undo-history";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -20,7 +20,7 @@ export function isUndoKey(e: KeyboardEvent, singleKeyShortcuts: boolean): boolea
   const mod = e.ctrlKey || e.metaKey;
   if (!mod && !singleKeyShortcuts) return false;
   if (isEditableEventTarget(e)) return false;
-  if (document.querySelector('[aria-modal="true"]')) return false;
+  if (document.querySelector('[aria-modal="true"]') || isMailCovered()) return false;
   return true;
 }
 

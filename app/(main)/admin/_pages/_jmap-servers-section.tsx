@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, ChevronDown, ChevronRight, X } from '@/components/icons';
 import type { JmapServerEntry } from '@/lib/admin/jmap-servers';
-import { formatDomainList, rowToServerEntry, type JmapServerRow } from '@/lib/admin/jmap-server-rows';
+import { formatDomainList, oauthClientOf, rowToServerEntry, type JmapServerRow } from '@/lib/admin/jmap-server-rows';
 import { Button } from '@/components/ui/button';
 import { inputClass, RevertButton, SourceBadge } from '@/components/admin/config-items';
 import { ToggleSwitch } from '@/components/settings/settings-section';
 import { cn } from '@/lib/cn';
+import type { TokenAuthMethod } from '@/lib/oauth/client-auth';
 
 interface Props {
   value: JmapServerEntry[];
@@ -23,8 +24,12 @@ interface RowDraft extends JmapServerRow {
   oauthClientId: string;
   oauthIssuerUrl: string;
   oauthClientSecret: string;
-  /** The server holds a secret the dashboard is not shown; an empty field keeps it. */
+  /** The server holds a secret the dashboard is not shown; an empty field keeps it for the client it was saved with. */
   hasClientSecret: boolean;
+  savedClient: string;
+  /** As saved: the global secret isn't this server's, and it has none. Unknown while the client is edited. */
+  needsClientSecret: boolean;
+  oauthTokenAuthMethod: TokenAuthMethod;
   oauthButtonLabel: string;
   oauthEndSessionUrl: string;
   oauthExpanded: boolean;
@@ -46,13 +51,21 @@ function entryToDraft(e: JmapServerEntry): RowDraft {
     oauthIssuerUrl: e.oauth?.issuerUrl ?? '',
     oauthClientSecret: '',
     hasClientSecret,
+    savedClient: oauthClientOf({ ...e.oauth, url: e.url }),
+    needsClientSecret: e.oauth?.needsClientSecret === true,
+    oauthTokenAuthMethod: e.oauth?.tokenAuthMethod ?? 'auto',
     oauthButtonLabel: e.oauth?.buttonLabel ?? '',
     oauthEndSessionUrl: e.oauth?.endSessionUrl ?? '',
-    oauthExpanded: !!(e.oauth && (e.oauth.clientId || e.oauth.issuerUrl || hasClientSecret || e.oauth.endSessionUrl)),
+    oauthExpanded: !!(e.oauth && (e.oauth.clientId || e.oauth.issuerUrl || hasClientSecret || e.oauth.tokenAuthMethod || e.oauth.endSessionUrl)),
     adminAccess: e.adminAccess === true,
     extraAccountOnly: e.extraAccountOnly === true,
   };
 }
+
+const clientOf = (d: RowDraft) => oauthClientOf({ url: d.url, clientId: d.oauthClientId, issuerUrl: d.oauthIssuerUrl });
+
+/** The stored secret goes with this save: it was for another client or provider. */
+const losesClientSecret = (d: RowDraft) => d.hasClientSecret && !d.oauthClientSecret && clientOf(d) !== d.savedClient;
 
 function draftToEntry(d: RowDraft): JmapServerEntry | null {
   const base = rowToServerEntry(d);
@@ -60,17 +73,19 @@ function draftToEntry(d: RowDraft): JmapServerEntry | null {
   const clientId = d.oauthClientId.trim();
   const issuerUrl = d.oauthIssuerUrl.trim().replace(/\/+$/, '');
   const clientSecret = d.oauthClientSecret;
+  const tokenAuthMethod = d.oauthTokenAuthMethod === 'auto' ? undefined : d.oauthTokenAuthMethod;
   const buttonLabel = d.oauthButtonLabel.trim();
   const endSessionUrl = d.oauthEndSessionUrl.trim();
   const internalUrl = d.internalUrl.trim().replace(/\/+$/, '');
   // A typed secret replaces the stored one; an empty field keeps it (the
   // server fills it back in), and the flag keeps the block alive so the
   // server knows there is still an OAuth client here.
-  const oauth = clientId || issuerUrl || clientSecret || endSessionUrl || d.hasClientSecret
+  const oauth = clientId || issuerUrl || clientSecret || tokenAuthMethod || endSessionUrl || d.hasClientSecret
     ? {
         ...(clientId ? { clientId } : {}),
         ...(issuerUrl ? { issuerUrl } : {}),
         ...(clientSecret ? { clientSecret } : d.hasClientSecret ? { hasClientSecret: true } : {}),
+        ...(tokenAuthMethod ? { tokenAuthMethod } : {}),
         ...(buttonLabel ? { buttonLabel } : {}),
         ...(endSessionUrl ? { endSessionUrl } : {}),
       }
@@ -95,6 +110,9 @@ function emptyDraft(): RowDraft {
     oauthIssuerUrl: '',
     oauthClientSecret: '',
     hasClientSecret: false,
+    savedClient: '',
+    needsClientSecret: false,
+    oauthTokenAuthMethod: 'auto',
     oauthButtonLabel: '',
     oauthEndSessionUrl: '',
     oauthExpanded: false,
@@ -303,7 +321,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     id={labelFor(i)("oauth-client-id")}
                     type="text"
                     value={d.oauthClientId}
-                    onChange={(e) => update(i, { oauthClientId: e.target.value })}
+                    onChange={(e) => update(i, { oauthClientId: e.target.value, needsClientSecret: false })}
                     className={fieldClass}
                   />
                 </div>
@@ -313,7 +331,7 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     id={labelFor(i)("oauth-issuer")}
                     type="url"
                     value={d.oauthIssuerUrl}
-                    onChange={(e) => update(i, { oauthIssuerUrl: e.target.value })}
+                    onChange={(e) => update(i, { oauthIssuerUrl: e.target.value, needsClientSecret: false })}
                     placeholder="https://auth.example.com"
                     className={fieldClass}
                   />
@@ -325,9 +343,28 @@ export function JmapServersSection({ value, source, onChange, onRevert }: Props)
                     type="password"
                     value={d.oauthClientSecret}
                     onChange={(e) => update(i, { oauthClientSecret: e.target.value })}
-                    placeholder={d.hasClientSecret ? `••••••••  ${tAuth('secret_saved')}` : undefined}
+                    placeholder={d.hasClientSecret && clientOf(d) === d.savedClient ? `••••••••  ${tAuth('secret_saved')}` : undefined}
+                    aria-describedby={d.needsClientSecret || losesClientSecret(d) ? labelFor(i)("oauth-secret-needed") : undefined}
                     className={fieldClass}
                   />
+                  {(d.needsClientSecret || losesClientSecret(d)) && (
+                    <p id={labelFor(i)("oauth-secret-needed")} className="mt-1 text-2xs text-amber-700 dark:text-amber-400">
+                      {t(losesClientSecret(d) ? 'oauth_secret_again' : 'oauth_secret_needed')}
+                    </p>
+                  )}
+                </div>
+                <div className="sm:col-span-3">
+                  <label htmlFor={labelFor(i)("oauth-secret-method")} className={fieldLabelClass}>{tAuth('secret_method')}</label>
+                  <select
+                    id={labelFor(i)("oauth-secret-method")}
+                    value={d.oauthTokenAuthMethod}
+                    onChange={(e) => update(i, { oauthTokenAuthMethod: e.target.value as TokenAuthMethod })}
+                    className={cn(fieldClass, 'cursor-pointer')}
+                  >
+                    <option value="auto">{tAuth('secret_auto')}</option>
+                    <option value="client_secret_basic">{tAuth('secret_header', { method: 'client_secret_basic' })}</option>
+                    <option value="client_secret_post">{tAuth('secret_body', { method: 'client_secret_post' })}</option>
+                  </select>
                 </div>
                 <div className="sm:col-span-3">
                   <label htmlFor={labelFor(i)("oauth-button")} className={fieldLabelClass}>{t('button_label')}</label>

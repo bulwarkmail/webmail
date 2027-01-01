@@ -19,6 +19,8 @@ import { checkThemeFonts } from '@/lib/theme-fonts';
 import { readJsonBody } from '@/lib/api/json-body';
 import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { parseHttpUrl } from '@/lib/http-url';
+import { serversWithoutClientSecret } from '@/lib/oauth/token-exchange';
+import { isTokenAuthMethod, TOKEN_AUTH_METHODS } from '@/lib/oauth/client-auth';
 
 // Strings that count as "no real secret configured" - used so the dashboard
 // can warn about a placeholder session secret without us ever returning the
@@ -110,7 +112,12 @@ export async function GET(request: NextRequest) {
         safe[key] = { source: entry.source, hasValue };
       } else if (key === 'jmapServers') {
         // Per-server OAuth client secrets are secrets like the global one.
-        safe[key] = { source: entry.source, value: redactJmapServersForAdmin(parseJmapServers(entry.value)) };
+        const needsSecret = new Set(serversWithoutClientSecret().map((server) => server.id));
+        safe[key] = {
+          source: entry.source,
+          value: redactJmapServersForAdmin(parseJmapServers(entry.value))
+            .map((server) => (needsSecret.has(server.id) ? { ...server, oauth: { ...server.oauth, needsClientSecret: true } } : server)),
+        };
       } else {
         safe[key] = entry;
       }
@@ -229,6 +236,10 @@ export async function PATCH(request: NextRequest) {
       if (incoming != null && !Array.isArray(incoming)) {
         return NextResponse.json({ error: 'jmapServers must be an array' }, { status: 400 });
       }
+      const tokenAuthMethods = (Array.isArray(incoming) ? incoming : []).map((entry) => entry?.oauth?.tokenAuthMethod);
+      if (tokenAuthMethods.some((method) => method !== undefined && !isTokenAuthMethod(method))) {
+        return NextResponse.json({ error: `tokenAuthMethod must be one of: ${TOKEN_AUTH_METHODS.join(', ')}` }, { status: 400 });
+      }
       // The dashboard never sees the stored client secrets (GET redacts
       // them), so an entry that omits one keeps it.
       const sanitized = parseJmapServers(
@@ -281,6 +292,12 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: 'adminGroupsClaim must be the name of a claim' }, { status: 400 });
       }
       updates.adminGroupsClaim = claim.trim();
+    }
+
+    for (const key of ['loginWelcomeTitle', 'loginWelcomeText']) {
+      if (key in updates && typeof updates[key] !== 'string') {
+        return NextResponse.json({ error: `${key} must be a string` }, { status: 400 });
+      }
     }
 
     // Normalize domainBranding: drop entries with an invalid/missing host or

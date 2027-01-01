@@ -171,9 +171,15 @@
       "other_account": "Autentificarea a fost acceptată, dar serverul de e-mail nu confirmă că este același cont.",
       "name_in_use": "Această adresă a aparținut altui cont care se află încă în acest browser. Eliminați mai întâi acel cont de aici, apoi autentificați-vă din nou.",
       "not_waiting": "Acest cont a fost autentificat sau eliminat în altă filă. Deschideți din nou pagina de autentificare.",
-      "account_limit": "Lista de conturi este plină. Eliminați mai întâi un cont de aici, apoi autentificați-vă din nou."
+      "account_limit": "Lista de conturi este plină. Eliminați mai întâi un cont de aici, apoi autentificați-vă din nou.",
+      "store_not_cleared": "Datele păstrate pe acest dispozitiv sub acest nume nu au putut fi puse deoparte. Închideți celelalte file Bulwark și încercați din nou.",
+      "browser_storage_full": "Spațiul de stocare al browserului pentru Bulwark este plin, așa că datele păstrate aici sub acest nume nu au putut fi puse deoparte. Deconectați un cont de care nu mai aveți nevoie aici și încercați din nou sau ștergeți datele acestui site din setările browserului. Astfel se șterg și mesajele netrimise păstrate aici."
     },
+    "remove_unsent": "Împreună cu acest cont se șterg: {items}.",
+    "remove_unsent_unknown": "Este posibil ca acest cont să aibă aici mesaje netrimise sau modificări nesalvate. Acestea vor fi șterse.",
     "sign_in_as_new": "Autentificare ca un cont nou",
+    "sign_out_unfinished": "Deconectarea nu s-a încheiat, așa că acest browser poate fi încă autentificat. Și ștergerea datelor acestui site din browser încheie sesiunea.",
+    "sign_out_again": "Deconectare din nou",
     "show_password": "Afișează parola",
     "hide_password": "Ascunde parola",
     "totp_toggle": "Am un cod din aplicația de autentificare",
@@ -208,10 +214,10 @@
     "demo_tagline": "Descoperiți un client de e-mail cu funcționalități complete. Nu este necesar un cont.",
     "demo_no_signup": "Nu este necesară înregistrarea – explorați liber cu date de exemplu",
     "mobile_handoff": {
-      "title": "Open the Bulwark mobile app?",
-      "description": "This sign-in page was opened by an app on this device. Your sign-in for {username} will be handed to the app that registered the Bulwark link. Continue only if you started this from the Bulwark mobile app.",
-      "confirm": "Hand over to the app",
-      "cancel": "Stay in the webmail"
+      "title": "Deschideți aplicația mobilă Bulwark?",
+      "description": "Această pagină de autentificare a fost deschisă de o aplicație de pe acest dispozitiv. Autentificarea dvs. pentru {username} va fi predată aplicației care a înregistrat linkul Bulwark. Continuați doar dacă ați început această acțiune din aplicația mobilă Bulwark.",
+      "confirm": "Predați aplicației",
+      "cancel": "Rămâneți în webmail"
     },
     "web_app": {
       "entry_title": "Introdu codul din browser",
@@ -371,9 +377,9 @@
     "unified_all_unread": "Toate necitite",
     "unified_all_starred": "Toate cu stea",
     "unified_all_mail": "Toată poșta",
-    "remove_account": "Remove account",
+    "remove_account": "Eliminați contul",
     "remove_account_title": "Eliminați contul?",
-    "remove_account_confirm": "Remove {account} from this device? You can add it back later.",
+    "remove_account_confirm": "Eliminați {account} de pe acest dispozitiv? Îl puteți adăuga din nou mai târziu.",
     "labels": "Etichete",
     "create_label": "Creează o etichetă nouă",
     "mv_tasks": "Sarcini",
@@ -534,7 +540,7 @@
     "high_importance": "Importanță ridicată",
     "low_importance": "Importanță scăzută",
     "conversations_range": "{from}–{to, number} din {total, number}",
-    "conversations_count_plus": "{count}+ conversations",
+    "conversations_count_plus": "{count}+ conversații",
     "loading_more": "Se încarcă mai multe e-mailuri...",
     "batch_actions": {
       "select": "Selectați e-mailurile",
@@ -562,7 +568,7 @@
     },
     "permanent_delete_confirm_title": "Ștergi definitiv acest e-mail?",
     "permanent_delete_confirm_message": "Acest e-mail va fi șters definitiv. Această acțiune nu poate fi anulată.",
-    "permanent_delete_confirm_batch_message": "Acestea {count, plural, one {1 e-mail} few {# e-mailuri} other {# de e-mailuri}} va fi șters definitiv. Această acțiune nu poate fi anulată.",
+    "permanent_delete_confirm_batch_message": "{count, plural, one {Acest e-mail va fi șters definitiv.} few {Aceste # e-mailuri vor fi șterse definitiv.} other {Aceste # de e-mailuri vor fi șterse definitiv.}} Această acțiune nu poate fi anulată.",
     "empty_folder": {
       "button": "Folder gol",
       "confirm_title": "Folder gol",
@@ -677,7 +683,7 @@
     "forward": "Redirecționează",
     "delete": "Șterge",
     "archive": "Arhivează",
-    "archive_mailbox_not_found": "Archive mailbox not found - cannot archive email",
+    "archive_mailbox_not_found": "Dosarul Arhivă nu a fost găsit — e-mailul nu poate fi arhivat",
     "star": "Stea",
     "unstar": "Anulează marcarea cu stea",
     "mark_unread": "Marcați ca necitit",
@@ -1208,7 +1214,7 @@
     "delete_confirm_title": "Ștergi aceste e-mailuri?",
     "delete_confirm_message": "Sunteți sigur că doriți să ștergeți {count, plural, one {1 e-mail} few {# e-mailuri} other {# de e-mailuri}}?",
     "delete_forever_title": "Ștergi definitiv acest mesaj?",
-    "delete_forever_batch_title": "{count, plural, one {Ștergi definitiv acest mesaj?} other {Ștergi definitiv aceste # mesaje?}}",
+    "delete_forever_batch_title": "{count, plural, one {Ștergi definitiv acest mesaj?} few {Ștergi definitiv aceste # mesaje?} other {Ștergi definitiv aceste # de mesaje?}}",
     "delete_forever_message": "Nu îl mai poți recupera.",
     "delete_forever_batch_message": "{count, plural, one {Nu îl mai poți recupera.} other {Nu le mai poți recupera.}}",
     "delete_conversation_forever_title": "Ștergi definitiv această conversație?",
@@ -1217,13 +1223,13 @@
     "leave_line": "{count, plural, one {Iese din {folder} și rămâne în celălalt dosar.} few {# mesaje ies din {folder} și rămân în celelalte dosare.} other {# de mesaje ies din {folder} și rămân în celelalte dosare.}}",
     "leave_title": "Eliminați din {folder}?",
     "remove": "Elimină",
-    "delete_conversations_title": "{count, plural, one {Ștergeți această conversație?} other {Ștergeți # conversații?}}",
+    "delete_conversations_title": "{count, plural, one {Ștergeți această conversație?} few {Ștergeți # conversații?} other {Ștergeți # de conversații?}}",
     "delete_conversations_message": "{count, plural, one {Mesajele ei se mută la coș.} other {Mesajele lor se mută la coș.}}",
-    "delete_conversations_confirm_message": "Sigur doriți să ștergeți {count, plural, one {1 conversație} other {# conversații}}?",
-    "delete_conversations_forever_title": "{count, plural, one {Ștergeți definitiv această conversație?} other {Ștergeți definitiv aceste # conversații?}}",
-    "delete_mixed_forever_leave": "{forever, plural, one {# mesaj va fi șters definitiv} other {# mesaje vor fi șterse definitiv}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} other {# părăsesc {folder} și rămân în celelalte dosare}}.",
-    "delete_mixed_trash_leave": "{trash, plural, one {# mesaj se mută la coș} other {# mesaje se mută la coș}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} other {# părăsesc {folder} și rămân în celelalte dosare}}.",
-    "delete_mixed_all": "{forever, plural, one {# mesaj va fi șters definitiv} other {# mesaje vor fi șterse definitiv}}, {trash, plural, other {# mutate la coș}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} other {# părăsesc {folder} și rămân în celelalte dosare}}."
+    "delete_conversations_confirm_message": "Sigur doriți să ștergeți {count, plural, one {1 conversație} few {# conversații} other {# de conversații}}?",
+    "delete_conversations_forever_title": "{count, plural, one {Ștergeți definitiv această conversație?} few {Ștergeți definitiv aceste # conversații?} other {Ștergeți definitiv aceste # de conversații?}}",
+    "delete_mixed_forever_leave": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} few {# părăsesc {folder} și rămân în celelalte dosare} other {# părăsesc {folder} și rămân în celelalte dosare}}.",
+    "delete_mixed_trash_leave": "{trash, plural, one {# mesaj se mută la coș} few {# mesaje se mută la coș} other {# de mesaje se mută la coș}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} few {# părăsesc {folder} și rămân în celelalte dosare} other {# părăsesc {folder} și rămân în celelalte dosare}}.",
+    "delete_mixed_all": "{forever, plural, one {# mesaj va fi șters definitiv} few {# mesaje vor fi șterse definitiv} other {# de mesaje vor fi șterse definitiv}}, {trash, plural, one {# mutat la coș} few {# mutate la coș} other {# mutate la coș}}, {leave, plural, one {# părăsește {folder} și rămâne în celălalt dosar} few {# părăsesc {folder} și rămân în celelalte dosare} other {# părăsesc {folder} și rămân în celelalte dosare}}."
   },
   "external_mail": {
     "sender_label": "Extern",
@@ -1305,6 +1311,7 @@
     "add_link": "Adăugați un link",
     "draft_saved": "Ciorna a fost salvată",
     "save_failed": "Nu s-a putut salva",
+    "plugin_save_failed": "Ciorna nu a fost salvată deoarece un modul nu a putut să o pregătească.",
     "discard_signed_out": "Ciorna nu a fost ștearsă: contul în care a fost salvată nu mai este conectat. Rămâne în ciornele acelui cont.",
     "to_placeholder": "Adresele de e-mail ale destinatarilor",
     "cc_placeholder": "Destinatari în Cc",
@@ -1373,7 +1380,7 @@
     "upload_cancel": "Anulează încărcarea",
     "upload_failed": "Nu s-a putut încărca {filename}",
     "signature_images_offline_signed": "Imaginile din semnătură rămân linkuri în mesajele semnate sau criptate offline.",
-    "signature_images_not_embedded": "{count, plural, one {O imagine din semnătură nu a putut fi încorporată și a fost trimisă ca link} other {# imagini din semnătură nu au putut fi încorporate și au fost trimise ca linkuri}}",
+    "signature_images_not_embedded": "{count, plural, one {O imagine din semnătură nu a putut fi încorporată și a fost trimisă ca link} few {# imagini din semnătură nu au putut fi încorporate și au fost trimise ca linkuri} other {# de imagini din semnătură nu au putut fi încorporate și au fost trimise ca linkuri}}",
     "attachment_too_large": "„{name}” depășește dimensiunea permisă de server ({max} per fișier)",
     "attachments_total_too_large": "Atașamentele ar depăși limita serverului de {max} per mesaj",
     "drop_files": "Trageți fișierele pentru a le atașa",
@@ -1595,7 +1602,8 @@
   "confirm_dialog": {
     "confirm": "Confirmare",
     "cancel": "Anulează",
-    "cannot_undo": "Această acțiune nu poate fi anulată."
+    "cannot_undo": "Această acțiune nu poate fi anulată.",
+    "not_loaded": "Nu s-a putut încărca. Verificați conexiunea sau reîncărcați pagina."
   },
   "common": {
     "print": "Imprimare",
@@ -1708,9 +1716,9 @@
     "tag_removed": "Etichetă eliminată",
     "tag_removed_count": "{count, plural, one {Eticheta a fost eliminată de pe # e-mail} few {Eticheta a fost eliminată de pe # e-mailuri} other {Eticheta a fost eliminată de pe # de e-mailuri}}",
     "new_mail_count": "{count, plural, one {# mesaj nou} few {# mesaje noi} other {# de mesaje noi}}",
-    "deleted_mixed_forever_leave": "{forever, plural, one {# mesaj șters definitiv} other {# mesaje șterse definitiv}}, {leave, plural, other {# eliminate din {folder}}}",
-    "deleted_mixed_trash_leave": "{trash, plural, one {# mesaj mutat la coș} other {# mesaje mutate la coș}}, {leave, plural, other {# eliminate din {folder}}}",
-    "deleted_mixed_all": "{forever, plural, one {# mesaj șters definitiv} other {# mesaje șterse definitiv}}, {trash, plural, other {# la coș}}, {leave, plural, other {# eliminate din {folder}}}"
+    "deleted_mixed_forever_leave": "{forever, plural, one {# mesaj șters definitiv} few {# mesaje șterse definitiv} other {# de mesaje șterse definitiv}}, {leave, plural, one {# eliminat din {folder}} few {# eliminate din {folder}} other {# eliminate din {folder}}}",
+    "deleted_mixed_trash_leave": "{trash, plural, one {# mesaj mutat la coș} few {# mesaje mutate la coș} other {# de mesaje mutate la coș}}, {leave, plural, one {# eliminat din {folder}} few {# eliminate din {folder}} other {# eliminate din {folder}}}",
+    "deleted_mixed_all": "{forever, plural, one {# mesaj șters definitiv} few {# mesaje șterse definitiv} other {# de mesaje șterse definitiv}}, {trash, plural, one {# la coș} few {# la coș} other {# la coș}}, {leave, plural, one {# eliminat din {folder}} few {# eliminate din {folder}} other {# eliminate din {folder}}}"
   },
   "org_notice": {
     "label": "Anunț",
@@ -2044,8 +2052,8 @@
         "label": "Căsuță poștală unificată",
         "description": "Afișați folderele combinate (Mesaje primite, Mesaje trimise etc.) pentru contul activ și folderele sale partajate. Secțiunea apare doar când există ceva de combinat: combinarea tuturor conturilor este activată și sunt conectate mai multe conturi, o căsuță de e-mail de grup este inclusă mai jos, sau Toată poșta, Necitite ori Cu stea este activată. Acestea trei sunt opțiuni separate, care apar doar după ce administratorul le activează.",
         "cross_account": {
-          "label": "Across all accounts",
-          "description": "Merge the unified mailbox across every connected account instead of staying within the active account."
+          "label": "Toate conturile",
+          "description": "Îmbină căsuța poștală unificată pentru toate conturile conectate în loc să rămână doar în contul activ."
         },
         "include_group": {
           "label": "Includeți căsuțele de e-mail de grup",
@@ -2066,7 +2074,7 @@
       },
       "tint_list_rows": {
         "label": "Tint List Rows by Tag Color",
-        "description": "Shade each message row with its first tag color. Disable to keep rows plain; tag dots and chips still show the color."
+        "description": "Nuanțează fiecare rând de mesaj cu culoarea primei sale etichete. Dezactivați pentru a păstra rândurile simple; punctele și etichetele arată în continuare culoarea."
       },
       "show_folder_total_count": {
         "label": "Afișează numărul total de mesaje",
@@ -2159,6 +2167,7 @@
       "parent_field": "Etichetă părinte",
       "no_parent": "Fără etichetă părinte",
       "too_long": "Această cale de etichetă este prea lungă (cel mult {max} caractere)",
+      "too_many": "Există prea multe etichete. Ștergeți câteva înainte de a adăuga altele.",
       "has_children_locked": "Alte etichete sunt imbricate sub aceasta, așa că numele și eticheta părinte sunt blocate. Mutați-le sau eliminați-le mai întâi.",
       "has_children_delete": "Eliminați mai întâi etichetele imbricate sub aceasta",
       "visibility_field": "Vizibilitate în bara laterală",
@@ -2169,7 +2178,7 @@
       },
       "unrecognized": {
         "title": "Găsiți etichetele de pe mesaje care lipsesc aici",
-        "description": "Acest browser păstrează numele și culorile etichetelor. Etichetele în sine sunt salvate pe mesaje. Căutați în e-mailuri etichetele care lipsesc aici și adăugați-le din nou.",
+        "description": "Căutați în e-mailuri etichetele care lipsesc aici și adăugați-le din nou.",
         "scan": "Căutați etichete",
         "rescan": "Scanați din nou",
         "scanning": "Se scanează… {scanned} din {total} e-mailuri",
@@ -2197,7 +2206,7 @@
         "relay_locked_desc": "Relay-ul push URL a fost configurat de administratorul dvs. și nu poate fi modificat.",
         "status_active": "Activ pe acest dispozitiv",
         "status_inactive": "Nu este activat pe acest dispozitiv",
-        "status_lite": "Web Push is not available in Bulwark Lite; it needs the Bulwark server.",
+        "status_lite": "Web Push nu este disponibil în Bulwark Lite — necesită serverul Bulwark.",
         "status_demo": "Notificările în fundal nu sunt disponibile în demonstrație.",
         "status_busy": "Se lucrează…",
         "enable": "Activați pe acest dispozitiv",
@@ -2234,11 +2243,11 @@
         "error_teardown": "Push este dezactivat în acest browser, dar serverul de e-mail sau releul nu au putut fi accesate. Notificările pot continua să sosească câteva zile. Pentru a le opri mai devreme, când ești din nou online activează setările avansate și revocă acest dispozitiv la Dispozitive înregistrate."
       },
       "push_all": {
-        "title": "All accounts",
-        "description": "Turn push on or off for several accounts at once. One browser subscription serves them all.",
-        "select_all": "Select every connected account",
-        "state_on": "notifications on",
-        "state_off": "notifications off"
+        "title": "Toate conturile",
+        "description": "Activați sau dezactivați notificările push pentru mai multe conturi simultan. Un singur abonament al browserului le deservește pe toate.",
+        "select_all": "Selectați toate conturile conectate",
+        "state_on": "notificări activate",
+        "state_off": "notificări dezactivate"
       },
       "sound_selection": {
         "title": "Sunet",
@@ -2253,8 +2262,8 @@
         "enabled_desc": "Afișați notificări la primirea de e-mailuri noi",
         "sound": "Sunet pentru e-mailuri noi",
         "sound_desc": "Redă o alertă audio la sosirea unor e-mailuri noi",
-        "inbox_only": "Inbox only",
-        "inbox_only_desc": "Only notify for mail that lands in the Inbox; skip mail a filter files into another folder"
+        "inbox_only": "Doar Mesaje primite",
+        "inbox_only_desc": "Notifică doar pentru mesajele care ajung în Mesaje primite; omite mesajele mutate de un filtru în alt dosar"
       },
       "calendar": {
         "title": "Notificări din calendar",
@@ -2293,8 +2302,8 @@
         "preview_older": "Versiune anterioară:"
       },
       "date_locale": {
-        "label": "Date format region",
-        "description": "How numeric dates are ordered (day, month, year)",
+        "label": "Regiune format dată",
+        "description": "Ordinea datelor numerice (zi, lună, an)",
         "auto": "Automatic",
         "iso": "ISO 8601",
         "dmy": "Day/Month/Year",
@@ -2313,9 +2322,9 @@
         "monday": "Luni"
       },
       "time_zone": {
-        "label": "Time zone",
-        "description": "Show email and calendar times in this time zone instead of the one reported by your browser",
-        "auto": "Automatic ({zone})",
+        "label": "Fus orar",
+        "description": "Afișează orele din e-mail și calendar în acest fus orar în locul celui raportat de browser",
+        "auto": "Automat ({zone})",
         "preview_now": "Now:"
       }
     },
@@ -2517,6 +2526,11 @@
         "preview": "Previzualizați, dacă este posibil",
         "download": "Descărcați imediat"
       },
+      "attachment_preview_in": {
+        "label": "Deschide previzualizările",
+        "window": "Peste toată fereastra",
+        "mail_area": "În zona de e-mail"
+      },
       "emails_per_page": {
         "10": "10 e-mailuri",
         "25": "25 de e-mailuri",
@@ -2540,6 +2554,10 @@
       "show_conversation": {
         "label": "Afișează toată conversația",
         "description": "Deschide un mesaj împreună cu celelalte mesaje din conversație. Când este dezactivat, se afișează doar mesajul pe care îl deschizi."
+      },
+      "desktop_clicks": {
+        "label": "Selectare mesaje ca într-un program de e-mail pentru calculator",
+        "description": "Ctrl, ⌘ sau Shift + clic include și mesajul deschis. Un clic simplu anulează selecția."
       },
       "external_content": {
         "label": "Conținut extern",
@@ -2751,43 +2769,43 @@
         "add": "Adăugare cont"
       },
       "backup": {
-        "title": "Account list backup",
-        "description": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. Mailbox passwords are not saved: you sign in to each restored account yourself.",
-        "description_passwords": "Keep the list of accounts in this browser on the server, encrypted with a password only you know, and bring it back on another device. You can include the mailbox passwords, so the restored accounts sign in by themselves.",
-        "status_none": "No list is saved for {account}.",
-        "status_saved": "A list is saved for {account}.",
-        "save": "Save list",
-        "restore": "Restore list",
-        "delete": "Delete saved list",
+        "title": "Copie de rezervă a listei de conturi",
+        "description": "Păstrați lista conturilor din acest browser pe server, criptată cu o parolă pe care o știți doar dvs., și restaurați-o pe alt dispozitiv. Parolele căsuțelor poștale nu sunt salvate: vă autentificați singur în fiecare cont restaurat.",
+        "description_passwords": "Păstrați lista conturilor din acest browser pe server, criptată cu o parolă pe care o știți doar dvs., și restaurați-o pe alt dispozitiv. Puteți include parolele căsuțelor poștale, astfel încât conturile restaurate să se autentifice automat.",
+        "status_none": "Nu există nicio listă salvată pentru {account}.",
+        "status_saved": "Există o listă salvată pentru {account}.",
+        "save": "Salvați lista",
+        "restore": "Restaurați lista",
+        "delete": "Ștergeți lista salvată",
         "cancel": "Cancel",
-        "delete_confirm": "Delete the saved account list from the server?",
+        "delete_confirm": "Ștergeți lista de conturi salvată de pe server?",
         "delete_message": "Alte dispozitive nu vor mai putea restaura conturile din ea.",
-        "password": "Backup password",
-        "password_hint": "At least 10 characters. It cannot be recovered: if you forget it, save the list again with a new one.",
-        "restore_hint": "The password chosen when the list was saved.",
-        "confirm": "Confirm password",
-        "include_passwords": "Include mailbox passwords",
-        "include_passwords_hint": "Accounts signed in here with a password will sign in by themselves after a restore. Anyone who knows the backup password gets into every mailbox in the list.",
-        "saved": "List saved ({count, plural, one {# account} other {# accounts}}).",
-        "restored": "Accounts added: {added}. Accounts already here and updated: {updated}. Open each new account from the account list to sign in.",
-        "restored_signed_in": "Accounts added: {added}. Accounts already here and updated: {updated}.",
-        "skipped": "{count, plural, one {# account was} other {# accounts were}} not added: the account limit is reached.",
-        "saved_passwords": "Passwords included for {count, plural, one {# account} other {# accounts}}.",
-        "signed_in": "Signed in to {count, plural, one {# account} other {# accounts}} with the saved password.",
-        "sign_in_failed": "{count, plural, one {# saved password was} other {# saved passwords were}} refused: sign in to those accounts from the account list.",
-        "deleted": "Saved list deleted.",
+        "password": "Parolă copie de rezervă",
+        "password_hint": "Cel puțin 10 caractere. Nu poate fi recuperată: dacă o uitați, salvați din nou lista cu o parolă nouă.",
+        "restore_hint": "Parola aleasă la salvarea listei.",
+        "confirm": "Confirmați parola",
+        "include_passwords": "Includeți parolele căsuțelor poștale",
+        "include_passwords_hint": "Conturile autentificate aici cu parolă se vor autentifica automat după restaurare. Oricine cunoaște parola copiei de rezervă are acces la fiecare căsuță poștală din listă.",
+        "saved": "Listă salvată ({count, plural, one {# cont} few {# conturi} other {# de conturi}}).",
+        "restored": "Conturi adăugate: {added}. Conturi existente actualizate: {updated}. Deschideți fiecare cont nou din lista de conturi pentru autentificare.",
+        "restored_signed_in": "Conturi adăugate: {added}. Conturi existente actualizate: {updated}.",
+        "skipped": "{count, plural, one {# cont nu a fost adăugat} few {# conturi nu au fost adăugate} other {# de conturi nu au fost adăugate}}: s-a atins limita de conturi.",
+        "saved_passwords": "Parole incluse pentru {count, plural, one {# cont} few {# conturi} other {# de conturi}}.",
+        "signed_in": "Autentificat în {count, plural, one {# cont} few {# conturi} other {# de conturi}} cu parola salvată.",
+        "sign_in_failed": "{count, plural, one {# parolă salvată a fost refuzată} few {# parole salvate au fost refuzate} other {# de parole salvate au fost refuzate}}: autentificați-vă în acele conturi din lista de conturi.",
+        "deleted": "Lista salvată a fost ștearsă.",
         "save_again": "Dacă ați salvat deja o listă, salvați-o din nou.",
-        "prompt_title": "Restore your other accounts?",
-        "prompt_description": "A list of accounts is saved for {account}. Enter its backup password to add them to this browser, or do it later from Settings.",
-        "prompt_not_now": "Not now",
+        "prompt_title": "Restaurați celelalte conturi?",
+        "prompt_description": "Există o listă de conturi salvată pentru {account}. Introduceți parola copiei de rezervă pentru a le adăuga în acest browser sau faceți acest lucru mai târziu din Setări.",
+        "prompt_not_now": "Nu acum",
         "prompt_done": "Done",
         "errors": {
-          "mismatch": "The passwords do not match.",
-          "password_length": "Use at least 10 characters.",
-          "unlock_failed": "Wrong password, or the list was saved for another account.",
-          "owner_signin_required": "Sign in to this account again, then retry.",
-          "https_required": "This needs a secure (HTTPS) connection.",
-          "storage_failed": "The server could not read or store the list. Try again later."
+          "mismatch": "Parolele nu coincid.",
+          "password_length": "Folosiți cel puțin 10 caractere.",
+          "unlock_failed": "Parolă greșită sau lista a fost salvată pentru alt cont.",
+          "owner_signin_required": "Autentificați-vă din nou în acest cont, apoi reîncercați.",
+          "https_required": "Este necesară o conexiune securizată (HTTPS).",
+          "storage_failed": "Serverul nu a putut citi sau stoca lista. Încercați din nou mai târziu."
         },
         "other_server": "{count, plural, one {# cont nu a fost adăugat} few {# conturi nu au fost adăugate} other {# de conturi nu au fost adăugate}}: acest browser are deja un cont cu același nume de utilizator pe alt server de la aceeași adresă. Eliminați mai întâi acel cont, apoi restaurați din nou lista."
       },
@@ -3211,7 +3229,7 @@
         "button": "Comenzi rapide de vizualizare"
       },
       "refresh_cache": {
-        "label": "Refresh cached data",
+        "label": "Reîmprospătați datele din cache",
         "description": "Reîncărcați contactele, calendarele și dosarele de pe server. Rămâneți conectat.",
         "button": "Refresh",
         "confirm_title": "Reîmprospătați datele din cache?"
@@ -3309,7 +3327,7 @@
       },
       "attachment_template": {
         "label": "Numele fișierului atașat",
-        "description": "Șablon utilizat la descărcarea sau glisarea unui atașament. Dacă omiteți „{filename}” și „{ext}”, extensia originală este păstrată."
+        "description": "Șablon utilizat la descărcarea sau glisarea unui atașament. Dacă omiteți '{filename}' și '{ext}', extensia originală este păstrată."
       },
       "bundle_template": {
         "label": "Nume de fișier .zip cu mai multe e-mailuri",
@@ -4512,13 +4530,13 @@
     "trash_tree_rules": "Mutați „{name}” ({contents}) în coșul de gunoi și dezactivați {ruleCount, plural, =1 {regula de filtrare} other {regulile de filtrare}} {rules}?",
     "disable_rules": "{ruleCount, plural, =1 {Se dezactivează regula de filtrare} other {Se dezactivează regulile de filtrare}} {rules}.",
     "readonly_rules": "{ruleCount, plural, =1 {Regula de filtrare} other {Regulile de filtrare}} {rules} {ruleCount, plural, =1 {rămâne activă} other {rămân active}}.",
-    "filters_unavailable": "Filtrele nu pot fi verificate aici.",
+    "filters_unavailable": "Nu toate filtrele pot fi verificate aici.",
     "empty_tree": "Ștergeți definitiv {folders} și {messages} din coșul de gunoi?",
     "quoted": "„{name}”",
     "folder_count": "{count, plural, one {# dosar} few {# dosare} other {# de dosare}}",
     "tree_changed": "Conținutul dosarului s-a schimbat. Verificați-l și încercați din nou.",
     "move_unknown": "Mutarea nu a putut fi confirmată. Verificați coșul de gunoi.",
-    "delete_incomplete": "Ștergerea nu s-a încheiat. Verificați dosarele rămase.",
+    "delete_incomplete": "Este posibil ca unele dosare să fi fost deja șterse. Verificați ce dosare au rămas.",
     "filters_off": "Unele filtre pot fi încă dezactivate. Verificați filtrele.",
     "folder_restored": "Dosarul a fost restaurat. Verificați ce reguli de filtrare sunt încă dezactivate.",
     "hide_folder": "Ascunde din bara laterală",
@@ -4840,7 +4858,7 @@
     "title": "Contacte",
     "disabled_title": "Contactele au fost dezactivate de administrator",
     "disabled_description": "Contactați administratorul dacă aveți nevoie de ele.",
-    "drag_count": "{count, plural, one {1 contact} other {# contacte}}",
+    "drag_count": "{count, plural, one {1 contact} few {# contacte} other {# de contacte}}",
     "select_contact": "Selectați {name}",
     "new": "Nou",
     "search_placeholder": "Căutare contacte...",
@@ -5488,11 +5506,11 @@
     "delete_dialog": {
       "event_title": "Ștergeți evenimentul?",
       "event_message": "„{title}” va fi șters. Acțiunea nu poate fi anulată.",
-      "event_message_attendees": "„{title}” va fi șters, iar toți cei invitați de aici vor primi o anulare.",
+      "event_message_attendees": "„{title}” va fi șters, iar toți cei invitați de aici vor primi o notificare de anulare.",
       "task_message": "„{title}” va fi ștearsă. Acțiunea nu poate fi anulată.",
       "subscription_title": "Vă dezabonați de la calendar?",
       "confirm": "Ștergeți",
-      "others_cancellation": "Toți cei invitați de aici primesc o anulare."
+      "others_cancellation": "Toți cei invitați de aici primesc o notificare de anulare."
     },
     "attachments": {
       "title": "Anexe",
@@ -5638,11 +5656,11 @@
       "not_yet": "Ceilalți nu știu încă de această modificare. Vor fi anunțați imediat ce poate fi trimisă.",
       "not_yet_organizer": "Organizatorul nu știe încă de această modificare. Va fi anunțat imediat ce poate fi trimisă.",
       "uncertain_wait": "Așteptați 15 minute înainte de a-l trimite din nou.",
-      "notInvited": "Fără invitație trimisă de aici, deci și fără anulare: {names}.",
+      "notInvited": "Nu s-a trimis nicio invitație de aici către {names}, așa că nu s-a trimis nici notificarea de anulare.",
       "noAddress": "Nu există o adresă de e-mail validă pentru {names}.",
       "over": "Întâlnirea s-a încheiat, așa că nu i s-a scris nimănui.",
-      "tooMany": "Invitațiile ajung la cel mult {limit} persoane pe oră. Încercați din nou mai târziu.",
-      "tooManyGuests": "Invitațiile ajung la cel mult {limit} persoane pe oră, iar această întâlnire are mai multe.",
+      "tooMany": "Invitațiile ajung la cel mult {limit, plural, one {# persoană} few {# persoane} other {# de persoane}} pe oră. Încercați din nou mai târziu.",
+      "tooManyGuests": "Invitațiile ajung la cel mult {limit, plural, one {# persoană} few {# persoane} other {# de persoane}} pe oră, iar această întâlnire are mai multe.",
       "notYours": "Nu se află printre adresele dvs. de expeditor: {names}.",
       "organizerChanged": "Organizatorul unui eveniment nu poate fi schimbat.",
       "told": "Mesajul a fost deja trimis către {names}.",
@@ -5668,6 +5686,23 @@
       "calendar_created": "Calendar creat",
       "calendar_deleted": "Calendar șters",
       "event_move_error": "Nu s-a putut muta evenimentul",
+      "event_move_other_account": "Calendarul aparține altui cont, așa că evenimentul nu poate fi mutat acolo. Nu s-a salvat nimic.",
+      "event_move_guests": "Evenimentele cu invitați nu pot fi mutate într-un alt cont. Nimic nu a fost salvat.",
+      "event_move_invitation": "Invitațiile primite nu pot fi mutate într-un alt cont. Nimic nu a fost salvat.",
+      "event_move_occurrence": "Doar întreaga serie poate fi mutată într-un alt cont. Nimic nu a fost salvat.",
+      "event_move_readonly": "Nu aveți permisiunea de a muta acest eveniment între aceste calendare. Nimic nu a fost salvat.",
+      "event_move_subscription": "Evenimentele dintr-un calendar abonat nu pot fi mutate. Nimic nu a fost salvat.",
+      "event_move_birthday": "Evenimentele de zi de naștere nu pot fi mutate. Nimic nu a fost salvat.",
+      "event_move_offline": "Mutarea unui eveniment într-un alt cont necesită conexiune la internet. Nimic nu a fost salvat.",
+      "event_move_already_exists": "Celălalt cont are deja un eveniment cu acest identificator. Nimic nu a fost modificat.",
+      "event_move_attachment_failed": "Nu s-a putut copia atașamentul „{name}” în celălalt cont. Nimic nu a fost salvat.",
+      "event_move_attachment_failed_generic": "Nu s-a putut copia un atașament în celălalt cont. Nimic nu a fost salvat.",
+      "event_move_verification_failed": "Celălalt cont nu a păstrat toate detaliile evenimentului, astfel că mutarea a fost anulată. Originalul nu a fost modificat.",
+      "event_move_delete_refused": "Nu s-a putut elimina evenimentul din vechiul calendar, astfel că mutarea a fost anulată. Originalul nu a fost modificat.",
+      "event_move_both_exist": "Evenimentul a fost copiat în celălalt calendar, dar nu a putut fi eliminat din cel vechi. Acum apare în ambele calendare.",
+      "event_move_create_uncertain": "Nu s-a putut confirma dacă evenimentul a ajuns în celălalt calendar. Originalul nu a fost modificat.",
+      "event_move_delete_uncertain": "Evenimentul este în noul calendar și este posibil să fie încă și în cel vechi.",
+      "event_move_not_found": "Acest eveniment nu mai există pe server. Nimic nu a fost mutat.",
       "event_resize_error": "Eșec la redimensionarea evenimentului",
       "alert_title": "Eveniment viitor",
       "alert_now": "Începând de acum",
@@ -5689,7 +5724,28 @@
       "event_exported": "Eveniment exportat",
       "title_copied": "Titlu copiat",
       "link_copied": "Link copiat",
-      "title_alert": "Memento: {title}"
+      "title_alert": "Memento: {title}",
+      "task_reordered": "Ordinea sarcinilor a fost actualizată",
+      "task_order_error": "Nu s-a putut salva ordinea sarcinilor",
+      "event_move_changed_elsewhere": "Acest eveniment tocmai a fost modificat în altă parte, astfel că mutarea a fost anulată. Nu s-a pierdut nimic.",
+      "event_move_custom_timezone": "Evenimentele cu un fus orar personalizat nu pot fi mutate într-un alt cont. Nu s-a salvat nimic.",
+      "event_move_private_in_shared": "Acest calendar partajat nu permite evenimente private. Nu s-a salvat nimic.",
+      "event_saved_move_failed": "Modificările au fost salvate, iar evenimentul a rămas unde era. {reason}",
+      "task_move_offline": "Mutarea unei sarcini într-un alt cont necesită o conexiune la internet. Nu s-a salvat nimic.",
+      "task_move_already_exists": "Celălalt cont are deja o sarcină cu acest ID. Nu s-a schimbat nimic.",
+      "task_move_verification_failed": "Celălalt cont nu a păstrat toate detaliile acestei sarcini, astfel că mutarea a fost anulată. Originalul nu a fost schimbat.",
+      "task_move_delete_refused": "Nu s-a putut elimina sarcina din lista veche, astfel că mutarea a fost anulată. Originalul nu a fost schimbat.",
+      "task_move_both_exist": "Sarcina a fost copiată în cealaltă listă, dar nu a putut fi eliminată din cea veche. Acum se află în ambele liste.",
+      "task_move_create_uncertain": "Nu s-a putut confirma dacă sarcina a ajuns în cealaltă listă. Originalul nu a fost modificat.",
+      "task_move_delete_uncertain": "Sarcina este în lista nouă și este posibil să fie încă și în cea veche.",
+      "task_move_not_found": "Această sarcină nu mai există pe server. Nu s-a mutat nimic.",
+      "task_move_changed_elsewhere": "Această sarcină tocmai a fost modificată în altă parte, astfel că mutarea a fost anulată. Nu s-a pierdut nimic.",
+      "event_move_removed_elsewhere": "Evenimentul original a fost șters sau mutat în altă parte între timp. Evenimentul se află în noul calendar.",
+      "task_move_removed_elsewhere": "Sarcina originală a fost ștearsă sau mutată în altă parte între timp. Sarcina se află în noua listă.",
+      "event_move_both_exist_named": "Evenimentul este acum în {dest} și încă în {source}.",
+      "event_move_create_uncertain_named": "Nu s-a putut confirma dacă evenimentul este și în {dest}. Originalul nu a fost modificat.",
+      "task_move_both_exist_named": "Sarcina este acum în {dest} și încă în {source}.",
+      "task_move_create_uncertain_named": "Nu s-a putut confirma dacă sarcina este și în {dest}. Originalul nu a fost modificat."
     },
     "status": {
       "loading_calendars": "Se încarcă calendarele...",
@@ -5782,6 +5838,7 @@
       "default": "Implicit",
       "row_actions": "Acțiuni pentru {name}",
       "confirm_delete": "Doriți să ștergeți „{name}”? Toate evenimentele din acest calendar vor fi eliminate.",
+      "calendar_has_events": "{count, plural, one {Acest calendar are # eveniment.} few {Acest calendar are # evenimente.} other {Acest calendar are # de evenimente.}}",
       "confirm_clear": "Ștergeți toate evenimentele din „{name}”? Această acțiune nu poate fi anulată.",
       "set_default": "Setați ca implicită",
       "default_updated": "Calendarul implicit a fost actualizat",
@@ -5893,7 +5950,14 @@
       "subtask_of": "Subsarcină a sarcinii {title}",
       "due_today": "Astăzi",
       "due_tomorrow": "Mâine",
-      "overdue": "Restant"
+      "overdue": "Restant",
+      "sort_by": "Sortează după",
+      "sort_default": "Termen",
+      "sort_manual": "Ordinea mea",
+      "move_up": "Mută mai sus",
+      "move_down": "Mută mai jos",
+      "drag_handle": "Reordonează {title}",
+      "moved_position": "{title} mutată pe poziția {position} din {total}"
     },
     "toolbar": {
       "more": "Mai multe acțiuni",
@@ -5974,6 +6038,10 @@
   "ux_pim_event": {
     "time_zone": "Fus orar",
     "time_zone_line": "Fus orar: {zone}",
+    "different_end_time_zone": "Alt fus orar la încheiere",
+    "end_time_zone": "Fusul orar al încheierii",
+    "end_time_zone_line": "Fusul orar al încheierii: {zone}",
+    "use_start_time_zone": "Folosește fusul orar al începerii",
     "your_time": "{times} ora ta",
     "zone_times": "{times} {zone} ({local} ora ta)",
     "zone_only": "{times} {zone}",
@@ -6150,6 +6218,14 @@
     "duplicates_title": "Posibile duplicate",
     "duplicates_hint": "Contacte cu același nume, aceeași adresă de e-mail sau același număr de telefon.",
     "duplicates_none": "Nu s-au găsit posibile duplicate.",
+    "not_duplicate": "Nu este duplicat",
+    "not_duplicate_aria": "Nu este duplicat: {names}",
+    "not_duplicate_saved": "Marcat ca nefiind duplicat",
+    "show_not_duplicates": "{count, plural, one {Arată # grup marcat ca nefiind duplicate} few {Arată # grupuri marcate ca nefiind duplicate} other {Arată # de grupuri marcate ca nefiind duplicate}}",
+    "hide_not_duplicates": "{count, plural, one {Ascunde # grup marcat ca nefiind duplicate} few {Ascunde # grupuri marcate ca nefiind duplicate} other {Ascunde # de grupuri marcate ca nefiind duplicate}}",
+    "remove_not_duplicate": "Elimină marcajul",
+    "remove_not_duplicate_aria": "Elimină marcajul: {names}",
+    "not_duplicate_limit": "Sunt prea multe contacte marcate ca nefiind duplicate. Afișați-le și eliminați mai întâi un marcaj sau îmbinați un grup.",
     "pick_title": "Îmbinați {name} cu…",
     "pick_search": "Căutați contacte",
     "pick_suggested": "Posibile duplicate",
@@ -6431,7 +6507,18 @@
     "any_size": "Orice dimensiune",
     "larger_than_mb": "Mai mare de {size} MB",
     "custom_size": "Dimensiune personalizată",
-    "name_or_address": "Nume sau adresă"
+    "name_or_address": "Nume sau adresă",
+    "older_than_days": "{count, plural, one {Mai vechi de # zi} few {Mai vechi de # zile} other {Mai vechi de # de zile}}",
+    "older_than_weeks": "{count, plural, one {Mai vechi de # săptămână} few {Mai vechi de # săptămâni} other {Mai vechi de # de săptămâni}}",
+    "older_than_months": "{count, plural, one {Mai vechi de # lună} few {Mai vechi de # luni} other {Mai vechi de # de luni}}",
+    "older_than_years": "{count, plural, one {Mai vechi de # an} few {Mai vechi de # ani} other {Mai vechi de # de ani}}",
+    "older_than_other": "Mai vechi de...",
+    "older_than_amount": "Număr",
+    "older_than_unit": "Unitate",
+    "unit_days": "{count, plural, one {zi} few {zile} other {de zile}}",
+    "unit_weeks": "{count, plural, one {săptămână} few {săptămâni} other {de săptămâni}}",
+    "unit_months": "{count, plural, one {lună} few {luni} other {de luni}}",
+    "unit_years": "{count, plural, one {an} few {ani} other {de ani}}"
   },
   "welcome": {
     "title": "Bine ați venit în căsuța dvs. poștală",
@@ -6498,17 +6585,17 @@
     "delete_error": "Nu s-a putut șterge",
     "trash": "Coș de gunoi",
     "restore": "Restaurați",
-    "restored": "{count, plural, one {Element restaurat} other {# elemente restaurate}}",
+    "restored": "{count, plural, one {Element restaurat} few {# elemente restaurate} other {# de elemente restaurate}}",
     "restore_error": "Nu s-a putut restaura",
-    "moved_to_trash": "{count, plural, one {Mutat în coșul de gunoi} other {# elemente mutate în coșul de gunoi}}",
+    "moved_to_trash": "{count, plural, one {Mutat în coșul de gunoi} few {# elemente mutate în coșul de gunoi} other {# de elemente mutate în coșul de gunoi}}",
     "delete_forever": "Ștergeți definitiv",
-    "delete_forever_title": "{count, plural, one {Ștergeți definitiv?} other {Ștergeți definitiv # elemente?}}",
+    "delete_forever_title": "{count, plural, one {Ștergeți definitiv?} few {Ștergeți definitiv # elemente?} other {Ștergeți definitiv # de elemente?}}",
     "delete_forever_message": "„{name}” va fi șters. Acțiunea nu poate fi anulată.",
-    "delete_forever_message_count": "{count, plural, one {Va fi șters 1 element} other {Vor fi șterse # elemente}}. Acțiunea nu poate fi anulată.",
-    "deleted_forever": "{count, plural, one {Șters definitiv} other {# elemente șterse definitiv}}",
+    "delete_forever_message_count": "{count, plural, one {Va fi șters 1 element} few {Vor fi șterse # elemente} other {Vor fi șterse # de elemente}}. Acțiunea nu poate fi anulată.",
+    "deleted_forever": "{count, plural, one {Șters definitiv} few {# elemente șterse definitiv} other {# de elemente șterse definitiv}}",
     "empty_trash": "Goliți coșul de gunoi",
     "empty_trash_title": "Goliți coșul de gunoi?",
-    "empty_trash_message": "{count, plural, one {Elementul din coșul de gunoi va fi șters} other {Toate cele # elemente din coșul de gunoi vor fi șterse}} definitiv. Acțiunea nu poate fi anulată.",
+    "empty_trash_message": "{count, plural, one {Elementul din coșul de gunoi va fi șters} few {Toate cele # elemente din coșul de gunoi vor fi șterse} other {Toate cele # de elemente din coșul de gunoi vor fi șterse}} definitiv. Acțiunea nu poate fi anulată.",
     "trash_emptied": "Coșul de gunoi a fost golit",
     "empty_trash_error": "Nu s-a putut goli coșul de gunoi",
     "trash_empty_title": "Coșul de gunoi este gol",
@@ -6628,6 +6715,9 @@
     "show_hidden_files": "Afișează fișierele ascunse",
     "clear_search": "Golește căutarea",
     "no_results_for": "Nimic din acest folder nu corespunde cu „{query}”",
+    "no_names_for": "Niciun nume de fișier nu corespunde cu „{query}”",
+    "found_inside": "Găsit în conținutul fișierului",
+    "search_inside_failed": "Nu s-a putut căuta în conținutul fișierelor.",
     "download_count": "{count, plural, one {Descarcă 1 fișier} few {Descarcă # fișiere} other {Descarcă # de fișiere}}",
     "delete_count": "{count, plural, one {Șterge 1 element} few {Șterge # elemente} other {Șterge # de elemente}}",
     "close_details": "Închide detaliile",
@@ -6988,6 +7078,19 @@
     "reload": "Reîncarcă"
   },
   "offline": {
+    "waiting": {
+      "messages": "{count, plural, one {# mesaj netrimis} few {# mesaje netrimise} other {# de mesaje netrimise}}",
+      "changes": "{count, plural, one {# modificare care nu a fost salvată pe server} few {# modificări care nu au fost salvate pe server} other {# de modificări care nu au fost salvate pe server}}"
+    },
+    "set_aside": {
+      "text": "Păstrate închise pe acest dispozitiv, de la un cont anterior cu acest nume: {items}.",
+      "text_unknown": "Este posibil ca pe acest dispozitiv să fie păstrate închise mesaje netrimise sau modificări nesalvate ale unui cont anterior cu acest nume.",
+      "delete": "Șterge",
+      "delete_note": "Nu sunt afișate și nici trimise. Ștergerea nu poate fi anulată.",
+      "checking": "Bulwark încă verifică ceva păstrat pe acest dispozitiv pentru acest cont. Ajută să închideți celelalte file ale sale.",
+      "own": "Mesajele și modificările dvs. anterioare netrimise sunt păstrate pe acest dispozitiv. Revin când nimic altceva nu mai așteaptă să fie trimis.",
+      "since": "Din {date}"
+    },
     "settings": {
       "title": "Offline",
       "description": "Citiți și scrieți e-mailuri pe acest dispozitiv fără conexiune.",
@@ -7092,11 +7195,11 @@
     "confirm_accounts": "Toate conturile sunt deconectate",
     "confirm_button": "Elimină tot",
     "note_unknown": "Organizația dvs. a eliminat datele acestui cont de pe acest dispozitiv. Este posibil să fi fost șterse și mesaje netrimise.",
-    "refused_waiting": "Mesaje netrimise care așteaptă parola nouă: {count}. Rămân până la {date}.",
+    "refused_waiting": "{count, plural, one {# mesaj netrimis așteaptă} few {# mesaje netrimise așteaptă} other {# de mesaje netrimise așteaptă}} parola dvs. nouă până la {date}.",
     "refused_waiting_unknown": "Este posibil ca mesaje netrimise să aștepte parola nouă. Rămân până la {date}.",
     "confirm_unsent_unknown": "Este posibil să existe aici mesaje netrimise. Se vor pierde.",
     "confirm_templates": "Șabloane de e-mail salvate pe acest dispozitiv",
-    "session_waiting": "Mesaje netrimise care așteaptă următoarea conectare: {count}. Rămân până la {date}.",
+    "session_waiting": "{count, plural, one {# mesaj netrimis așteaptă} few {# mesaje netrimise așteaptă} other {# de mesaje netrimise așteaptă}} următoarea dvs. autentificare până la {date}.",
     "session_waiting_unknown": "Este posibil ca mesaje netrimise să aștepte următoarea conectare. Rămân până la {date}.",
     "needs_sign_in": "Necesită conectare",
     "switcher_waiting": "Mesaje netrimise: {count}. Vor fi șterse de pe acest dispozitiv la {date}.",
@@ -7759,7 +7862,7 @@
     "account_error": "Nu s-a putut căuta în {account}",
     "recent_searches": "Căutări recente",
     "recurring": "Recurent",
-    "no_subject": "(no subject)",
+    "no_subject": "(fără subiect)",
     "flat_by_date": "Plat după dată",
     "grouped": "Grupat",
     "load_more": "Încarcă mai multe",
@@ -7784,6 +7887,7 @@
     "message_list": "Lista de mesaje",
     "reading_pane": "Panoul de citire",
     "name_unread": "{name}, {count} necitite",
+    "name_overdue": "{name}, {count, plural, one {# restantă} other {# restante}}",
     "name_count": "{name}, {count}",
     "app_signed_out": "Deconectat de la {name}",
     "app_offline": "Nicio conexiune cu {name}",
@@ -8418,8 +8522,8 @@
       "offline": "Indisponibil offline.",
       "load_failed": "Contactele nu au putut fi încărcate.",
       "loading": "Se încarcă contactele…",
-      "change_aria": "Schimbă imaginea",
-      "remove_aria": "Elimină imaginea"
+      "change_aria": "Modificare fotografie",
+      "remove_aria": "Eliminare fotografie"
     },
     "addresses": {
       "description": "Adresele de pe care puteți trimite, fiecare cu numele și semnătura ei.",
@@ -9253,6 +9357,8 @@
       "oauth_client_id": "ID client OAuth",
       "oauth_issuer": "URL-ul emitentului OAuth",
       "oauth_secret": "Secret client OAuth",
+      "oauth_secret_again": "Clientul sau furnizorul lui s-a schimbat. Introduceți din nou secretul.",
+      "oauth_secret_needed": "Secretul global nu este folosit pentru acest server. Introduceți-l pe al lui, dacă clientul nu este public.",
       "button_label": "Textul butonului de autentificare",
       "button_placeholder": "Conectați-vă cu Google",
       "button_hint": "Cu un ID client, acest text îi oferă serverului propriul buton de autentificare pe pagina de conectare, indiferent de serverul selectat și chiar dacă OAuth este dezactivat global.",
@@ -9302,6 +9408,11 @@
       "client_id": "ID client",
       "client_secret": "Secret client",
       "secret_saved": "(salvat - tastați pentru a-l înlocui)",
+      "secret_method": "Cum este trimis secretul",
+      "secret_method_description": "Modul automat urmează ce anunță furnizorul. Schimbați doar dacă furnizorul refuză clientul.",
+      "secret_auto": "Automat",
+      "secret_header": "Antet ({method})",
+      "secret_body": "Corp ({method})",
       "issuer_url": "URL-ul emitentului",
       "private_endpoints": "Permite puncte de acces private",
       "private_endpoints_description": "Permite ca punctele de acces descoperite pe alte gazde să se rezolve la adrese RFC-1918 sau loopback. Punctele de acces de pe gazda emitentului sunt mereu permise, așa că instalările cu DNS divizat au rareori nevoie de această opțiune.",
@@ -10044,6 +10155,7 @@
       "attention_session_secret": "SESSION_SECRET nu este setat sau folosește o valoare implicită. Sesiunile nu sunt sigure.",
       "attention_admin_password": "ADMIN_PASSWORD este încă setat în variabilele de mediu. Eliminați-l acum, deoarece hash-ul este stocat în siguranță.",
       "attention_node": "Acest server rulează Node.js {version}, care are o breșă de securitate gravă: o cerere din exterior îl poate bloca sau poate rula cod pe el. Actualizați Node.js la 26.15.1 sau o versiune mai nouă ori folosiți Node.js 24, apoi reporniți Bulwark.",
+      "attention_mixed_build": "Acest server rulează încă {running}, deși dosarul său conține fișiere din {installed}: dosarul ascuns .next nu a fost înlocuit. Dezarhivați {installed} într-un dosar gol și reporniți Bulwark.",
       "licence_attention": "Licență: {parts}. Nu se dezactivează nimic.",
       "licence_expired": "expirată",
       "licence_ends_in": "{count, plural, one {se încheie în # zi} few {se încheie în # zile} other {se încheie în # de zile}}",
@@ -10499,6 +10611,9 @@
       "website_url": "URL-ul site-ului companiei",
       "username_placeholder": "Text exemplu pentru e-mailul de conectare",
       "forgot_password_url": "URL pentru „Ați uitat parola?”",
+      "welcome_title": "Titlu de bun venit",
+      "welcome_text": "Text de bun venit",
+      "welcome_text_description": "Apare împreună cu titlul în cardul de conectare sau lângă acesta, în aspectul împărțit pe un ecran lat. Un rând gol începe un paragraf nou. Funcționează **textul aldin**, *cel cursiv* și [linkurile](https://example.com).",
       "accessibility_statement_url": "URL-ul declarației de accesibilitate",
       "accessibility_feedback_url": "Raportează o barieră (URL sau e-mail)",
       "feedback_placeholder": "{url} sau {email}",

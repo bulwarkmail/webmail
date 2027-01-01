@@ -7,6 +7,7 @@ import { DEFAULT_KEYWORDS } from '@/stores/settings-keywords';
 import { useEmailStore } from '@/stores/email-store';
 import { useUIStore } from '@/stores/ui-store';
 import { groupEmailsByThread } from '@/lib/thread-utils';
+import { mailOrigin, markOrigin } from '@/lib/mail-origin';
 import { renderHooks, clearAllHooks } from '@/lib/plugin-hooks';
 import { refreshRowBadges, resetRowBadgeRefresh } from '@/lib/plugin-sandbox/row-badges';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -18,7 +19,10 @@ vi.mock('@/hooks/use-email-drag', () => ({
 }));
 
 vi.mock('@/stores/auth-store', () => {
-  const state = { identities: [], username: null, activeAccountId: 'login-1', getClientForAccount: () => undefined };
+  const state = {
+    identities: [], username: null, activeAccountId: 'login-1', getClientForAccount: () => undefined, getAllConnectedClients: () => new Map(),
+    client: { getAccountId: () => 'own', getServerUrl: () => 'https://mail.example' },
+  };
   return {
     useAuthStore: Object.assign(
       (selector?: (s: typeof state) => unknown) => (selector ? selector(state) : state),
@@ -213,6 +217,25 @@ describe('plugin badges in message-list rows', () => {
     await screen.findByText('Other message');
     await act(async () => {});
     expect(screen.queryByText('Badge')).toBeNull();
+  });
+
+  it("does not take the answer about a row for the message listed next in its place", async () => {
+    // A click on a folder selects it while the old rows still show.
+    useEmailStore.setState({ mailboxes: [
+      { id: 'inbox' }, { id: 'team:inbox', originalId: 'inbox', isShared: true, accountId: 'team' },
+    ] as unknown as Mailbox[] });
+    renderHooks.onEmailListItemRender.register('p', (_badges, ctx) => {
+      const { subject } = (ctx as { email: { subject: string } }).email;
+      return [{ key: 'k', label: `about ${subject}` }];
+    });
+    const read = (account: string, subject: string) => markOrigin(makeEmail({ subject, keywords: { $flagged: true } }), mailOrigin('https://mail.example', 'own', account));
+    const { rerender } = render(row([read('own', 'Own')]));
+    expect(await screen.findByText('about Own')).toBeInTheDocument();
+    await act(async () => { useEmailStore.getState().selectMailbox('team:inbox'); });
+    expect(screen.getByText('about Own')).toBeInTheDocument();
+    rerender(row([read('team', 'Team')]));
+    expect(await screen.findByText('about Team')).toBeInTheDocument();
+    expect(screen.queryByText('about Own')).toBeNull();
   });
 
   it('does nothing without a handler', async () => {

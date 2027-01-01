@@ -19,7 +19,7 @@ import { getEventColor } from "@/lib/calendar-event-color";
 import { buildRecurrenceSummary } from "./recurrence-editor";
 import { formatEventAlertsLabel } from "./alert-list-editor";
 import { STATUS_LABEL } from "./rsvp-buttons";
-import { filterTasksForList } from "./task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import {
   buildWeekSegments,
   getEventDisplayEndDate,
@@ -35,7 +35,7 @@ import { useWeekDays, useAllDayLayout } from "./use-week-layout";
 import { groupTasksByDueDay, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { eventOrganizer, getParticipantList, isDeclinedByUser } from "@/lib/calendar-participants";
 import { findMeetingLink, primaryLocationName } from "@/lib/event-links";
-import { descriptionAsText } from "@/lib/calendar-description";
+import { descriptionBesideLink } from "@/lib/calendar-join-line";
 import {
   PRINT_LANE_MM,
   PRINT_PAGE_HEIGHT_MM,
@@ -101,6 +101,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
   const { content, viewMode } = props;
   // The tasks view's own lists, as the list on screen (pim-1).
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const taskSortOrder = useSettingsStore((s) => s.taskSortOrder);
 
   const calendarMap = useCalendarMap(props.calendars);
 
@@ -214,7 +215,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
         <PrintRoot orientation="portrait" title={title}>
           {header(title)}
           <TaskListPrint
-            tasks={filterTasksForList(props.tasks, hiddenTaskListIds, props.taskFilter)}
+            tasks={filterTasksForList(props.tasks, hiddenTaskListIds, props.taskFilter, undefined, taskSortOrder)}
             calendars={props.calendars}
             timeFormat={props.timeFormat}
           />
@@ -705,7 +706,7 @@ export function EventPrintSheet({
 
   const location = primaryLocationName(event);
   const meeting = findMeetingLink(event);
-  const description = descriptionAsText(event);
+  const description = descriptionBesideLink(event, meeting?.uri);
   const participants = getParticipantList(event, { resolveName: resolveContactName });
   const organizer = eventOrganizer(event);
   const organizerName = organizer ? (organizer.name || resolveContactName(organizer.email) || "") : "";

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { JMAPClient } from '../jmap/client';
+import { useSettingsStore } from '@/stores/settings-store';
 import { jsonResponse } from './helpers/jmap-server';
 import { stalwartCalendarSession } from './helpers/stalwart-calendar';
 
@@ -274,5 +275,61 @@ describe('accounts without access', () => {
       expect(events.map((e) => e.title)).toEqual(['Event of acct-1']);
       expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('servers with small maxCallsInRequest', () => {
+  it.each([2, 1])('loads calendars, events with overrides, and event notifications within maxCallsInRequest=%i', async (maxCalls) => {
+    const prevTz = useSettingsStore.getState().timeZone;
+    useSettingsStore.setState({ timeZone: 'Europe/Berlin' });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy.mockResolvedValueOnce(jsonResponse(stalwartCalendarSession('1.0', { maxCallsInRequest: maxCalls })));
+    const client = new JMAPClient('https://mail.example.org', 'user@example.org', 'pass123');
+    await client.connect();
+    fetchSpy.mockReset();
+
+    const batchSizes: number[] = [];
+    fetchSpy.mockImplementation(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      const calls: Array<[string, Record<string, unknown>, string]> = body.methodCalls ?? [];
+      batchSizes.push(calls.length);
+      if (calls.length > maxCalls) {
+        return new Response(
+          JSON.stringify({ type: 'urn:ietf:params:jmap:error:limit', limit: 'maxCallsInRequest', status: 400 }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      const methodResponses = calls.map(([method, args, callId]) => {
+        if (method === 'Calendar/get') return ['Calendar/get', { list: [{ id: 'b', name: 'Personal' }] }, callId];
+        if (method === 'CalendarEvent/set') return ['CalendarEvent/set', { notUpdated: { [Object.keys((args.update as object) ?? {})[0]]: { type: 'notFound' } } }, callId];
+        if (method === 'CalendarEvent/query') return ['CalendarEvent/query', { ids: [] }, callId];
+        if (method === 'CalendarEvent/get') {
+          const props = (args.properties as string[] | undefined) ?? [];
+          if ((args.ids as string[])?.length === 0) return ['CalendarEvent/get', { list: [] }, callId];
+          if (props.includes('recurrenceOverrides')) return ['CalendarEvent/get', { list: [{ id: 'e1', recurrenceOverrides: { '2026-09-08T10:00:00': { title: 'Moved' } } }] }, callId];
+          return ['CalendarEvent/get', { list: [{ id: 'e1', '@type': 'Event', title: 'Standup', start: '2026-09-08T10:00:00', calendarIds: { b: true } }] }, callId];
+        }
+        if (method === 'CalendarEventNotification/query') return ['CalendarEventNotification/query', { ids: ['n1'] }, callId];
+        if (method === 'CalendarEventNotification/get') return ['CalendarEventNotification/get', { list: [{ id: 'n1', created: '2026-09-08T10:00:00Z', type: 'created', calendarEventId: 'e1' }] }, callId];
+        return ['error', { type: 'unknownMethod' }, callId];
+      });
+      return jsonResponse({ methodResponses });
+    });
+
+    try {
+      const { calendars } = await client.getAllCalendarsWithFailures();
+      expect(calendars.map((c) => c.id)).toEqual(['b']);
+
+      const event = await client.getCalendarEvent('e1');
+      expect(event).toMatchObject({ id: 'e1', title: 'Standup', recurrenceOverrides: { '2026-09-08T10:00:00': { title: 'Moved' } } });
+
+      const notifications = await client.getCalendarEventNotifications();
+      expect(notifications.map((n) => n.id)).toEqual(['n1']);
+
+      expect(Math.max(...batchSizes)).toBeLessThanOrEqual(maxCalls);
+    } finally {
+      client.disconnect();
+      useSettingsStore.setState({ timeZone: prevTz });
+    }
   });
 });

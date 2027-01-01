@@ -3,7 +3,7 @@
 import { useEffect, useCallback, useMemo } from "react";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useSettingsStore } from "@/stores/settings-store";
-import { filterTasksForList } from "@/components/calendar/task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import { usePluginTaskView } from "@/components/plugins/plugin-task-view";
 import { filterTasksByCalendars } from "@/lib/calendar-tasks";
 import { distinctAccountDefaultColors } from "@/lib/calendar-targets";
@@ -132,10 +132,12 @@ export function useCalendarVisibility(
   // The plugin drawing the task view's list, if one offers it.
   const pluginTaskView = usePluginTaskView();
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const taskSortOrder = useSettingsStore((s) => s.taskSortOrder);
+  const taskTimeZone = useSettingsStore((s) => s.timeZone);
   // The tasks the task list shows; plugin buttons in its toolbar act on them.
   const listedTaskIds = useMemo(
-    () => filterTasksForList(taskStore.tasks, hiddenTaskListIds, taskStore.filter).map((task) => task.id),
-    [taskStore.tasks, hiddenTaskListIds, taskStore.filter],
+    () => filterTasksForList(taskStore.tasks, hiddenTaskListIds, taskStore.filter, taskTimeZone, taskSortOrder).map((task) => task.id),
+    [taskStore.tasks, hiddenTaskListIds, taskStore.filter, taskTimeZone, taskSortOrder],
   );
   const taskPluginContext = useMemo(() => ({ taskIds: listedTaskIds }), [listedTaskIds]);
 

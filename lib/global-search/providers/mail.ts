@@ -2,7 +2,7 @@ import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser
 import { displayText } from '@/lib/bidi';
 import { indexAccounts } from '@/lib/global-search/accounts';
 import type { MailHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
-import { andFilters, buildJMAPFilter, endOfSearchDay, startOfSearchDay } from '@/lib/jmap/search-utils';
+import { andFilters, buildJMAPFilter, endOfSearchDay, olderThanCutoff, startOfSearchDay } from '@/lib/jmap/search-utils';
 import { knownTagIds } from '@/lib/known-tag-ids';
 import { getEmailTagIds } from '@/lib/thread-utils';
 import type { Email, Mailbox } from '@/lib/jmap/types';
@@ -36,12 +36,12 @@ function includesCi(haystack: string[], needle: string): boolean {
 function hasKnownTag(email: Email): boolean {
   const ids = getEmailTagIds(email.keywords);
   if (ids.length === 0) return false;
-  const known = new Set(knownTagIds().map((id) => id.toLowerCase()));
+  const known = new Set(knownTagIds(email.sourceClientAccountId).map((id) => id.toLowerCase()));
   return ids.some((id) => known.has(id.toLowerCase()));
 }
 
 /** The structured operators, applied to an already-loaded message. */
-export function emailMatchesFilters(email: Email, parsed: ParsedQuery): boolean {
+export function emailMatchesFilters(email: Email, parsed: ParsedQuery, now?: Date): boolean {
   const { mail } = parsed;
   if (mail.from && !includesCi(addressFields(email.from), mail.from)) return false;
   if (mail.to && !includesCi([...addressFields(email.to), ...addressFields(email.cc)], mail.to)) return false;
@@ -51,8 +51,13 @@ export function emailMatchesFilters(email: Email, parsed: ParsedQuery): boolean 
   if (mail.isStarred !== null && Boolean(email.keywords?.$flagged) !== mail.isStarred) return false;
   if (mail.untagged && hasKnownTag(email)) return false;
   const received = new Date(email.receivedAt ?? '').getTime();
-  if (mail.dateAfter && !(received >= Number(startOfSearchDay(mail.dateAfter, getEffectiveTimeZone())))) return false;
-  if (mail.dateBefore && received > Number(endOfSearchDay(mail.dateBefore, getEffectiveTimeZone()))) return false;
+  if (mail.olderThan) {
+    const cutoff = olderThanCutoff(mail.olderThan, getEffectiveTimeZone(), now);
+    if (cutoff && !(received < cutoff.getTime())) return false;
+  } else {
+    if (mail.dateAfter && !(received >= Number(startOfSearchDay(mail.dateAfter, getEffectiveTimeZone())))) return false;
+    if (mail.dateBefore && received > Number(endOfSearchDay(mail.dateBefore, getEffectiveTimeZone()))) return false;
+  }
   return true;
 }
 
@@ -85,8 +90,8 @@ type JmapFilter = Record<string, unknown>;
  * `in:trash` / `in:junk` search that folder alone and `is:anything` lifts the
  * exclusion. An account without the requested role has nothing to search.
  */
-export function mailFilterFor(parsed: ParsedQuery, entry: UnifiedAccountClient): JmapFilter | null {
-  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds(), getEffectiveTimeZone());
+export function mailFilterFor(parsed: ParsedQuery, entry: UnifiedAccountClient, now?: Date): JmapFilter | null {
+  const base = buildJMAPFilter(parsed.text, parsed.mail, undefined, knownTagIds(entry.clientAccountId), getEffectiveTimeZone(), now);
   if (parsed.mailboxRole) {
     const mailbox = findMailboxByRole(entry.mailboxes, parsed.mailboxRole);
     return mailbox ? andFilters(base, { inMailbox: jmapMailboxIdOf(entry, mailbox) }) : null;
@@ -135,7 +140,7 @@ export const mailProvider: SearchProvider = {
     return hits;
   },
 
-  remote: async (parsed, account, { limit, signal }) => {
+  remote: async (parsed, account, { limit, signal, asOf }) => {
     const includeGroup = useSettingsStore.getState().includeGroupInUnified ?? true;
     const entries = await buildUnifiedAccountClients({ includeGroup, scopeToClientAccountId: account.localAccountId });
     const hits: MailHit[] = [];
@@ -144,7 +149,7 @@ export const mailProvider: SearchProvider = {
     // parallel, and every request here pins one of the login's sockets (#702).
     for (const entry of entries) {
       if (signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-      const filter = entry.loadError === undefined && mailFilterFor(parsed, entry);
+      const filter = entry.loadError === undefined && mailFilterFor(parsed, entry, asOf);
       if (!filter) continue;
       const result = await entry.client.advancedSearchEmails(
         filter,

@@ -113,3 +113,24 @@ test.describe('Cross-account attachments', () => {
       .toMatch(/^blob:/);
   });
 });
+
+test('"Open previews: In the mail area" keeps the folders in reach of an open attachment', async ({ page }) => {
+  const j = await JmapClient.connect(alice.email, alice.password);
+  await j.reset();
+  const subject = `IT preview ${Date.now()}`;
+  await sendMail({
+    from: alice.email, authPass: alice.password, to: alice.email, subject, body: 'see attachment',
+    attachment: { filename: 'notes.txt', contentType: 'text/plain', content: 'read me beside the folders' },
+  });
+  await seedSettings(page, { attachmentPreviewIn: 'mail-area' });
+  await login(page, alice);
+  await forceSync(page);
+  await expectEmailVisible(page, subject);
+  await emailItem(page, subject).first().click();
+  await page.getByTestId('reader-attachments').first().getByRole('button', { name: /notes\.txt/ }).first().click();
+
+  const file = page.getByRole('region', { name: 'notes.txt' });
+  await expect(file).toContainText('read me beside the folders');
+  await openFolder(page, { role: 'sent' });
+  await expect(file).toHaveCount(0);
+});

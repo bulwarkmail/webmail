@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import type { CalendarTask } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { TASK_FILTERS } from "@/components/calendar/calendar-place-menu";
-import { filterTasksForList } from "@/components/calendar/task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 
 interface TasksSidebarFiltersProps {
   tasks: CalendarTask[];

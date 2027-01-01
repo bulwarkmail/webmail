@@ -26,7 +26,8 @@ import { getAccountRecord, listAccountRecords, openAccountKey } from '@/lib/stor
 import { enableAppLock, forgetEverything, lockEverywhere, resetAppLockForTests, setLeaveForTests, setReloadForTests } from '../controller';
 import { readAppLockFile } from '../state';
 import { deleteVault, readVault } from '../vault';
-import { COOKIES_TO_CLEAR_KEY, FRESH_LOGIN_KEY } from '../sign-out';
+import { unfinishedSlots } from '@/lib/auth/unfinished-sign-out';
+import { FRESH_LOGIN_KEY } from '../sign-out';
 
 const PIN = 'correct-pin';
 
@@ -135,14 +136,14 @@ describe('forgetting the PIN', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
     logoutAll.mockResolvedValue(undefined);
     expect(await forgetEverything()).toBe('done');
-    expect(localStorage.getItem(COOKIES_TO_CLEAR_KEY)).toBe('1');
+    expect(unfinishedSlots()).toHaveLength(50);
     expect(localStorage.getItem(FRESH_LOGIN_KEY)).toBe('1');
   });
 
   it('takes the cookie mark off once the server said it cleared them', async () => {
     logoutAll.mockResolvedValue(undefined);
     expect(await forgetEverything()).toBe('done');
-    expect(localStorage.getItem(COOKIES_TO_CLEAR_KEY)).toBeNull();
+    expect(unfinishedSlots()).toEqual([]);
     expect(localStorage.getItem(FRESH_LOGIN_KEY), 'the provider\'s session is still open').toBe('1');
     const calls = (fetch as ReturnType<typeof vi.fn>).mock.calls.map(([url, init]) => `${(init as RequestInit)?.method} ${url}`);
     expect(calls).toContain('DELETE /api/auth/session?all=true');

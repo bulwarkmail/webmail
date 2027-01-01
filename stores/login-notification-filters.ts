@@ -20,7 +20,12 @@ import { useAccountStore } from './account-store';
 import { useAuthStore } from './auth-store';
 import { useNotificationFilterStore, type NotificationFilter } from './notification-filter-store';
 import { useSettingsStore } from './settings-store';
-import { shownSettingsOwner } from './settings-owner';
+import { readSettingsOwner, shownSettingsOwner } from './settings-owner';
+
+const shownOwner = (): string | null => {
+  const shown = shownSettingsOwner();
+  return shown === undefined ? readSettingsOwner() : shown;
+};
 
 const DEFAULT_NOTIFICATION_FILTER: NotificationFilter = { inboxOnly: false, mutes: EMPTY_NOTIFICATION_MUTES };
 
@@ -37,7 +42,7 @@ function filterOnScreen(): NotificationFilter {
 function deviceWide(): boolean {
   const config = getCachedConfig();
   // Before the config is in: a tab that never synced shows no login's.
-  return config ? !config.settingsSyncEnabled : shownSettingsOwner() === null;
+  return config ? !config.settingsSyncEnabled : shownOwner() === null;
 }
 
 const activeLogin = (): string | null => useAuthStore.getState?.()?.activeAccountId ?? null;
@@ -66,7 +71,7 @@ export function notificationFilterFor(loginId: string | null): NotificationFilte
 export function alertFilterFor(loginId: string | null): NotificationFilter {
   const own = notificationFilterFor(loginId);
   if (own) return own;
-  const shown = shownSettingsOwner();
+  const shown = shownOwner();
   const onScreen = loginId !== null && loginId === activeLogin() && (shown === null || shown === loginId);
   return onScreen ? filterOnScreen() : DEFAULT_NOTIFICATION_FILTER;
 }

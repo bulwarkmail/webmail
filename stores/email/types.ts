@@ -8,6 +8,7 @@ import type { HeldKeywords, SortLevel } from "@/lib/message-list-order";
 import type { SearchFilters } from "@/lib/jmap/search-utils";
 import type { ProvidedSearchResult } from "@/lib/plugin-search-results";
 import type { StorageQuota } from "@/lib/quota";
+import type { ForeverDelete, LeaveView } from "@/stores/email/deletes";
 import type { UnreadSection } from "@/lib/unread-first";
 import type { UnifiedAccountClient, UnifiedMailboxCounts } from "@/lib/unified-mailbox";
 
@@ -103,6 +104,12 @@ export interface BatchActionTarget {
 
 export interface EmailStore {
   emails: Email[];
+  /**
+   * The open folder's (tag's, view's) list isn't in: the rows are left from the one before, or
+   * there are none (noList). 'loading': its first page is on its way, and the rows can't be used
+   * (hasOldRows). 'left': nothing loads. Nothing builds on such a list or remembers it.
+   */
+  oldRows: false | 'left' | 'loading';
   mailboxes: Mailbox[];
   /**
    * Mailbox caches keyed by accountId. Populated for every connected account
@@ -269,16 +276,16 @@ export interface EmailStore {
    */
   scheduledAccountScope: string | null;
   pendingUndoSend: PendingUndoSend | null;
-  /** Submission ids the last Scheduled refresh got from the server, Undo holds included. */
+  /** The sends the last Scheduled refresh got from the server (undoHoldKey), Undo holds included. */
   lastScheduledSubmissionIds: ReadonlySet<string>;
   /**
-   * Sends in their Undo time, from this window or a pop-out, by submission id:
+   * Sends in their Undo time, from this window or a pop-out, by login, account and submission id (undoHoldKey):
    * when the server lets each go. They aren't scheduled mail, so Scheduled
    * neither counts nor lists them (compose-p3-9).
    */
   undoHolds: ReadonlyMap<string, number>;
   /** A send in its Undo time: kept out of Scheduled, which is asked again once it went. */
-  noteUndoHold: (client: IJMAPClient, submissionId: string, sendAt: string) => void;
+  noteUndoHold: (client: IJMAPClient, submissionId: string, sendAt: string, accountId?: string) => void;
 
   setViewingAccount: (accountId: string | null) => void;
   /**
@@ -359,7 +366,8 @@ export interface EmailStore {
   // Eager post-login bootstrap: fires mailboxes/quota/emails so the round-trips
   // overlap with Next's soft-nav + home-page hydration. Safe to call multiple
   // times; later calls are no-ops while a prior one is in flight.
-  prefetchInitialData: (client: IJMAPClient) => Promise<void>;
+  /** `becomesActive`: the caller makes the client's login the active one in the same task. */
+  prefetchInitialData: (client: IJMAPClient, options?: { becomesActive?: boolean }) => Promise<void>;
   loadMoreEmails: (client: IJMAPClient) => Promise<void>;
   /**
    * `ownerAccountId`: the JMAP account a link names for the message (#1351).
@@ -372,7 +380,7 @@ export interface EmailStore {
    * `options.outbox`: a send from the composer or quick reply, which offline
    * mode may keep in its outbox while the server can't be reached (#523).
    */
-  sendEmail: (client: IJMAPClient, to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, fromName?: string, htmlBody?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, inReplyTo?: string[], references?: string[], delayedUntil?: string, envelopeMailFrom?: string, options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; labelHeaders?: Record<string, string>; localAccountId?: string; draftAccountId?: string; outbox?: boolean; keywords?: string[]; answers?: ReplyAnswer; resolvedMailboxes?: { accountId: string; sentId: string; draftsId: string }; resolvedIdentities?: { accountId: string; list: Identity[] } }) => Promise<SendEmailResult>;
+  sendEmail: (client: IJMAPClient, to: string[], subject: string, body: string, cc?: string[], bcc?: string[], identityId?: string, fromEmail?: string, draftId?: string, fromName?: string, htmlBody?: string, attachments?: Array<{ blobId: string; name: string; type: string; size: number; disposition?: 'attachment' | 'inline'; cid?: string }>, inReplyTo?: string[], references?: string[], delayedUntil?: string, envelopeMailFrom?: string, options?: { requestReadReceipt?: boolean; requestDsn?: boolean; requireTls?: boolean; priority?: MessagePriority; headers?: Record<string, string>; labelHeaders?: Record<string, string>; localAccountId?: string; draftAccountId?: string; draftBlobId?: string; outbox?: boolean; keywords?: string[]; answers?: ReplyAnswer; resolvedMailboxes?: { accountId: string; sentId: string; draftsId: string }; resolvedIdentities?: { accountId: string; list: Identity[] } }) => Promise<SendEmailResult>;
   sendRawEmail: (client: IJMAPClient, rawMimeBlob: Blob, identityId: string, delayedUntil?: string, envelopeRecipients?: string[], options?: { outbox?: boolean; submission?: RawSubmissionOptions; localAccountId?: string }) => Promise<SendEmailResult>;
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
@@ -383,8 +391,12 @@ export interface EmailStore {
    * nothing else, and never one the question said would go to the Trash.
    * 'anywhere': the user was asked to delete it for good (Shift+Delete), so it is
    * destroyed in whatever folder it is.
+   * `view`: with `source`, the folder open when the user was asked.
+   * `askedForGood`: the user was asked about deleting it for good, as `source.email` has it. It is
+   * destroyed, or stays when it is no longer there (MessageMovedError), and never goes to the Trash.
+   * `leave` runs once the destroy is on its way.
    */
-  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
+  deleteEmail: (client: IJMAPClient, emailId: string, forceDelete?: boolean | 'anywhere', emailKey?: string, source?: EmailActionSource, view?: LeaveView, askedForGood?: { leave?: () => unknown }) => Promise<boolean>;
   /** As deleteEmail. */
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string, source?: EmailActionSource) => Promise<boolean>;
   /** As deleteEmail. With `source`, `mailboxId` is one of that account's folders. */
@@ -396,8 +408,8 @@ export interface EmailStore {
    * equivalent of what drag-and-drop already does. Falls back to the plain
    * single-account `moveToMailbox` when source and destination share an account.
    */
-  /** `receipts` collects what went to another account, for Undo. */
-  moveToMailboxCrossAware: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, receipts?: CrossAccountMoveReceipt[]) => Promise<boolean>;
+  /** `receipts` collects what went to another account, for Undo. `held`: messageRef's, for a message the list doesn't hold. */
+  moveToMailboxCrossAware: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, receipts?: CrossAccountMoveReceipt[], held?: HeldMessage) => Promise<boolean>;
   /**
    * `destLocalAccountId`: the login whose folder list `mailboxId` is from (a
    * drop target in the multi-account sidebar); by default the active one's.
@@ -411,8 +423,9 @@ export interface EmailStore {
    * such as your own message in Sent, stay where they are. `emailKey`
    * (emailKeyFor of the row) picks the right row when the id repeats across
    * accounts. `onMoved` gets where the moved messages were, for Undo.
+   * `held` as for moveToMailboxCrossAware.
    */
-  moveThreadToMailbox: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, onMoved?: (restore: EmailRestoreBatch[]) => void) => Promise<boolean>;
+  moveThreadToMailbox: (client: IJMAPClient, emailId: string, mailboxId: string, emailKey?: string, onMoved?: (restore: EmailRestoreBatch[]) => void, held?: HeldMessage) => Promise<boolean>;
   /** Undo for a move: put the messages back (restoreBatchesFor) and reload the list and counts. */
   restoreEmails: (client: IJMAPClient, batches: EmailRestoreBatch[]) => Promise<void>;
   /**
@@ -525,12 +538,13 @@ export interface EmailStore {
   batchSetStarred: (client: IJMAPClient, starred: boolean, keys?: Set<string>) => Promise<boolean>;
   /**
    * Deletes the ticked rows, or the messages `keys` names; each is destroyed
-   * or moved to the Trash by where it is (deleteDestroys). `mayDestroy`: the
-   * keys the user's question said would be destroyed; one that went to
-   * Trash while the question was open is never destroyed unasked.
-   * `anywhere`: those keys are destroyed in whatever folder they are (Shift+Delete).
+   * or moved to the Trash by where it is (deleteDestroys). `forever`: the
+   * messages the user's question said would be destroyed, which also takes what
+   * became of each; one that went to Trash while the question was open is
+   * never destroyed unasked. One that isn't where the question found it stays.
+   * `anywhere`: those are destroyed in whatever folder they are (Shift+Delete).
    */
-  batchDelete:(client: IJMAPClient, keys?: Set<string>, mayDestroy?: ReadonlySet<string>, anywhere?: boolean) => Promise<boolean>;
+  batchDelete:(client: IJMAPClient, keys?: Set<string>, forever?: ForeverDelete, anywhere?: boolean) => Promise<boolean>;
   /**
    * Acts on the selection, or on `target`'s messages when given; with a
    * target, `mailboxId` is the destination's JMAP id in that account.
@@ -546,18 +560,19 @@ export interface EmailStore {
   // For unified-view emails the undo must hit the same account: `accountId` is the
   // owning JMAP account (passed to JMAP), `sourceClientAccountId` is the login the
   // email is reachable through (used to pick the right client). (#281)
-  spamUndoCache: Map<string, { emailId: string; originalMailboxId: string; accountId?: string; sourceClientAccountId?: string }>;
+  spamUndoCache: Map<string, SpamUndoRecord>;
   /**
    * `emailKey` (emailKeyFor of the row) picks the right row when the id
    * repeats across accounts. `options.keywords`: more keywords set with the
    * move, `options.markRead` marks it read too ($phishing and $seen for a
    * phishing report, lib/phishing-report.ts).
    */
-  markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean }) => Promise<boolean>;
+  /** `onRecord`: told what the undo record is kept under, for undoSpam's `record`. */
+  markAsSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { keywords?: string[]; markRead?: boolean; onRecord?: (key: string) => void; held?: HeldMessage }) => Promise<boolean>;
   /** `emailKey` as for markAsSpam; `options.clearKeywords` are removed with the move back. */
-  undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[] }) => Promise<boolean>;
-  batchMarkAsSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
-  batchUndoSpam: (client: IJMAPClient, emailIds: string[]) => Promise<boolean>;
+  undoSpam: (client: IJMAPClient, emailId: string, emailKey?: string, options?: { clearKeywords?: string[]; record?: string; held?: HeldMessage }) => Promise<boolean>;
+  batchMarkAsSpam: (client: IJMAPClient, emailIds: string[], keys?: Set<string>) => Promise<boolean>;
+  batchUndoSpam: (client: IJMAPClient, emailIds: string[], keys?: Set<string>) => Promise<boolean>;
 
   // Push notification handlers
   setPushConnected: (connected: boolean) => void;
@@ -601,28 +616,29 @@ export interface EmailStore {
   cancelAutoMarkThreadAsRead: (threadKey: string) => void;
 
   // Mailbox management
-  createMailbox: (client: IJMAPClient, name: string, parentId?: string, accountId?: string) => Promise<boolean>;
-  renameMailbox: (client: IJMAPClient, mailboxId: string, name: string, options?: { loginId?: string }) => Promise<boolean>;
+  createMailbox: (client: IJMAPClient, name: string, parentId?: string, accountId?: string, change?: FolderChange) => Promise<boolean>;
+  renameMailbox: (client: IJMAPClient, mailboxId: string, name: string, options?: { loginId?: string } & FolderChange) => Promise<boolean>;
   deleteMailbox: (client: IJMAPClient, mailboxId: string, options?: { removeEmails?: boolean }) => Promise<boolean>;
-  setMailboxRole: (client: IJMAPClient, mailboxId: string, role: string | null) => Promise<void>;
+  setMailboxRole: (client: IJMAPClient, mailboxId: string, role: string | null, change?: FolderChange) => Promise<void>;
   /**
    * Subscribes to a folder or unsubscribes from it on the server (JMAP
    * isSubscribed, IMAP SUBSCRIBE). Shown at once, undone if the server says no.
    */
-  setMailboxSubscribed: (client: IJMAPClient, mailboxId: string, isSubscribed: boolean) => Promise<void>;
-  reorderMailboxes: (client: IJMAPClient, orderedIds: string[]) => Promise<void>;
+  setMailboxSubscribed: (client: IJMAPClient, mailboxId: string, isSubscribed: boolean, change?: FolderChange) => Promise<void>;
+  reorderMailboxes: (client: IJMAPClient, orderedIds: string[], change?: FolderChange) => Promise<void>;
   moveMailbox: (
     client: IJMAPClient,
     mailboxId: string,
     newParentId: string | null,
     orderedSiblingIds?: string[],
     scope?: MailboxMoveScope,
+    change?: FolderChange,
   ) => Promise<void>;
   /** Reparents several folders at once; resolves with the ids the server refused. */
-  moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null) => Promise<string[]>;
+  moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null, change?: FolderChange) => Promise<string[]>;
   emptyMailbox: (client: IJMAPClient, mailboxId: string, confirmedChildren?: Mailbox[], confirmedCount?: number) => Promise<boolean>;
   /** How many messages were marked read; null when a plugin stopped it. */
-  markMailboxAsRead: (client: IJMAPClient, mailboxId: string) => Promise<number | null>;
+  markMailboxAsRead: (client: IJMAPClient, mailboxId: string, change?: FolderChange) => Promise<number | null>;
   /** Every unread message in the account; null when a plugin stopped it. */
   markAllMailboxesAsRead: (client: IJMAPClient) => Promise<number | null>;
 
@@ -692,6 +708,12 @@ export interface ListRow {
   members: string[];
 }
 
+/** Whose folders a change is for, when not those of the login whose folder is open. */
+export interface FolderChange {
+  /** The active login's, which the folder list and Settings show whatever is open. */
+  ofActiveLogin?: boolean;
+}
+
 /**
  * Pins a folder move (or its Undo) to the login, owning JMAP account, and bare
  * JMAP folder ids captured when the move began, independent of the open view.
@@ -701,6 +723,7 @@ export interface MailboxMoveScope {
   ownerAccountId?: string;
   jmapMailboxId: string;
   jmapParentId: string | null;
+  undo?: { from: string | null; wasInTrash: boolean };
 }
 
 /** Resolve blobs from the message's source, or the folder being browsed. */
@@ -732,6 +755,12 @@ export interface EmailActionSource {
   /** The message as the caller holds it: its flags and folders when no list row is the same message. */
   email?: Pick<Email, 'keywords' | 'mailboxIds'> & Partial<Pick<Email, 'threadId' | 'sourceAccountId'>>;
 }
+
+/** Where a message marked as spam came from, and the login it was reached through. */
+export interface SpamUndoRecord { emailId: string; originalMailboxId: string; accountId?: string; sourceClientAccountId?: string }
+
+/** A message the list may not hold, as the caller holds it (messageRef). */
+export interface HeldMessage extends EmailActionSource { email: Email }
 
 export type StoreGet = () => EmailStore;
 export type StoreSet = (partial: Partial<EmailStore> | ((state: EmailStore) => Partial<EmailStore>)) => void;

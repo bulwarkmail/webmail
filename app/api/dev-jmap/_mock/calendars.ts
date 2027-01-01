@@ -1,5 +1,6 @@
 import { ACCOUNT_ID, matchesFilter, matchesText, nextState, type MethodArgs, type MethodHandler, type MethodResult } from './protocol';
 import { localDateTime } from './fixture-dates';
+import { applyPatchObject } from '@/lib/jmap/patch-object';
 
 const mockCalendars = [
   { id: 'cal-1', name: 'Personal', color: '#4285f4', isVisible: true, isDefault: true },
@@ -301,7 +302,156 @@ const calendarEvents = [
     virtualLocations: { vl1: { uri: 'https://meet.example/fosdem-prep', name: 'Meet' } },
     description: 'Run through the FOSDEM proposal end to end and cut it down to 30 minutes.',
   }),
-];
+
+  // ===== Tasks (Personal cal-1 & Work cal-2) =====
+  {
+    id: 'task-001',
+    uid: 'mock-task-001',
+    '@type': 'Task',
+    calendarIds: { 'cal-1': true },
+    title: 'Send tax receipts to accountant',
+    description: '',
+    due: localDateTime(1, 0, 0),
+    start: null,
+    duration: null,
+    timeZone: 'Europe/Amsterdam',
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 1,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: '2026-12-20T09:00:00Z',
+    updated: '2026-12-20T09:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: null,
+    iCalendar: { name: 'vtodo', properties: [['x-apple-sort-order', {}, 'unknown', '65536']] },
+  },
+  {
+    id: 'task-002',
+    uid: 'mock-task-002',
+    '@type': 'Task',
+    calendarIds: { 'cal-1': true },
+    title: 'Renew passport before spring trip',
+    description: '',
+    due: localDateTime(4, 0, 0),
+    start: null,
+    duration: null,
+    timeZone: 'Europe/Amsterdam',
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 5,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: '2026-12-21T09:00:00Z',
+    updated: '2026-12-21T09:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: null,
+    iCalendar: { name: 'vtodo', properties: [['x-apple-sort-order', {}, 'unknown', '131072']] },
+  },
+  {
+    id: 'task-002-sub',
+    uid: 'mock-task-002-sub',
+    '@type': 'Task',
+    calendarIds: { 'cal-1': true },
+    title: 'Book biometric photo appointment',
+    description: '',
+    due: null,
+    start: null,
+    duration: null,
+    timeZone: 'Europe/Amsterdam',
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 0,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: '2026-12-21T10:00:00Z',
+    updated: '2026-12-21T10:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: { 'mock-task-002': { '@type': 'Relation', relation: { parent: true } } },
+  },
+  {
+    id: 'task-003',
+    uid: 'mock-task-003',
+    '@type': 'Task',
+    calendarIds: { 'cal-1': true },
+    title: 'Order new bike lights',
+    description: '',
+    due: null,
+    start: null,
+    duration: null,
+    timeZone: 'Europe/Amsterdam',
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 0,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: '2026-12-22T09:00:00Z',
+    updated: '2026-12-22T09:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: null,
+    iCalendar: { name: 'vtodo', properties: [['x-apple-sort-order', {}, 'unknown', '196608']] },
+  },
+  {
+    id: 'task-004',
+    uid: 'mock-task-004',
+    '@type': 'Task',
+    calendarIds: { 'cal-2': true },
+    title: 'Review JMAP CalDAV sync notes',
+    description: '',
+    due: localDateTime(2, 0, 0),
+    start: null,
+    duration: null,
+    timeZone: 'Europe/Amsterdam',
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 2,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: '2026-12-23T09:00:00Z',
+    updated: '2026-12-23T09:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: null,
+  },
+  {
+    id: 'task-005',
+    uid: 'mock-task-005',
+    '@type': 'Task',
+    calendarIds: { 'cal-2': true },
+    title: 'Prepare sprint demo slides',
+    description: '',
+    due: localDateTime(5, 0, 0),
+    start: null,
+    duration: null,
+    timeZone: 'Europe/Amsterdam',
+    showWithoutTime: true,
+    progress: 'needs-action',
+    priority: 0,
+    privacy: 'public',
+    keywords: null,
+    categories: null,
+    color: null,
+    created: '2026-12-24T09:00:00Z',
+    updated: '2026-12-24T09:00:00Z',
+    recurrenceRules: null,
+    alerts: null,
+    relatedTo: null,
+  },
+] as Array<Record<string, unknown> & { id: string; calendarIds: Record<string, boolean> }>;
 
 function handleCalendarGet(_args: MethodArgs, callId: string): MethodResult {
   return ['Calendar/get', { accountId: ACCOUNT_ID, state: nextState(), list: mockCalendars, notFound: [] }, callId];
@@ -336,9 +486,31 @@ function handleCalendarEventQuery(args: MethodArgs, callId: string): MethodResul
   return ['CalendarEvent/query', { accountId: ACCOUNT_ID, queryState: nextState(), ids, total: ids.length, position: 0, canCalculateChanges: false }, callId];
 }
 
+function handleCalendarEventSet(args: MethodArgs, callId: string): MethodResult {
+  const updated: Record<string, Record<string, unknown>> = {};
+  const updateMap = args.update as Record<string, Record<string, unknown>> | undefined;
+  if (updateMap) {
+    for (const [id, patch] of Object.entries(updateMap)) {
+      const idx = calendarEvents.findIndex((e) => e.id === id);
+      if (idx >= 0) {
+        calendarEvents[idx] = applyPatchObject(calendarEvents[idx], patch) as typeof calendarEvents[number];
+        updated[id] = { updated: new Date().toISOString() };
+      }
+    }
+  }
+  return ['CalendarEvent/set', {
+    accountId: ACCOUNT_ID,
+    oldState: nextState(),
+    newState: nextState(),
+    created: null,
+    updated: Object.keys(updated).length > 0 ? updated : null,
+    destroyed: null,
+  }, callId];
+}
+
 export const calendarMethods: Record<string, MethodHandler> = {
   'Calendar/get': handleCalendarGet,
   'CalendarEvent/get': handleCalendarEventGet,
   'CalendarEvent/query': handleCalendarEventQuery,
-  'CalendarEvent/set': (_args, callId) => ['CalendarEvent/set', { accountId: ACCOUNT_ID, oldState: nextState(), newState: nextState(), created: null, updated: null, destroyed: null }, callId],
+  'CalendarEvent/set': handleCalendarEventSet,
 };

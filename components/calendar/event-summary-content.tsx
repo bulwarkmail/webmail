@@ -8,6 +8,7 @@ import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@
 import { ParticipantStatusBadge } from "./rsvp-buttons";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { formatEventAlertsLabel } from "./alert-list-editor";
+import { descriptionBesideLink } from "@/lib/calendar-join-line";
 import { getParticipantList } from "@/lib/calendar-participants";
 import { PluginSlot } from "@/components/plugins/plugin-slot";
 import { gateLinkClick } from "@/lib/plugin-hook-result";
@@ -26,7 +27,6 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
   const { t, noThirdParty, locale } = form.display;
   const mapsProvider = useSettingsStore((s) => s.mapsProvider);
   const { rsvpMode, resolveContactName, organizerInfo } = form.permissions;
-  const { eventDescription } = form.when;
   const { attachments, downloadAttachment } = form.files;
   const { eventDetailProps } = form.plugins;
   const locationName = primaryLocationName(event) ?? null;
@@ -34,6 +34,7 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
   // join URL in the description; it counts as the meeting link anyway.
   const meeting = findMeetingLink(event);
   const virtualLoc = meeting?.uri ?? null;
+  const description = descriptionBesideLink(event, virtualLoc);
   const locationHref = locationName
     ? (() => { const action = locationAction(locationName, meeting); if (action.kind === "url") return action.uri; return noThirdParty ? null : mapsUrl(action.query, mapsProvider); })()
     : null;
@@ -144,11 +145,11 @@ export function EventSummaryContent({ form, event }: { form: EventForm; event: C
         )}
 
         {/* Description */}
-        {eventDescription && (
+        {description && (
           <div className="flex items-start gap-2.5">
             <AlignLeft className="w-4 h-4 text-muted-foreground mt-0.5 flex-shrink-0" />
             <p className="text-sm text-muted-foreground whitespace-pre-line break-words">
-              <LinkifiedText text={eventDescription} />
+              <LinkifiedText text={description} />
             </p>
           </div>
         )}

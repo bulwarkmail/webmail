@@ -84,6 +84,12 @@ export function includedScripts(source: string, scripts: ReadonlyMap<string, str
   return found;
 }
 
+/** Only a leading include is known to run for every sender, even after a reset. */
+export function leadingInclude(source: string): string | null {
+  const first = commandsOf(source).find(words => words[0].toLowerCase() !== 'require');
+  return first ? includedName(first) : null;
+}
+
 /** The names of the account's scripts `source` includes itself. */
 export function includedNames(source: string): string[] {
   return commandsOf(source).map(includedName).filter((name) => name !== null);

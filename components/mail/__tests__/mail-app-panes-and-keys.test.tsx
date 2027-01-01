@@ -14,15 +14,21 @@ import { useUIStore } from '@/stores/ui-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { clearAllHooks } from '@/lib/plugin-hooks';
 import { forgetEmailPrefetches } from '@/lib/email-prefetch';
+import { resetDesktopCommands, runDesktopCommand } from '@/lib/desktop/commands';
+import { useMoveDialogStore } from '@/components/email/move-to-dialog';
+import { ReaderOpenFailure } from '@/components/email/reader-open-failure';
 
 // Which pane shows on a phone, a compact desktop and a computer after each
 // way of moving around the mail page, and what the single keys do.
 
-const device = vi.hoisted(() => ({ current: { isMobile: false, isCompact: false } }));
+const device = vi.hoisted(() => ({ current: { isMobile: false, isCompact: false }, splitFits: true }));
 const seen = vi.hoisted(() => ({
   viewer: null as Record<string, unknown> | null,
   list: null as Record<string, unknown> | null,
+  conversation: null as Record<string, unknown> | null,
+  composer: null as Record<string, unknown> | null,
   composerMode: null as string | null,
+  moving: null as string[] | null,
 }));
 
 vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentType<Record<string, unknown>>>) => {
@@ -33,8 +39,15 @@ vi.mock('next/dynamic', () => ({ default: (load: () => Promise<React.ComponentTy
 } }));
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: (props: Record<string, unknown>) => {
+    seen.composer = props;
     seen.composerMode = String(props.mode);
     return <div data-testid="composer" />;
+  },
+}));
+vi.mock('@/components/email/thread-conversation-view', () => ({
+  ThreadConversationView: (props: Record<string, unknown>) => {
+    seen.conversation = props;
+    return <div data-testid="thread">{(props.thread as { threadId: string }).threadId}</div>;
   },
 }));
 vi.mock('@/components/email/email-viewer', () => ({
@@ -87,6 +100,11 @@ vi.mock('@/hooks/use-media-query', () => ({
   atLeast: (px: number) => `(min-width: ${px}px)`,
   PHONE_BELOW: 768,
 }));
+vi.mock('@/components/email/move-to-dialog', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  MoveToDialog: ({ emails }: { emails: Email[] }) => { seen.moving = emails.map((e) => e.id); return null; },
+}));
+vi.mock('@/hooks/use-split-panes-fit', () => ({ useSplitPanesFit: () => device.splitFits }));
 vi.mock('@/lib/push-bindings', () => ({ reconcilePushBindings: () => {}, releasePushBindings: () => {} }));
 
 const { MailApp } = await import('../mail-app');
@@ -101,6 +119,7 @@ const message = (id: string, minute: number, seen = true): Email => ({
 
 let client: Record<string, unknown>;
 let toggleStar: ReturnType<typeof vi.fn>;
+let deleteEmail: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
@@ -111,8 +130,11 @@ beforeEach(() => {
   clearAllHooks();
   forgetEmailPrefetches();
   device.current = { isMobile: false, isCompact: false };
+  device.splitFits = true;
   seen.viewer = null;
   seen.list = null;
+  seen.conversation = null;
+  seen.composer = null;
   seen.composerMode = null;
   client = {
     getAccountId: () => 'acc', getUsername: () => 'me@example.org',
@@ -131,6 +153,7 @@ beforeEach(() => {
   } as never);
   useUIStore.setState({ activeView: 'list', sidebarOpen: false });
   toggleStar = vi.fn().mockResolvedValue(true);
+  deleteEmail = vi.fn().mockResolvedValue(true);
   useEmailStore.setState({
     emails: [message('m1', 30), message('m2', 20, false), message('m3', 10, false)],
     listRows: null, selectedEmail: null, selectedMailbox: 'inbox', mailboxes: folders,
@@ -143,6 +166,7 @@ beforeEach(() => {
     refreshScheduledMetadata: vi.fn().mockResolvedValue(undefined),
     fetchEmailContent: vi.fn().mockResolvedValue(undefined),
     toggleStar,
+    deleteEmail,
   } as never);
 });
 afterEach(() => {
@@ -159,6 +183,14 @@ const press = async (key: string, init: Partial<KeyboardEventInit> = {}) =>
   act(async () => { fireEvent.keyDown(window, { key, ...init }); });
 const openId = () => useEmailStore.getState().selectedEmail?.id ?? null;
 const pane = () => useUIStore.getState().activeView;
+const openThread = async (id = 'm1') => {
+  const latestEmail = useEmailStore.getState().emails.find((e) => e.id === id)!;
+  const thread = { threadId: latestEmail.threadId, threadKey: latestEmail.threadId, latestEmail, emails: [latestEmail] };
+  client.getThreadEmails = vi.fn().mockResolvedValue([latestEmail]);
+  await act(async () => { await (seen.list!.onOpenConversation as (row: typeof thread) => Promise<void>)(thread); });
+  await screen.findByTestId('thread');
+  return latestEmail;
+};
 
 describe('panes on a phone', () => {
   beforeEach(() => { device.current = { isMobile: true, isCompact: false }; });
@@ -196,6 +228,90 @@ describe('panes on a phone', () => {
     await press('Escape');
     expect(openId()).toBeNull();
     expect(pane()).toBe('list');
+  });
+
+  it('shows the newly opened single message after leaving a conversation with Escape, so Delete hits what is on screen', async () => {
+    render(<MailApp />);
+    await ready();
+    await openThread('m1');
+    await press('Escape');
+    expect(pane()).toBe('list');
+
+    await open('m2');
+    expect(openId()).toBe('m2');
+    expect(screen.queryByTestId('thread')).toBeNull();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+
+    await press('Delete');
+    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith(client, 'm2', false, expect.any(String)));
+  });
+
+  it('clears the conversation when closing Reply with X on a phone, so Delete does not target a hidden or mismatched mail', async () => {
+    render(<MailApp />);
+    await ready();
+    const m1 = await openThread('m1');
+    await act(async () => { await (seen.conversation!.onReply as (e: Email) => Promise<void>)(m1); });
+    await screen.findByTestId('composer');
+
+    // Close the composer with X: returns to the list with nothing open behind it.
+    act(() => { (seen.composer!.onClose as () => void)(); });
+    expect(pane()).toBe('list');
+    await press('Delete');
+    expect(deleteEmail).not.toHaveBeenCalled();
+
+    // Now open single message m2: reader must show m2 (not old conversation m1).
+    await open('m2');
+    expect(screen.queryByTestId('thread')).toBeNull();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+  });
+
+  it('targets the open phone conversation when Delete is pressed on a hardware keyboard', async () => {
+    render(<MailApp />);
+    await ready();
+    await openThread('m1');
+
+    await press('Delete');
+    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith(client, 'm1', false, expect.any(String)));
+    expect(pane()).toBe('list');
+    expect(screen.queryByTestId('thread')).toBeNull();
+  });
+
+  it('drops an in-flight conversation load when a single message is opened over it', async () => {
+    let finishThread!: (emails: Email[]) => void;
+    client.getThreadEmails = vi.fn().mockImplementation(() => new Promise<Email[]>((resolve) => { finishThread = resolve; }));
+    render(<MailApp />);
+    await ready();
+    const m1 = useEmailStore.getState().emails[0];
+    const thread = { threadId: m1.threadId, threadKey: m1.threadId, latestEmail: m1, emails: [m1] };
+    act(() => { void (seen.list!.onOpenConversation as (row: typeof thread) => Promise<void>)(thread); });
+    await screen.findByTestId('thread');
+
+    await open('m2');
+    await act(async () => { finishThread([m1]); });
+    expect(screen.queryByTestId('thread')).toBeNull();
+    expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+  });
+
+  it('targets the open single message on a phone instead of hidden ticked list rows when Delete is pressed', async () => {
+    const prevBatchDelete = useEmailStore.getState().batchDelete;
+    const batchDelete = vi.fn().mockResolvedValue(true);
+    useEmailStore.setState({
+      batchDelete,
+      selectedEmailKeys: new Set(['m1', 'm3']),
+    } as never);
+    try {
+      render(<MailApp />);
+      await ready();
+      await open('m2');
+      expect(pane()).toBe('viewer');
+      expect(await screen.findByTestId('reader')).toHaveTextContent('m2');
+
+      await press('Delete');
+      await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith(client, 'm2', false, expect.any(String)));
+      expect(batchDelete).not.toHaveBeenCalled();
+    } finally {
+      useEmailStore.setState({ batchDelete: prevBatchDelete } as never);
+    }
   });
 });
 
@@ -438,5 +554,154 @@ describe('single keys', () => {
     await screen.findByTestId('composer', {}, { timeout: 5000 });
     await press('j');
     expect(openId()).toBe('m1');
+  });
+});
+
+describe('keys with rows ticked and another message open', () => {
+  /** What was asked of the store, and for which messages. */
+  let asked: string[];
+  const originals = useEmailStore.getState();
+  beforeEach(() => {
+    asked = [];
+    seen.moving = null;
+    client.supportsContacts = () => false;
+    window.bulwarkDesktop = { version: 1, platform: 'win32', menu: { setState: () => {}, onCommand: () => () => {} } } as never;
+    const single = (name: string) => vi.fn(async (_client: unknown, id: string) => { asked.push(`${name} ${id}`); return true; });
+    const batch = (name: string) => vi.fn(async () => { asked.push(`${name} ${[...useEmailStore.getState().selectedEmailKeys].join()}`); return true; });
+    useEmailStore.setState({
+      deleteEmail: single('delete'), moveThreadToMailbox: single('archive'), markAsSpam: single('spam'), toggleStar: single('star'), markAsRead: single('read'),
+      batchDelete: batch('delete'), batchArchive: batch('archive'), batchMarkAsSpam: batch('spam'), batchSetStarred: batch('star'), batchMarkAsRead: batch('read'),
+    } as never);
+  });
+  afterEach(() => {
+    resetDesktopCommands();
+    window.bulwarkDesktop = undefined;
+    act(() => useMoveDialogStore.setState({ request: null }));
+    const { deleteEmail: d, moveThreadToMailbox, markAsSpam, toggleStar: star, markAsRead, batchDelete, batchArchive, batchMarkAsSpam, batchSetStarred, batchMarkAsRead } = originals;
+    useEmailStore.setState({ deleteEmail: d, moveThreadToMailbox, markAsSpam, toggleStar: star, markAsRead, batchDelete, batchArchive, batchMarkAsSpam, batchSetStarred, batchMarkAsRead });
+  });
+
+  const layouts: Record<string, () => void> = {
+    'the focused layout': () => useSettingsStore.setState({ mailLayout: 'focus' }),
+    'the split layout with room for one pane': () => { device.splitFits = false; },
+    'Mountain View': () => useSettingsStore.setState({ interfaceLayout: 'mountain-view' }),
+    'a phone': () => { device.current = { isMobile: true, isCompact: false }; },
+    'the split layout': () => {},
+    'the layout with the pane below': () => useSettingsStore.setState({ mailLayout: 'horizontal' }),
+    'the wide layout': () => useSettingsStore.setState({ mailLayout: 'wide' }),
+  };
+  const COVERED = ['the focused layout', 'the split layout with room for one pane', 'Mountain View', 'a phone'];
+  const BESIDE = ['the split layout', 'the layout with the pane below'];
+  const command = (id: string) => act(async () => { runDesktopCommand(id); });
+  const ACTIONS: [name: string, run: () => Promise<unknown>][] = [
+    ['delete', () => press('Delete')], ['archive', () => press('e')], ['spam', () => press('!')],
+    ['star', () => command('message.star')], ['read', () => command('message.markRead')],
+  ];
+  const show = async (layout: string) => {
+    layouts[layout]();
+    render(<MailApp />);
+    await ready();
+    act(() => useEmailStore.setState({ selectedEmailKeys: new Set(['m1', 'm3']) }));
+    await open('m2');
+  };
+  const cases = (names: string[]) => names.flatMap((layout) => ACTIONS.map(([action, run]) => [action, layout, run] as const));
+
+  it.each(cases(COVERED))('%s goes to the open message in its place: %s', async (action, layout, run) => {
+    await show(layout);
+    await run();
+    await waitFor(() => expect(asked).toEqual([`${action} m2`]));
+    expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['m1', 'm3']);
+  });
+
+  it.each(cases(BESIDE))('%s goes to the ticked rows beside it: %s', async (action, layout, run) => {
+    await show(layout);
+    await run();
+    await waitFor(() => expect(asked).toEqual([`${action} m1,m3`]));
+  });
+
+  it.each([...COVERED.map((layout) => [layout, ['m2']] as const), ...BESIDE.map((layout) => [layout, ['m1', 'm3']] as const)])('Move to… takes the messages on screen: %s', async (layout, ids) => {
+    await show(layout);
+    await command('message.move');
+    await waitFor(() => expect(seen.moving ?? useMoveDialogStore.getState().request?.emails.map((e) => e.id)).toEqual(ids));
+  });
+
+  it.each(COVERED.flatMap((layout) => [[layout, 'Back'], [layout, 'Escape']]))('the ticked rows count again in the list: %s, %s', async (layout, way) => {
+    await show(layout);
+    await screen.findByTestId('reader');
+    if (way === 'Back') await act(async () => { (seen.viewer!.onBack as () => void)(); });
+    else await press('Escape');
+    expect(openId()).toBeNull();
+    await press('Delete');
+    await waitFor(() => expect(asked).toEqual(['delete m1,m3']));
+  });
+
+  it('Delete in full screen goes to the open message, with a row of its conversation ticked behind it', async () => {
+    const answer = { ...message('m4', 5), threadId: 't-m2' };
+    useSettingsStore.setState({ disableThreading: false });
+    useEmailStore.setState({ emails: [...useEmailStore.getState().emails, answer] });
+    render(<MailApp />);
+    await ready();
+    act(() => useEmailStore.setState({ selectedEmailKeys: new Set(['m4']), listRows: [{ key: 'm2', members: ['m2', 'm4'] }] as never }));
+    await open('m2');
+    await act(async () => { (seen.viewer!.onToggleFullscreen as () => void)(); });
+    await press('Delete');
+    await waitFor(() => expect(asked).toEqual(['delete m2']));
+  });
+
+  describe.each(['the split layout', 'the layout with the pane below', 'the wide layout'])('rows ticked with Shift+J in full screen: %s', (layout) => {
+    const fullScreen = () => act(async () => { (seen.viewer!.onToggleFullscreen as () => void)(); });
+    const readerPane = () => screen.getByTestId('reader').closest('[data-pane="reader"]')!;
+    beforeEach(async () => {
+      layouts[layout]();
+      useEmailStore.setState({ lastSelectedEmailKey: null, selectionFocus: null });
+      render(<MailApp />);
+      await ready();
+      await open('m2');
+      await fullScreen();
+      await press('J', { shiftKey: true });
+      expect([...useEmailStore.getState().selectedEmailKeys]).toEqual(['m2', 'm3']);
+    });
+
+    it('leave the message on screen, and Delete goes to it', async () => {
+      expect(screen.getByTestId('reader')).toHaveTextContent('m2');
+      expect(readerPane()).not.toHaveClass('desk:hidden');
+      await press('Delete');
+      await waitFor(() => expect(asked).toEqual(['delete m2']));
+    });
+
+    it('count again out of full screen, and take the reader', async () => {
+      await fullScreen();
+      expect(seen.viewer!.isFullscreen).toBe(false);
+      expect(seen.viewer!.email).toBeNull();
+      await press('Delete');
+      await waitFor(() => expect(asked).toEqual(['delete m2,m3']));
+    });
+  });
+
+  it.each(['Back', 'Escape'])('Delete leaves the ticked rows alone behind a message that did not open, until %s', async (way) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    client.getEmail = vi.fn().mockRejectedValue(new Error('No answer'));
+    await show('the focused layout');
+    const notice = () => seen.viewer!.emptyPaneContent as React.ReactElement<{ onBack: () => void }>;
+    await waitFor(() => expect(notice()?.type).toBe(ReaderOpenFailure));
+    expect(seen.viewer!.email).toBeNull();
+    await press('Delete');
+    // Back in the list the same key takes them: once, so the first press did not.
+    if (way === 'Back') await act(async () => { notice().props.onBack(); });
+    else await press('Escape');
+    await press('Delete');
+    await waitFor(() => expect(asked).toEqual(['delete m1,m3']));
+  });
+
+  it('follows the window when it gets too narrow for both panes', async () => {
+    layouts['the split layout']();
+    const page = render(<MailApp />);
+    await ready();
+    act(() => useEmailStore.setState({ selectedEmailKeys: new Set(['m1', 'm3']) }));
+    await open('m2');
+    device.splitFits = false;
+    page.rerender(<MailApp onFolderShown={() => {}} />);
+    await press('Delete');
+    await waitFor(() => expect(asked).toEqual(['delete m2']));
   });
 });

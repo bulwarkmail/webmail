@@ -15,7 +15,7 @@ import { KEYWORD_DRAFT, KEYWORD_SEEN, keywordPointer } from "./patch-pointer";
 import { debug } from "@/lib/debug";
 import { sanitizeDisplayName, splitMailbox } from "@/lib/rfc5322-mailbox";
 import { jmapError, jmapErrorType, jmapSetError, type JmapErrorInfo } from "./core/errors";
-import { RescheduleDroppedError, RescheduleRestoredError } from "./reschedule-error";
+import { RescheduleDroppedError, RescheduleReadError, RescheduleRestoredError } from "./reschedule-error";
 import { isStandInId } from "./stand-in-ids";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
@@ -37,7 +37,7 @@ import { embedSignatureImages, hasMarkedSignatureImage, linkedForSigning, SIGNAT
 import { inlineSignatureImages, SIGNATURE_IMAGE_SOURCE } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
-import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, recipientMailbox, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { HOLD_BEYOND_ANY_LIMIT, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { utcDate } from '@/lib/utc-date';
@@ -133,6 +133,58 @@ export class SubmissionSteps {
   private submissionRoomRecheckAt = new Map<string, number>();
   /** Identities per candidate account for resolveSendAccountId, briefly cached. */
   private sendIdentitiesCache: { key: string; identitiesByAccount: Array<[string, Identity[]]>; expires: number } | null = null;
+  /** The blob ids of the draft versions saved here, by account and id. */
+  private savedDrafts = new Map<string, string | undefined>();
+  #draftKey(draftId: string, accountId: string | undefined): string {
+    return JSON.stringify([accountId || this.c.accountId, draftId]);
+  }
+  /** The blob id of a draft version saved here, for whoever goes on with it. Read when the server's answer to the save had none. */
+  async draftBlobIdOf(draftId: string, accountId?: string): Promise<string | undefined> {
+    const key = this.#draftKey(draftId, accountId);
+    if (this.savedDrafts.has(key) && !this.savedDrafts.get(key)) {
+      const read = await invoke(this.c.transport,
+        call("Email/get", { accountId: accountId || this.c.accountId, ids: [draftId], properties: ["id", "blobId"] }),
+        { onError: 'empty', empty: undefined },
+      ).catch(() => undefined);
+      this.savedDrafts.set(key, (read?.list?.[0] as Pick<Email, 'blobId'> | undefined)?.blobId);
+    }
+    return this.savedDrafts.get(key);
+  }
+  /**
+   * Whether `draftId` in that account is the draft whose blob id was `blobId`
+   * when it was opened or saved. No when it can't be read, and when its account
+   * or blob id isn't known: nothing stands in for either.
+   *
+   * A draft made on this device has a stand-in for both ids. Read by it, it
+   * answers with the stand-in while it is only here, and with the server's id
+   * once it is there: then it has to be a draft in that account.
+   */
+  async isDraftVersion(draftId: string, accountId: string | undefined, blobId: string | undefined): Promise<boolean> {
+    if (!accountId || !draftId) return false;
+    const standIn = isStandInId(draftId);
+    const known = blobId && !isStandInId(blobId) ? blobId : undefined;
+    if (!standIn && !known) return false;
+    try {
+      const response = await invoke(this.c.transport,
+        call("Email/get", { accountId, ids: [draftId], properties: ["id", "blobId", "keywords"] }),
+        { onError: 'empty', empty: undefined },
+      );
+      const email = response?.list?.[0] as Pick<Email, 'id' | 'blobId' | 'keywords'> | undefined;
+      if (!email) return false;
+      if (standIn && email.id === draftId) return true;
+      return email.keywords?.[KEYWORD_DRAFT] === true && (!known || email.blobId === known);
+    } catch (error) {
+      debug.warn('email', 'Could not read the old version of a draft, it stays:', error);
+      return false;
+    }
+  }
+  /** Removes a draft version, only when it is that draft (isDraftVersion). False when it stays. */
+  async removeDraftVersion(draftId: string, accountId: string | undefined, blobId: string | undefined): Promise<boolean> {
+    if (!(await this.isDraftVersion(draftId, accountId, blobId))) return false;
+    await this.c.api.deleteEmail(draftId, accountId);
+    this.savedDrafts.delete(this.#draftKey(draftId, accountId));
+    return true;
+  }
   async createDraft(
     to: string[],
     subject: string,
@@ -149,7 +201,7 @@ export class SubmissionSteps {
     references?: string[],
     // `classification`: the composer's label choice (an id, null for none),
     // kept in X-Bulwark-Label so a re-opened draft restores it.
-    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean; draftsMailboxId?: string },
+    options?: { priority?: MessagePriority; accountId?: string; previousDraftAccountId?: string; previousDraftBlobId?: string; classification?: string | null; keywords?: string[]; signatureAtEnd?: boolean; draftsMailboxId?: string },
   ): Promise<string> {
     // A draft for a group identity belongs in the group's Drafts, like its
     // Sent copy (#1090).
@@ -218,9 +270,9 @@ export class SubmissionSteps {
       // "Name <addr>" must be split into the two JMAP fields: storing the whole
       // mailbox as the address makes the server treat the display name as part
       // of the addr-spec, and the draft goes out to `Name<addr` (#672).
-      to: to.map((recipient) => splitMailbox(recipient)),
-      cc: cc?.length ? cc.map((recipient) => splitMailbox(recipient)) : undefined,
-      bcc: bcc?.length ? bcc.map((recipient) => splitMailbox(recipient)) : undefined,
+      to: to.map(recipientMailbox),
+      cc: cc?.length ? cc.map(recipientMailbox) : undefined,
+      bcc: bcc?.length ? bcc.map(recipientMailbox) : undefined,
       subject,
       keywords: { ...outgoingKeywordMap(options?.keywords), [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true },
       mailboxIds: { [draftsMailbox.id]: true },
@@ -289,19 +341,24 @@ export class SubmissionSteps {
 
       if (result.created?.[emailId]) {
         const newDraftId = result.created[emailId].id;
+        this.savedDrafts.set(this.#draftKey(newDraftId, draftAccountId), result.created[emailId].blobId);
 
-        if (draftId) {
+        // A version saved on the device replaces the old one when it reaches the
+        // server, not before: the old one stays there until then. The device
+        // is told which one it was.
+        const onDevice = isStandInId(newDraftId);
+        const oldAccountId = options?.previousDraftAccountId;
+        const oldBlobId = options?.previousDraftBlobId;
+        if (draftId && oldAccountId && (onDevice ? !!oldBlobId || isStandInId(draftId) : await this.isDraftVersion(draftId, oldAccountId, oldBlobId))) {
           try {
-            // A version saved on the device replaces the old one when it
-            // reaches the server, not before: the old one stays there until then.
-            const onDevice = isStandInId(newDraftId);
             const destroyResponse = await sendBatch(this.c.transport, [
-              call("Email/set", { accountId: options?.previousDraftAccountId || this.c.accountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId } : {}) }),
+              call("Email/set", { accountId: oldAccountId, destroy: [draftId], ...(onDevice ? { replacedBy: newDraftId, replacedBlobId: oldBlobId } : {}) }),
             ], undefined, onDevice ? { deviceOnly: true } : undefined);
             const destroyResult = answerAt(destroyResponse)?.[1];
             if (destroyResult?.notDestroyed) {
               console.warn('Failed to destroy old draft:', destroyResult.notDestroyed);
             }
+            this.savedDrafts.delete(this.#draftKey(draftId, oldAccountId));
           } catch (err) {
             console.warn('Failed to destroy old draft:', err);
           }
@@ -488,12 +545,12 @@ export class SubmissionSteps {
     const emailCreate: Record<string, unknown> = {
       from: [{ ...(sanitizedFromName ? { name: sanitizedFromName } : {}), email: senderEmail }],
       replyTo: identityReplyTo?.length ? identityReplyTo : undefined,
-      to: to.map((recipient) => splitMailbox(recipient)),
+      to: to.map(recipientMailbox),
       // RFC 5322 §3.6.3: To/Cc carry an address-list (non-empty). Sending
       // cc:[] makes the server emit a literal `Cc:` header with no addresses,
       // which is malformed and a spam signal. Omit the field when empty.
-      cc: cc?.length ? cc.map((recipient) => splitMailbox(recipient)) : undefined,
-      bcc: bcc?.length ? bcc.map((recipient) => splitMailbox(recipient)) : undefined,
+      cc: cc?.length ? cc.map(recipientMailbox) : undefined,
+      bcc: bcc?.length ? bcc.map(recipientMailbox) : undefined,
       subject,
       messageId: [options?.messageId ?? generateMessageId(senderEmail)],
       inReplyTo: normalizedInReplyTo?.length ? normalizedInReplyTo : undefined,
@@ -872,14 +929,14 @@ export class SubmissionSteps {
     // draft. A failure here leaves an orphan in Drafts, which is reported as
     // a filing warning rather than a failed send (#849). The submission
     // record rides along, and nothing about it may turn into a warning.
-    if (draftId && createdEmailId) {
+    if (draftId && createdEmailId && await this.isDraftVersion(draftId, options?.draftAccountId, options?.draftBlobId)) {
       // A draft still on the device is answered by the device, which can't
       // remove a record on the server: that one goes on its own.
       const recordAlongside = submissionToDestroy && !isStandInId(draftId) ? submissionToDestroy : undefined;
       if (submissionToDestroy && !recordAlongside) await this.destroyEmailSubmissions([submissionToDestroy], submissionAccountId);
       try {
         const cleanupCalls: Call[] = [
-          call("Email/set", { accountId: options?.draftAccountId || this.c.accountId, destroy: [draftId] }),
+          call("Email/set", { accountId: options!.draftAccountId!, destroy: [draftId] }),
         ];
         if (recordAlongside) {
           cleanupCalls.push(submissionDestroyCall([recordAlongside], submissionAccountId, "1"));
@@ -1160,11 +1217,10 @@ export class SubmissionSteps {
       throw submissionFailure(error, keepsCopy);
     }
   }
-  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string } | undefined> {
-    const result = await submissions.getEmailSubmissions<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }, null>(this.c.transport,
+  async #getEmailSubmissionForReschedule(submissionId: string, accountId?: string): Promise<{ list?: Array<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }>; notFound?: string[] | null } | null> {
+    return submissions.getEmailSubmissions<{ identityId?: string; envelope?: { mailFrom?: EnvelopeAddress | null; rcptTo?: EnvelopeAddress[] | null }; sendAt?: string }, null>(this.c.transport,
       accountId ?? await this.#resolveSubmissionAccountId(submissionId), [submissionId], ['identityId', 'envelope', 'sendAt'],
       { onError: 'empty', empty: null });
-    return result?.list?.[0];
   }
   /**
    * The account a message sent From `fromEmail` belongs to: where it is
@@ -1177,17 +1233,23 @@ export class SubmissionSteps {
    * identity among the member's own identities, so the send then silently went
    * through the member's account and its Sent copy landed there.
    *
-   * Order: an account named exactly `fromEmail`; then an account that owns an
-   * identity for the address - exact, then sub-address, then wildcard, and a
-   * delegated (group/shared) account before the primary one, since the
-   * primary may merely mirror the group's identity; else the primary account.
-   * A sub-address of the member's own address stays theirs even when a
-   * shared catch-all account has a wildcard identity for the domain.
+   * Order: an account named exactly `fromEmail` (only the own account or one
+   * that can submit - a group principal without the submission capability
+   * must send through the submission account and its matching identity,
+   * #2734); then an account that owns an identity for the address - exact,
+   * then sub-address, then wildcard, and a delegated (group/shared) account
+   * before the primary one, since the primary may merely mirror the group's
+   * identity; else the primary account. A sub-address of the member's own
+   * address stays theirs even when a shared catch-all account has a wildcard
+   * identity for the domain.
    */
   async resolveSendAccountId(fromEmail?: string): Promise<string> {
     if (!fromEmail) return this.c.accountId;
     const from = splitMailbox(fromEmail).email.toLowerCase();
-    const named = Object.keys(this.c.accounts).find(id => this.c.accounts[id]?.name?.toLowerCase() === from);
+    const named = Object.keys(this.c.accounts).find(id =>
+      this.c.accounts[id]?.name?.toLowerCase() === from
+      && (id === this.c.accountId || !!this.c.session?.accounts?.[id]?.accountCapabilities?.['urn:ietf:params:jmap:submission']),
+    );
     if (named) return named;
 
     const delegated = Object.keys(this.c.accounts).filter(id =>
@@ -2192,12 +2254,28 @@ export class SubmissionSteps {
     const mailboxes = await this.c.api.getMailboxes(submissionAccountId);
     const draftsMailbox = mailboxes.find(mb => mb.role === 'drafts');
     const sentMailbox = mailboxes.find(mb => mb.role === 'sent');
-    const original = await this.#getEmailSubmissionForReschedule(submissionId, submissionAccountId);
+    const originalResult = await this.#getEmailSubmissionForReschedule(submissionId, submissionAccountId);
+    if (originalResult?.notFound?.includes(submissionId)) throw new NoLongerScheduledError(false);
+    const original = originalResult?.list?.[0];
+    // Once cancelled, the only way back is to submit the same envelope with
+    // the time left on its hold. Headers may omit recipients (Bcc).
+    const originalTime = Date.parse(original?.sendAt ?? '');
+    if (Number.isFinite(originalTime) && originalTime <= Date.now()) {
+      const status = await this.#getSubmissionStatus(submissionId, submissionAccountId).catch(() => undefined);
+      if (status === 'final' || status === 'canceled') throw new NoLongerScheduledError(status === 'final');
+      throw new RescheduleReadError();
+    }
+    const existingEnvelope = original?.envelope;
+    const envelopeRecipients = existingEnvelope?.rcptTo;
+    if (!original || !Number.isFinite(originalTime) || !envelopeRecipients?.length
+      || envelopeRecipients.some(recipient => !recipient.email)) {
+      throw new RescheduleReadError();
+    }
     // The original's identity is one of the submission account's. The caller's
     // may be the composer's, from the login's own account: for a group
     // identity's message that id names nothing in the group account, or
     // another identity.
-    const submissionIdentityId = original?.identityId || identityId;
+    const submissionIdentityId = original.identityId || identityId;
     // The identity and the Email live beside the submission, so look both up in
     // the owning account. getIdentities() only knows the primary account's
     // identities; a shared identity missing there would silently put the login
@@ -2213,12 +2291,7 @@ export class SubmissionSteps {
     } catch (error) {
       console.error('Failed to get identity for reschedule:', error);
     }
-    const existingEnvelope = original?.envelope;
-    const email = existingEnvelope?.rcptTo?.length ? undefined : await this.c.api.getEmail(emailId, submissionAccountId);
-    const envelopeRecipients = existingEnvelope?.rcptTo?.length
-      ? existingEnvelope.rcptTo
-      : [...(email?.to || []), ...(email?.cc || []), ...(email?.bcc || [])];
-    const fromEmail = identity?.email || this.c.username;
+    const fromEmail = existingEnvelope?.mailFrom?.email || identity?.email || this.c.username;
 
     type Created = { id: string; sendAt?: string; deliveryStatus?: Record<string, DeliveryStatus> };
     // A server can apply the write and lose only its answer. Query the owner,
@@ -2257,13 +2330,17 @@ export class SubmissionSteps {
       if (!found) throw new ReplacementAbsentError();
       return found;
     };
-    // `until`: when the submission goes out (ms); absent, at once.
-    const createSubmission = async (until: number | undefined): Promise<Created> => {
+    // `until`: when the submission goes out (ms). Never omitted: a reschedule
+    // or its recovery must never fall back to an immediate send.
+    const createSubmission = async (until: number, opts?: { abortIfPast?: boolean }): Promise<Created> => {
       // HOLDFOR counts from when the server takes the request, so a retry
       // after making room takes the time spent off it.
-      const holdFor = () => until === undefined ? undefined : Math.max(1, Math.ceil((until - Date.now()) / 1000));
       const send = async () => {
-        const envelope = rescheduledEnvelope(fromEmail, holdFor(), existingEnvelope, envelopeRecipients);
+        if (opts?.abortIfPast && until <= Date.now()) {
+          throw new Error('Original scheduled send time has passed');
+        }
+        const holdFor = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+        const envelope = rescheduledEnvelope(fromEmail, holdFor, existingEnvelope, envelopeRecipients);
         return sendBatch(this.c.transport, [
           call('EmailSubmission/set', {
             accountId: submissionAccountId,
@@ -2356,18 +2433,17 @@ export class SubmissionSteps {
       // Not after a replacement whose answer was lost: that the server shows
       // none does not prove the request will never land, and a restore next to
       // it would send the message twice.
-      const originalTime = original?.sendAt ? new Date(original.sendAt).getTime() : NaN;
       let restored: Created | undefined;
-      if (!(error instanceof ReplacementAbsentError)) {
+      if (!(error instanceof ReplacementAbsentError) && originalTime > Date.now()) {
         try {
-          restored = await createSubmission(Number.isFinite(originalTime) && originalTime > Date.now() ? originalTime : undefined);
+          restored = await createSubmission(originalTime, { abortIfPast: true });
         } catch (restoreError) {
           if (restoreError instanceof SendUnconfirmedError) throw restoreError;
           console.error('Failed to restore the original scheduled send after reschedule failure:', restoreError);
         }
       }
       if (restored && !(await withdrawIfDead(restored).catch(() => null))) {
-        throw new RescheduleRestoredError(message, restored.id, restored.sendAt || original?.sendAt, error);
+        throw new RescheduleRestoredError(message, restored.id, restored.sendAt || original.sendAt, error);
       }
       // Neither went through: the message is not scheduled any more. Make sure
       // it sits in Drafts rather than in Sent looking like it went out.

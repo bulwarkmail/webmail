@@ -6,7 +6,7 @@ import { whenIdle } from "@/lib/when-idle";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { useFirstRunStore } from "@/lib/desktop/first-run";
 import { LEGACY_DB_NAME } from "@/lib/offline/legacy-db-name";
-import { OFFLINE_EVICTED_KEY, useOfflineStore } from "@/lib/offline/state";
+import { OFFLINE_EVICTED_KEY, OFFLINE_SET_ASIDE_KEY, useOfflineStore } from "@/lib/offline/state";
 import { STORE_DB_NAME, STORE_OPENED_KEY } from "@/lib/store/client/keys";
 import { HostBoundary } from "@/components/providers/host-boundary";
 import { afterSignInPage } from "@/lib/sign-in-hold";
@@ -50,6 +50,7 @@ const SettingsSyncOffer = dynamic(() => import("@/components/providers/settings-
 
 const CalendarAlertsRunner = dynamic(() => import("@/components/providers/calendar-alerts-runner").then((m) => m.CalendarAlertsRunner), { ssr: false });
 const FreeBusyAutoShare = dynamic(() => import("@/components/calendar/free-busy-auto-share").then((m) => m.FreeBusyAutoShare), { ssr: false });
+const OwnTagSync = dynamic(() => import("@/components/settings/own-tag-sync").then((m) => m.OwnTagSync), { ssr: false });
 const AccountTemplateSync = dynamic(() => import("@/components/templates/account-template-sync").then((m) => m.AccountTemplateSync), { ssr: false });
 const PluginDialogHost = dynamic(() => import("@/components/plugins/plugin-dialog-host").then((m) => m.PluginDialogHost), { ssr: false });
 const PluginNoticeHost = dynamic(() => import("@/components/plugins/plugin-notice-host").then((m) => m.PluginNoticeHost), { ssr: false });
@@ -145,7 +146,7 @@ function offlineUsedHere(): boolean {
   const s = useOfflineStore.getState();
   if (s.enabled.length > 0 || Object.keys(s.choices).length > 0 || Object.keys(s.health).length > 0) return true;
   try {
-    return localStorage.getItem(STORE_OPENED_KEY) !== null || localStorage.getItem(OFFLINE_EVICTED_KEY) !== null;
+    return localStorage.getItem(STORE_OPENED_KEY) !== null || localStorage.getItem(OFFLINE_EVICTED_KEY) !== null || localStorage.getItem(OFFLINE_SET_ASIDE_KEY) !== null;
   } catch {
     return true;
   }
@@ -189,6 +190,7 @@ export function DeferredAccountArchiveRestorePrompt() { return <AfterBoot name="
 
 export function DeferredCalendarAlertsRunner() { return <AfterBoot name="CalendarAlertsRunner"><CalendarAlertsRunner /></AfterBoot>; }
 export function DeferredFreeBusyAutoShare() { return <AfterBoot name="FreeBusyAutoShare"><FreeBusyAutoShare /></AfterBoot>; }
+export function DeferredOwnTagSync() { return <AfterBoot name="OwnTagSync"><OwnTagSync /></AfterBoot>; }
 export function DeferredAccountTemplateSync() { return <AfterBoot name="AccountTemplateSync"><AccountTemplateSync /></AfterBoot>; }
 export function DeferredPluginDialogHost() { return <AfterBoot name="PluginDialogHost"><PluginDialogHost /></AfterBoot>; }
 export function DeferredPluginNoticeHost() { return <AfterBoot name="PluginNoticeHost"><PluginNoticeHost /></AfterBoot>; }

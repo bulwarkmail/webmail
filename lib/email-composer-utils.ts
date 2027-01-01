@@ -1,6 +1,7 @@
 import { leavesTextOut } from "@/lib/body-parts";
 import { allPartsShown } from "@/lib/all-parts-shown";
-import { isValidEmail } from "@/lib/validation";
+import { toAsciiEmail } from "@/lib/idn";
+import { isValidRecipient } from "@/lib/validation";
 import { splitMailbox, unquoteDisplayName } from "@/lib/rfc5322-mailbox";
 import { boundNesting } from "@/lib/html-nesting";
 import { parseHtmlSafely } from "@/lib/email-text";
@@ -429,7 +430,7 @@ export function parseRecipient(s: string): Recipient {
         .filter((m) => m.email && !m.group);
       // Only accept the group form when at least one member is an address -
       // typed garbage like "Subject: hello;" stays a plain (invalid) recipient.
-      if (members.some((m) => isValidEmail(m.email))) {
+      if (members.some((m) => isValidRecipient(m.email))) {
         return { name: unquoteDisplayName(trimmed.slice(0, colon)), email: '', group: { members } };
       }
     }
@@ -452,9 +453,9 @@ export function defaultSuggestionIndex(input: string, suggestions: Array<{ email
   const typed = input.trim();
   if (!typed || suggestions.length === 0) return -1;
   const { email } = parseRecipient(typed);
-  if (isValidEmail(email)) {
-    const lower = email.toLowerCase();
-    return suggestions.findIndex((s) => s.email.toLowerCase() === lower);
+  if (isValidRecipient(email)) {
+    const key = recipientKey(email);
+    return suggestions.findIndex((s) => recipientKey(s.email) === key);
   }
   return 0;
 }
@@ -495,26 +496,67 @@ export function formatRecipientEntry(r: Recipient): string {
   return formatRecipient(r.name, r.email);
 }
 
+/** A recipient list with every address put through `convert` (toAsciiEmail to store it, toUnicodeEmail to show it). */
+export function withRecipientAddresses(entries: readonly string[] | undefined, convert: (address: string) => string): string[] {
+  return (entries ?? []).map((entry) => {
+    const r = parseRecipient(entry);
+    const addresses = (r.group?.members ?? [r]).map((m) => m.email);
+    if (addresses.every((address) => convert(address) === address)) return entry;
+    const members = r.group?.members.map((m) => ({ ...m, email: convert(m.email) }));
+    return formatRecipientEntry(members ? { ...r, group: { members } } : { ...r, email: convert(r.email) });
+  });
+}
+
 /** Serializes a recipient array into a comma-separated string. */
 export function formatRecipientList(recipients: Recipient[]): string {
   return recipients.map(formatRecipientEntry).join(', ');
+}
+
+/** An address as two recipients compare, whichever way its domain is written. */
+const recipientKey = (email: string) => toAsciiEmail(email.trim()).toLowerCase();
+
+/** The chips with every domain in ASCII form, for plugins: the form a message is sent in. An unchanged chip stays the same object. */
+export function asciiRecipients(recipients: Recipient[]): Recipient[] {
+  return recipients.map((r) => {
+    if (r.group) {
+      const members = r.group.members.map((m) => ({ ...m, email: toAsciiEmail(m.email) }));
+      return members.some((m, i) => m.email !== r.group!.members[i].email) ? { ...r, group: { ...r.group, members } } : r;
+    }
+    const email = toAsciiEmail(r.email);
+    return email === r.email ? r : { ...r, email };
+  });
+}
+
+/** What plugins made of asciiRecipients(typed), its addresses as the user typed them where plugins left them. */
+export function recipientsAsTyped(answered: Recipient[], typed: Recipient[]): Recipient[] {
+  const identity = (r: Recipient) => JSON.stringify(r.group ?? r.email);
+  // Each typed chip answers for one: the same address can be there twice, written differently.
+  const left = asciiRecipients(typed).map((asked, i) => ({ asked: identity(asked), typed: typed[i] }));
+  return answered.map((chip) => {
+    const at = left.findIndex(({ asked }) => asked === identity(chip));
+    if (at < 0) return chip;
+    const [{ typed: before }] = left.splice(at, 1);
+    return before.group ? { ...chip, group: before.group } : { ...chip, email: before.email };
+  });
 }
 
 /**
  * Expands contact-group chips into their members for sending and
  * draft-saving. Deduplicates case-insensitively by address across the whole
  * list, keeping the first occurrence - an explicitly added individual wins
- * over the same address arriving again via a group.
+ * over the same address arriving again via a group. Domains come out in ASCII
+ * form, the one the checks, plugins and the server go by.
  */
 export function expandRecipients(recipients: Recipient[]): Recipient[] {
   const seen = new Set<string>();
   const out: Recipient[] = [];
   for (const r of recipients) {
     for (const entry of r.group ? r.group.members : [r]) {
-      const key = entry.email.trim().toLowerCase();
+      const email = toAsciiEmail(entry.email);
+      const key = recipientKey(email);
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      out.push({ name: entry.name, email: entry.email });
+      out.push({ name: entry.name, email });
     }
   }
   return out;
@@ -528,7 +570,7 @@ export function expandRecipients(recipients: Recipient[]): Recipient[] {
 export function invalidRecipientAddresses(recipients: Recipient[]): string[] {
   return recipients
     .flatMap((r) => (r.group ? r.group.members : [r]))
-    .filter((r) => !isValidEmail(r.email))
+    .filter((r) => !isValidRecipient(r.email))
     .map((r) => r.email);
 }
 
@@ -547,7 +589,7 @@ const HEADER_LABEL = /^[ \t]*[\p{L}\p{M}-]+[ \t\u00a0]*:(?=[^\n\r]*@)/gmu;
 
 /** True when a whitespace/semicolon token of `value` is an address in its own right. */
 function carriesAddress(value: string): boolean {
-  return value.split(/[\s;]+/).some((t) => isValidEmail(t.trim().replace(/^<|>$/g, '')));
+  return value.split(/[\s;]+/).some((t) => isValidRecipient(t.trim().replace(/^<|>$/g, '')));
 }
 
 /**
@@ -570,15 +612,15 @@ export function splitPastedRecipients(
   text: string,
   existingEmails: string[] = [],
 ): { valid: Recipient[]; invalid: string[] } {
-  const seen = new Set(existingEmails.map((e) => e.toLowerCase()));
+  const seen = new Set(existingEmails.map(recipientKey));
   const valid: Recipient[] = [];
   const invalid: string[] = [];
 
   // Adds a recipient if its address is valid and unseen. Returns true when the
   // entry is fully handled (valid or a known duplicate) so the caller can stop.
   const tryAdd = (r: Recipient): boolean => {
-    if (!isValidEmail(r.email)) return false;
-    const key = r.email.toLowerCase();
+    if (!isValidRecipient(r.email)) return false;
+    const key = recipientKey(r.email);
     if (!seen.has(key)) {
       seen.add(key);
       valid.push(r.name ? { name: r.name, email: r.email } : { email: r.email });

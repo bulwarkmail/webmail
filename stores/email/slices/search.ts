@@ -10,16 +10,16 @@ import { knownTagIds } from "@/lib/known-tag-ids";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { searchUnifiedEmails, advancedSearchUnifiedEmails, searchCrossViewEmails, advancedSearchCrossViewEmails, fetchTagEmails, searchAcrossAccounts, advancedSearchAcrossAccounts, emailsByIdAcrossAccounts } from "@/lib/unified-mailbox";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
-import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions } from "@/stores/email/account-clients";
-import { beginFirstPage, dropPageOnSearchEdit } from "@/stores/email/list-requests";
+import { buildTagViewAccountClients, buildUnifiedAccountClients, tagViewAccounts, unifiedScopeOptions, withHitSource } from "@/stores/email/account-clients";
+import { beginFirstPage, dropPageOnSearchEdit, newList, noList } from "@/stores/email/list-requests";
 import { mailboxesInView, resolveActionClient } from "@/stores/email/routing";
 import { NO_SELECTION } from "@/stores/email/row-patches";
 import { LIST_HOOK_BUDGET_MS, prepareFetchedRows } from "@/stores/email/scheduled";
 import { emailStoreOf } from "@/stores/email/store-handle";
-import { acrossAccountsSearchOptions, currentSearchScopeDefault, pluginSearchResultIds, transformSearch, withSnippetBatches } from "@/stores/email/search-helpers";
+import { endFirstPage } from "@/stores/email/reload-list";
+import { acrossAccountsSearchOptions, currentSearchScopeDefault, pinSearchTime, pluginSearchResultIds, transformSearch, withSnippetBatches, type SearchTime } from "@/stores/email/search-helpers";
 import { cancelEmailSearch, forgetProvidedSearchResults, highlightWhenSnippetsArrive, startProvidedSearchResults } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
-import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /** A page of search results, from one account or several. */
 interface SearchPage {
@@ -36,8 +36,8 @@ interface SearchRun {
   isCurrentSearch: () => boolean;
   /** The list still shows this search's results (it may be done). */
   stillShown: () => boolean;
-  /** The search is done with the list, or gave up. */
-  end: () => void;
+  /** The search is done with the list, or gave up (beginFirstPage). */
+  end: () => boolean;
 }
 
 /** Stops the search still running and starts this one's run. */
@@ -92,18 +92,21 @@ async function findSearchPage(
   terms: SearchTerms,
   mailboxes: () => Mailbox[],
   isCurrentSearch: () => boolean,
+  searchTime: SearchTime,
 ): Promise<SearchFound | undefined> {
   const { isUnifiedView, unifiedRole, crossView, searchMailboxId, selectedKeyword } = view;
   const { query, filters, advanced } = terms;
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
-  const fieldFilter = (mailboxId?: string) => buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(), getEffectiveTimeZone());
+  const viewing = get().viewingAccountId;
+  const fieldFilter = (mailboxId?: string, login = viewing) =>
+    buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(login), searchTime.timeZone, searchTime.now);
   if (isUnifiedView && crossView) {
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;
     // Cross views apply the advanced filter (text + fields) on top of the
     // view membership; an empty filter degrades to a plain membership query.
     const page = advanced
-      ? await advancedSearchCrossViewEmails(built, crossView, fieldFilter(), emailsPerPage, 0)
+      ? await advancedSearchCrossViewEmails(built, crossView, (account) => fieldFilter(undefined, account.clientAccountId), emailsPerPage, 0)
       : await searchCrossViewEmails(built, crossView, query, emailsPerPage, 0);
     return { page, accountId: undefined };
   }
@@ -111,7 +114,7 @@ async function findSearchPage(
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;
     const page = advanced
-      ? await advancedSearchUnifiedEmails(built, unifiedRole, (mailboxId) => fieldFilter(mailboxId), emailsPerPage, 0)
+      ? await advancedSearchUnifiedEmails(built, unifiedRole, (mailboxId, account) => fieldFilter(mailboxId, account.clientAccountId), emailsPerPage, 0)
       : await searchUnifiedEmails(built, unifiedRole, query, emailsPerPage, 0);
     return { page, accountId: undefined };
   }
@@ -139,7 +142,7 @@ async function findSearchPage(
   const page = withSnippetBatches(advanced
     ? await actionClient.advancedSearchEmails(fieldFilter(jmapMailboxId), accountId, emailsPerPage, 0, { deferSnippets: true })
     : await actionClient.searchEmails(query, jmapMailboxId, accountId, emailsPerPage, 0, { deferSnippets: true }));
-  return { page, accountId };
+  return { page: { ...page, emails: withHitSource(get, client, accountId, page.emails) }, accountId };
 }
 
 /**
@@ -173,7 +176,7 @@ async function finishSearchPage(
   if (!isCurrentSearch()) return undefined;
   if (extraIds.length > 0) {
     const newEmails = await resolveActionClient(get, client).getSomeEmails(extraIds, accountId);
-    page.emails.push(...newEmails);
+    page.emails.push(...withHitSource(get, client, accountId, newEmails));
     page.total += newEmails.length;
   }
   if (!isCurrentSearch()) return undefined;
@@ -190,7 +193,7 @@ async function addLateSearchResults(client: IJMAPClient, accountId: string | und
   const wanted = ids.filter((id) => !shown.has(id));
   if (wanted.length === 0) return;
   const found = await resolveActionClient(get, client).getSomeEmails(wanted, accountId);
-  const rows = await prepareFetchedRows(found, get);
+  const rows = await prepareFetchedRows(withHitSource(get, client, accountId, found), get);
   if (!stillShown()) return;
   store.setState((state) => {
     const have = new Set(state.emails.map((e) => e.id));
@@ -208,11 +211,9 @@ function failedSearch(get: StoreGet, error: unknown): Partial<EmailStore> {
     error: message,
     listError: message,
     isLoading: false,
-    emails: [],
+    ...noList(),
     externalSearchResults: [],
     externalSearchPending: [],
-    hasMoreEmails: false,
-    totalEmails: 0,
     searchAbortController: null,
   };
 }
@@ -239,20 +240,20 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
 
     searchEmails: async (client, typedQuery) => {
       const { controller, isCurrentSearch, stillShown, end } = beginSearchRun(get().searchAbortController, get);
-      // The rows on screen stay, dimmed, until the results land, as on a folder
-      // switch, instead of being torn down for a skeleton and rebuilt a round
-      // trip later. What the mail view renders from is written only once the
-      // request is on its way (see afterRequestDispatch); the controller is
-      // recorded at once so a superseding search can still cancel this one.
-      set({ isLoadingMore: false, searchAbortController: controller, ...(typedQuery === get().searchQuery ? {} : NO_SELECTION(get())) });
-      afterRequestDispatch(() => {
-        if (isCurrentSearch()) set({
-          isLoading: true, error: null, listError: null, searchQuery: typedQuery,
-          // A page dispatched before this query write still belongs to the old list.
-          ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
-        });
-      });
       try {
+        // The rows on screen stay, dimmed, until the results land, as on a folder
+        // switch, instead of being torn down for a skeleton and rebuilt a round
+        // trip later. What the mail view renders from is written only once the
+        // request is on its way (see afterRequestDispatch); the controller is
+        // recorded at once so a superseding search can still cancel this one.
+        set({ isLoadingMore: false, searchAbortController: controller, ...(typedQuery === get().searchQuery ? {} : NO_SELECTION(get())) });
+        afterRequestDispatch(() => {
+          if (isCurrentSearch()) set({
+            isLoading: true, error: null, listError: null, searchQuery: typedQuery,
+            // A page dispatched before this query write still belongs to the old list.
+            ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
+          });
+        });
         // The store keeps what the user typed; plugins' changes apply to this run.
         // Without listeners the request goes out in this same tick, as before.
         const search = emailHooks.onSearch.size > 0
@@ -267,12 +268,12 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const view = get();
         startProvidedSearchResults(search.query, view.searchFilters, { get, set });
         const terms: SearchTerms = { ...search, advanced: false };
-        const found = await findSearchPage(get, client, view, terms, () => mailboxesInView(get()), isCurrentSearch);
+        const found = await findSearchPage(get, client, view, terms, () => mailboxesInView(get()), isCurrentSearch, pinSearchTime(get));
         if (!found) return;
         const page = await finishSearchPage(client, found, { query: search.query, filters: view.searchFilters }, isCurrentSearch, get, stillShown);
         if (!page) return;
         set({
-          emails: page.emails,
+          ...newList(page.emails),
           hasMoreEmails: page.hasMore,
           totalEmails: page.total,
           // Also here: a fast answer can land before the deferred loading write.
@@ -292,7 +293,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           ...(get().searchQuery !== typedQuery ? { isLoadingMore: false } : {}),
         });
       } finally {
-        end();
+        endFirstPage(end, isCurrentSearch, get, client);
       }
     },
 
@@ -301,13 +302,12 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
       const { searchQuery: typedQuery, searchFilters: typedFilters, searchMailboxId, isUnifiedView, selectedKeyword } = view;
       const mailboxes = mailboxesInView(get());
       const { controller, isCurrentSearch, stillShown, end } = beginSearchRun(view.searchAbortController, get);
-      // See searchEmails: the rows stay, the loading state follows the request.
-      set({ isLoadingMore: false, searchAbortController: controller });
-      afterRequestDispatch(() => {
-        if (isCurrentSearch()) set({ isLoading: true, error: null, listError: null });
-      });
-
       try {
+        // See searchEmails: the rows stay, the loading state follows the request.
+        set({ isLoadingMore: false, searchAbortController: controller });
+        afterRequestDispatch(() => {
+          if (isCurrentSearch()) set({ isLoading: true, error: null, listError: null });
+        });
         const { query: searchQuery, filters: searchFilters } = transformed
           ?? (emailHooks.onSearch.size > 0 ? await transformSearch(typedQuery, typedFilters) : { query: typedQuery, filters: typedFilters });
         if (!isCurrentSearch()) return;
@@ -331,16 +331,17 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           startProvidedSearchResults(searchQuery, searchFilters, { get, set });
         }
         const terms: SearchTerms = { query: searchQuery, filters: searchFilters, advanced: true };
+        const searchTime = pinSearchTime(get);
         // A plugin's own list (#954): exactly those messages, in its order,
         // wherever the user is, read from the accounts this login reaches.
         const found = pluginList
           ? { page: await emailsByIdAcrossAccounts(buildTagViewAccountClients(get, client), pluginList), accountId: undefined }
-          : await findSearchPage(get, client, view, terms, () => mailboxes, isCurrentSearch);
+          : await findSearchPage(get, client, view, terms, () => mailboxes, isCurrentSearch, searchTime);
         if (!found) return;
         const page = await finishSearchPage(client, found, pluginList ? null : terms, isCurrentSearch, get, stillShown);
         if (!page) return;
         set({
-          emails: page.emails,
+          ...newList(page.emails),
           hasMoreEmails: page.hasMore,
           totalEmails: page.total,
           isLoading: false,
@@ -353,20 +354,35 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         if (!isCurrentSearch()) return;
         set(failedSearch(get, error));
       } finally {
-        end();
+        endFirstPage(end, isCurrentSearch, get, client);
       }
     },
 
     setSearchFilters: (filters) => {
-      set((state) => dropPageOnSearchEdit(state, {
-        ...cancelEmailSearch(get, state),
-        // A filter the user adds replaces a plugin's list of messages, which no
-        // filter can narrow (#954).
-        searchFilters: isPluginMessageList(state.searchFilters) && !('pluginFilter' in filters)
-          ? { ...state.searchFilters, ...filters, pluginFilter: null }
-          : { ...state.searchFilters, ...filters },
-        ...NO_SELECTION(state),
-      }));
+      set((state) => {
+        const nextFilters: SearchFilters = {
+          ...state.searchFilters,
+          ...filters,
+          // A filter the user adds replaces a plugin's list of messages, which no
+          // filter can narrow (#954).
+          ...(isPluginMessageList(state.searchFilters) && !('pluginFilter' in filters) ? { pluginFilter: null } : {}),
+        };
+        // Fixed dates and relative "older than" are mutually exclusive.
+        if ('olderThan' in filters && filters.olderThan !== null) {
+          nextFilters.dateAfter = "";
+          nextFilters.dateBefore = "";
+        } else if (
+          (('dateAfter' in filters && Boolean(filters.dateAfter)) || ('dateBefore' in filters && Boolean(filters.dateBefore))) &&
+          !('olderThan' in filters)
+        ) {
+          nextFilters.olderThan = null;
+        }
+        return dropPageOnSearchEdit(state, {
+          ...cancelEmailSearch(get, state),
+          searchFilters: nextFilters,
+          ...NO_SELECTION(state),
+        });
+      });
     },
 
     setSearchMailboxId: (mailboxId) => {

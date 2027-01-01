@@ -103,6 +103,7 @@ import {
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { menuBarAvailable } from '@/lib/desktop/menu-bar';
 import { useAccountStore } from '@/stores/account-store';
+import { useUIStore } from '@/stores/ui-store';
 import { useMediaQuery, atLeast, PHONE_BELOW } from '@/hooks/use-media-query';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
 import { useLiteLinkSegments } from '@/hooks/use-lite-link-segments';
@@ -391,6 +392,8 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
   // lib/settings-search.ts), plus dynamic content (installed
   // plugins/themes/sidebar apps).
   const touchScreen = useMediaQuery('(pointer: coarse)');
+  // The window's, as for the list's rows: a narrow Pro pane is not a phone.
+  const phone = useUIStore((s) => s.isMobile);
   const mountainViewLayout = useSettingsStore((s) => s.interfaceLayout === 'mountain-view');
   const multiAccount = useAccountStore((s) => s.accounts.length > 0);
   const filesAccounts = useAccountStore((s) => s.accounts.length > 1) && isEmbedded;
@@ -418,6 +421,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       if (entry.when === 'desktopConnection') return !!desktop?.menu?.changeConnection;
       if (entry.when === 'desktopZoom') return !!desktop?.menu?.zoom;
       if (entry.when === 'browser') return !desktop;
+      if (entry.when === 'notPhone') return !phone;
       if (entry.when === 'lite') return IS_LITE;
       if (entry.when === 'messagePopouts') return messagePopouts && !desktop;
       if (entry.when === 'calendar') return calendarShown;
@@ -491,7 +495,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       ];
     }
     return { tabSearchHaystacks: haystacks, tabSubResults: subs };
-  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, contactsShown, requireTlsOffered, locale]);
+  }, [messages, installedPlugins, installedThemes, sidebarAppsList, archiveActionEnabled, appName, touchScreen, phone, mountainViewLayout, multiAccount, filesAccounts, messagePopouts, calendarShown, contactsShown, requireTlsOffered, locale]);
 
   // The phone's page list keeps its place while a page is open on top of it.
   const mobileListScrollTop = useRef(0);

@@ -331,7 +331,7 @@ describe('viewing the source of one conversation message (#1833)', () => {
       expect(header.draggable).toBe(true);
       fireEvent.pointerEnter(header);
       await waitFor(() => expect(fetchBlobAsObjectUrl).toHaveBeenCalledWith(
-        id, expect.stringMatching(/\.eml$/), 'message/rfc822', 'shared-owner',
+        id, expect.stringMatching(/\.eml$/), 'message/rfc822', 'shared-owner', { signal: expect.any(AbortSignal) },
       ));
       const setData = vi.fn();
       fireEvent.dragStart(header, { dataTransfer: { setData } });

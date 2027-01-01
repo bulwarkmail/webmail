@@ -567,6 +567,7 @@ exports[`JMAPClient requests, server mode errnodesc > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -2428,6 +2429,7 @@ exports[`JMAPClient requests, server mode errnodesc > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -2678,6 +2680,7 @@ exports[`JMAPClient requests, server mode errnodesc > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -3138,6 +3141,106 @@ exports[`JMAPClient requests, server mode errnodesc > getEmailFields 1`] = `
             ],
           },
           "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "serverFail",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode errnodesc > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "serverFail",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode errnodesc > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [
@@ -6365,7 +6468,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -6397,7 +6508,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -6445,7 +6564,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -8450,6 +8577,7 @@ exports[`JMAPClient requests, server mode error > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -10311,6 +10439,7 @@ exports[`JMAPClient requests, server mode error > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -10561,6 +10690,7 @@ exports[`JMAPClient requests, server mode error > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -11021,6 +11151,106 @@ exports[`JMAPClient requests, server mode error > getEmailFields 1`] = `
             ],
           },
           "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Email/get refused",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode error > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Email/get refused",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode error > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [
@@ -14248,7 +14478,15 @@ exports[`JMAPClient requests, server mode error > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -14280,7 +14518,15 @@ exports[`JMAPClient requests, server mode error > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -14328,7 +14574,15 @@ exports[`JMAPClient requests, server mode error > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -16047,6 +16301,7 @@ exports[`JMAPClient requests, server mode firstok > batchCreateCalendarEvents 1`
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -16360,6 +16615,7 @@ exports[`JMAPClient requests, server mode firstok > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -16681,6 +16937,7 @@ exports[`JMAPClient requests, server mode firstok > createCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -16825,6 +17082,7 @@ exports[`JMAPClient requests, server mode firstok > createCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -19012,6 +19270,7 @@ exports[`JMAPClient requests, server mode firstok > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -19317,6 +19576,7 @@ exports[`JMAPClient requests, server mode firstok > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -19387,31 +19647,8 @@ exports[`JMAPClient requests, server mode firstok > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -20068,6 +20305,106 @@ exports[`JMAPClient requests, server mode firstok > getEmailFields 1`] = `
         ],
       },
     ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode firstok > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Mailbox/get refused",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode firstok > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Mailbox/get refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -23738,6 +24075,7 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -23910,6 +24248,7 @@ exports[`JMAPClient requests, server mode firstok > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -24329,7 +24668,15 @@ exports[`JMAPClient requests, server mode firstok > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -24361,7 +24708,15 @@ exports[`JMAPClient requests, server mode firstok > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -24409,7 +24764,15 @@ exports[`JMAPClient requests, server mode firstok > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -26643,6 +27006,7 @@ exports[`JMAPClient requests, server mode http500 > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -28462,6 +28826,7 @@ exports[`JMAPClient requests, server mode http500 > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -28709,6 +29074,7 @@ exports[`JMAPClient requests, server mode http500 > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -29171,6 +29537,106 @@ exports[`JMAPClient requests, server mode http500 > getEmailFields 1`] = `
             ],
           },
           "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode http500 > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Request failed: 500 - {"type":"about:blank","status":500,"detail":"Internal server error"}",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode http500 > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [
@@ -32249,7 +32715,15 @@ exports[`JMAPClient requests, server mode http500 > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -32281,7 +32755,15 @@ exports[`JMAPClient requests, server mode http500 > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -32329,7 +32811,15 @@ exports[`JMAPClient requests, server mode http500 > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -34281,6 +34771,7 @@ exports[`JMAPClient requests, server mode missing > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -36114,6 +36605,7 @@ exports[`JMAPClient requests, server mode missing > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -36361,6 +36853,7 @@ exports[`JMAPClient requests, server mode missing > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -36829,6 +37322,106 @@ exports[`JMAPClient requests, server mode missing > getEmailFields 1`] = `
   "result": {
     "error": {
       "message": "Failed to get emails",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode missing > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Failed to read the message's folders",
+      "name": "Error",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode missing > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Failed to read the message's folders",
       "name": "Error",
     },
   },
@@ -39995,7 +40588,15 @@ exports[`JMAPClient requests, server mode missing > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -40027,7 +40628,15 @@ exports[`JMAPClient requests, server mode missing > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -40075,7 +40684,15 @@ exports[`JMAPClient requests, server mode missing > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -42060,6 +42677,7 @@ exports[`JMAPClient requests, server mode notset > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -44636,6 +45254,7 @@ exports[`JMAPClient requests, server mode notset > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -44956,6 +45575,7 @@ exports[`JMAPClient requests, server mode notset > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -45026,31 +45646,8 @@ exports[`JMAPClient requests, server mode notset > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -45708,6 +46305,109 @@ exports[`JMAPClient requests, server mode notset > getEmailFields 1`] = `
             "email": "me@example.test",
           },
         ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode notset > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": null,
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode notset > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": [
+      {
+        "mb-inbox": null,
+      },
+      {
+        "mb-inbox": null,
       },
     ],
   },
@@ -49778,6 +50478,7 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -49989,6 +50690,7 @@ exports[`JMAPClient requests, server mode notset > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -50531,7 +51233,15 @@ exports[`JMAPClient requests, server mode notset > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -50563,7 +51273,15 @@ exports[`JMAPClient requests, server mode notset > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -50650,7 +51368,15 @@ exports[`JMAPClient requests, server mode notset > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -52927,6 +53653,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -55503,6 +56230,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarEvent 1`] = 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -55823,6 +56551,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -55893,31 +56622,8 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarTasks 1`] = 
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -56575,6 +57281,109 @@ exports[`JMAPClient requests, server mode notsetnodesc > getEmailFields 1`] = `
             "email": "me@example.test",
           },
         ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode notsetnodesc > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": null,
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode notsetnodesc > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": [
+      {
+        "mb-inbox": null,
+      },
+      {
+        "mb-inbox": null,
       },
     ],
   },
@@ -60645,6 +61454,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -60856,6 +61666,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryCalendarEvents 1`]
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -61398,7 +62209,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -61430,7 +62249,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -61517,7 +62344,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -63519,6 +64354,7 @@ exports[`JMAPClient requests, server mode ok > batchCreateCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -63832,6 +64668,7 @@ exports[`JMAPClient requests, server mode ok > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -64185,6 +65022,7 @@ exports[`JMAPClient requests, server mode ok > createCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -64330,6 +65168,7 @@ exports[`JMAPClient requests, server mode ok > createCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -66669,6 +67508,7 @@ exports[`JMAPClient requests, server mode ok > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -66989,6 +67829,7 @@ exports[`JMAPClient requests, server mode ok > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -67059,31 +67900,8 @@ exports[`JMAPClient requests, server mode ok > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -67741,6 +68559,109 @@ exports[`JMAPClient requests, server mode ok > getEmailFields 1`] = `
             "email": "me@example.test",
           },
         ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode ok > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": null,
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode ok > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": [
+      {
+        "mb-inbox": null,
+      },
+      {
+        "mb-inbox": null,
       },
     ],
   },
@@ -71769,6 +72690,7 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -71980,6 +72902,7 @@ exports[`JMAPClient requests, server mode ok > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -72660,7 +73583,15 @@ exports[`JMAPClient requests, server mode ok > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -72692,7 +73623,15 @@ exports[`JMAPClient requests, server mode ok > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -72779,7 +73718,15 @@ exports[`JMAPClient requests, server mode ok > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -75145,6 +76092,7 @@ exports[`JMAPClient requests, server mode seterror > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -77723,6 +78671,7 @@ exports[`JMAPClient requests, server mode seterror > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -78043,6 +78992,7 @@ exports[`JMAPClient requests, server mode seterror > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -78113,31 +79063,8 @@ exports[`JMAPClient requests, server mode seterror > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -78795,6 +79722,109 @@ exports[`JMAPClient requests, server mode seterror > getEmailFields 1`] = `
             "email": "me@example.test",
           },
         ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode seterror > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": {
+      "B:mb-inbox": null,
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode seterror > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "value": [
+      {
+        "mb-inbox": null,
+      },
+      {
+        "mb-inbox": null,
       },
     ],
   },
@@ -82842,6 +83872,7 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -83053,6 +84084,7 @@ exports[`JMAPClient requests, server mode seterror > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -83592,7 +84624,15 @@ exports[`JMAPClient requests, server mode seterror > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -83624,7 +84664,15 @@ exports[`JMAPClient requests, server mode seterror > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -83711,7 +84759,15 @@ exports[`JMAPClient requests, server mode seterror > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -86074,6 +87130,7 @@ exports[`JMAPClient requests, server mode throw > copyBlobs 1`] = `
       "using": [
         "urn:ietf:params:jmap:core",
         "urn:ietf:params:jmap:mail",
+        "urn:ietf:params:jmap:blob",
       ],
     },
   ],
@@ -88386,6 +89443,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -88465,6 +89523,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -88826,6 +89885,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -88876,6 +89936,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -89626,6 +90687,180 @@ exports[`JMAPClient requests, server mode throw > getEmailFields 1`] = `
             ],
           },
           "0",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Failed to fetch",
+      "name": "TypeError",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode throw > getEmailPlace 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "e1",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "B",
+            "ids": [
+              "mb-trash",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+  ],
+  "result": {
+    "error": {
+      "message": "Failed to fetch",
+      "name": "TypeError",
+    },
+  },
+}
+`;
+
+exports[`JMAPClient requests, server mode throw > getEmailPlaces 1`] = `
+{
+  "requests": [
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "e1",
+              "e2",
+            ],
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "0",
+        ],
+        [
+          "Mailbox/get",
+          {
+            "accountId": "A",
+            "ids": [
+              "mb-trash",
+              "mb-junk",
+            ],
+            "properties": [
+              "id",
+              "role",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [
@@ -94598,7 +95833,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -94630,7 +95873,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -94662,7 +95913,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -94694,7 +95953,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -94742,7 +96009,15 @@ exports[`JMAPClient requests, server mode throw > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -94832,7 +96107,15 @@ exports[`JMAPClient requests, server mode throw > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",

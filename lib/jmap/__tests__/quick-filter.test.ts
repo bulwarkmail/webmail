@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SEARCH_FILTERS, buildJMAPFilter, isFilterEmpty, type QuickFilter } from '../search-utils';
+import { wordStarts } from '../word-starts';
 
 const filter = (quick: QuickFilter) => buildJMAPFilter('', { ...DEFAULT_SEARCH_FILTERS, quick }, 'inbox');
 
@@ -10,7 +11,7 @@ describe('the quick filter as a query', () => {
 
   it('looks for the text in any of the places chosen', () => {
     expect(filter({ text: ' plan ', where: ['sender', 'recipients'] })).toEqual({
-      operator: 'AND', conditions: [{ operator: 'OR', conditions: [{ from: 'plan' }, { to: 'plan' }, { cc: 'plan' }] }, { inMailbox: 'inbox' }],
+      operator: 'AND', conditions: [{ operator: 'OR', conditions: ['from', 'to', 'cc'].map((field) => wordStarts('plan', field)) }, { inMailbox: 'inbox' }],
     });
   });
 
@@ -20,6 +21,14 @@ describe('the quick filter as a query', () => {
     expect(conditions('any')[0]).toEqual({ operator: 'OR', conditions: [has('a'), has('b')] });
     expect(conditions('all').slice(0, 2)).toEqual([has('a'), has('b')]);
     expect(conditions('none').slice(0, 4)).toEqual([{ notKeyword: '$label:a' }, { notKeyword: '$color:a' }, { notKeyword: '$label:b' }, { notKeyword: '$color:b' }]);
+  });
+
+  it('asks each login for its own tags when any will do, whatever was picked elsewhere', () => {
+    const asked = (tags: QuickFilter['tags'], own: string[]) => JSON.stringify(buildJMAPFilter('', { ...DEFAULT_SEARCH_FILTERS, quick: { tags } }, undefined, own));
+    expect(asked({ match: 'any' }, ['ben'])).toContain('$label:ben');
+    expect(asked({ match: 'any' }, [])).toContain('$bulwark-none');
+    expect(asked({ match: 'none' }, ['ben'])).toContain('"notKeyword":"$label:ben"');
+    expect(asked({ ids: ['a'], match: 'any' }, ['ben'])).not.toContain('ben');
   });
 
   it('finds nothing from contacts without any, rather than everything', () => {

@@ -11,9 +11,10 @@ import { useComposerSession } from "@/components/mail/use-composer-session";
 import { Email, Mailbox } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useEmailStore } from "@/stores/email-store";
-import { resolveEmailBlobContext, isAggregateListView, sharedMailboxEmailOf, trashIdsInView } from "@/stores/email/routing";
+import { readSource, resolveEmailBlobContext, isAggregateListView, sharedMailboxEmailOf, trashIdsInView } from "@/stores/email/routing";
 import { resolveSelectedEmails } from "@/stores/email/source-batches";
-import { resolveDraftSource, type DraftSource } from "@/lib/draft-source";
+import { isSameMessage, resolveDraftSource, type DraftSource } from "@/lib/draft-source";
+import { isStandInId } from "@/lib/jmap/stand-in-ids";
 import { toast } from "@/stores/toast-store";
 import { findReplyDraft, messageIdsOf, threadDrafts } from "@/lib/reply-drafts";
 import { useAuthStore } from '@/stores/auth-store';
@@ -26,7 +27,9 @@ import { groupReplyAddressesForClients, ownIdentitiesFor, withoutOpenMailbox } f
 import { useGroupReplyAddresses } from "@/hooks/use-group-reply-addresses";
 import { sourceStamps } from "@/lib/source-stamps";
 import { readerLoginOf } from "@/components/mail/reader-login";
+import { keepOrigins } from "@/lib/mail-origin";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { messageMatcher } from "@/stores/email/row-patches";
 import { clientForLogin } from "@/lib/login-client";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
 import { parseRecipientList } from '@/lib/email-composer-utils';
@@ -47,6 +50,7 @@ import { buildForwardAsAttachmentPayload, buildBatchForwardAsAttachmentPayload }
 import { getEffectiveLocale } from '@/i18n/detect-locale';
 import { useEmailStoreApi } from "@/hooks/use-email-store-api";
 import { savedEmailFilenameOptions } from "@/hooks/use-message-file-actions";
+import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 
 
 type ReplyMode = 'reply' | 'replyAll' | 'forward';
@@ -587,7 +591,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     const composerWasOpen = showComposer;
     const run = ++replyRunRef.current;
     const openBefore = emailStore.getState().selectedEmail;
-    const isOpenMessage = !!email && !!openBefore && emailKeyFor(openBefore) === emailKeyFor(email);
+    const isOpenMessage = !!email && !!openBefore && messageMatcher(email)(openBefore);
     await closeOpenComposer();
     const session = composerSessionRef.current;
     // Only a string is text to start with: a click event handed on by a
@@ -614,6 +618,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
         if (fetched) full = { ...email, ...fetched };
       }
       source = await hooks.enrich(full);
+      keepOrigins([full], [source]);
       const ok = await hooks.ask({
         originalEmailId: email.id,
         originalEmail: emailToReadView(email),
@@ -630,7 +635,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       // The composer answers the open message. Another one opened since, or the
       // reader closed this one because its body didn't come: it goes back first.
       const open = emailStore.getState().selectedEmail;
-      if (source && (!open || emailKeyFor(open) !== emailKeyFor(source))) selectEmail(source);
+      if (source && (!open || !messageMatcher(source)(open))) selectEmail(source);
       openFreshComposer(mode, { draftText: text, attachOriginals });
     });
   };
@@ -647,7 +652,7 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
    */
   // `underMessage`: a reply draft resumed from the message it answers docks
   // under that message, as a new reply does (compose-p2-6).
-  const handleEditDraft = async (email?: Email, source?: DraftSource, { underMessage = false, replyAllTo }: { underMessage?: boolean; replyAllTo?: Email } = {}) => {
+  const handleEditDraft = async (email?: Email, source?: DraftSource, { underMessage = false, replyAllTo, answers }: { underMessage?: boolean; replyAllTo?: Email; answers?: ReplyAnswer } = {}) => {
     if (!client) return;
     const draftCandidate = email && typeof email === 'object' && typeof email.id === 'string'
       ? email
@@ -660,9 +665,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     // composer removes the old version there when it saves, sends or
     // discards: email ids repeat across accounts and servers, so another
     // account may hold an unrelated message under the same id.
-    const { localAccountId, accountId } = resolveDraftSource(draft, {
-      source,
-      aggregate: isAggregateListView(emailStore.getState),
+    const readFrom = source ?? readSource(draft, viewingAccountId);
+    const { localAccountId, accountId: listedIn } = resolveDraftSource(draft, {
+      source: readFrom,
+      aggregate: isAggregateListView(emailStore.getState, [draft]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -674,23 +680,39 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     }
 
     // The email list only fetches limited properties (no bodyValues/htmlBody/bcc).
-    // Fetch the full email so the composer gets all draft content.
-    if (!draft.bodyValues) {
+    // Fetch the full email so the composer gets all draft content. One that doesn't
+    // say where it is from is read again too: the open folder is only a guess.
+    if (!draft.bodyValues || !(readFrom || (draft.sourceClientAccountId && draft.sourceAccountId))) {
       let fullDraft: Email | null;
       try {
-        fullDraft = await draftClient.getEmail(draft.id, accountId, { throwOnError: true });
+        fullDraft = await draftClient.getEmail(draft.id, listedIn, { throwOnError: true });
       } catch (error) {
         toastDraftOpenFailure(t, error);
         return;
       }
-      if (!fullDraft) {
+      if (!fullDraft?.keywords?.$draft || !isSameMessage(draft, fullDraft)) {
+        // Listed from before it reached the server.
+        if (isStandInId(draft.id)) void emailStore.getState().refreshCurrentMailbox(client);
         toast.error(t('deep_link.message_not_found'));
         return;
       }
       draft = { ...fullDraft, sourceClientAccountId: draft.sourceClientAccountId, sourceAccountId: draft.sourceAccountId };
     }
 
-    draft = await emailHooks.onBeforeEditDraft.transform(draft);
+    // Sent or changed since it was opened. Not asked of one whose place the caller
+    // names: a send brought back is a draft again by now, whatever its copy here
+    // says, and the reply draft under a message or in the phone's conversation was
+    // found as one just before.
+    if (!source && !draft.keywords?.$draft) {
+      toast.error(t('deep_link.message_not_found'));
+      return;
+    }
+
+    // The version the composer replaces: its account by name, and its ids from
+    // here, not from what a plugin hands back.
+    const accountId = listedIn ?? draftClient.getAccountId();
+    const { id, blobId } = draft;
+    draft = { ...await emailHooks.onBeforeEditDraft.transform(draft), id, blobId };
 
     const { bodyText } = getDraftComposerBody(draft);
 
@@ -714,12 +736,19 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
     setResumedReplySession(underMessage ? nextSession : null);
     // Both named, also where the draft leaves them open: ids repeat across accounts.
     const place = { accountId: accountId ?? draftClient.getAccountId?.(), localAccountId: localAccountId ?? activeAccountId ?? undefined };
-    const opened = takeWaitingDraft({ id: draft.id, ...place }) ?? composerDataFromDraft(draft, {
-      accountId,
-      localAccountId,
-      identities: composerIdentities,
-      noSubject: t('email_composer.no_subject'),
-    });
+    const waiting = takeWaitingDraft({ id: draft.id, ...place });
+    const opened = {
+      ...(waiting ? {
+        ...waiting,
+        draftAccountId: waiting.draftAccountId ?? place.accountId, draftLocalAccountId: waiting.draftLocalAccountId ?? place.localAccountId, draftBlobId: waiting.draftBlobId ?? blobId,
+      } : composerDataFromDraft(draft, {
+        accountId,
+        localAccountId,
+        identities: composerIdentities,
+        noSubject: t('email_composer.no_subject'),
+      })),
+      ...(answers ? { answers } : {}),
+    };
     keepWaitingDraft();
     // Reply all on the message the draft answers: its other recipients join.
     const draftOwnEmails = ownReplyAddresses(composerIdentities.map((i) => i.email), [draftClient.getUsername?.()]);
@@ -744,8 +773,10 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
   const handleEditAsNew = async (email: Email) => {
     if (!client) return;
     await closeOpenComposer();
+    const readFrom = readSource(email, viewingAccountId);
     const { localAccountId, accountId } = resolveDraftSource(email, {
-      aggregate: isAggregateListView(emailStore.getState),
+      source: readFrom,
+      aggregate: isAggregateListView(emailStore.getState, [email]),
       mailbox: viewMailboxes.find(mb => mb.id === selectedMailbox),
       viewingAccountId,
       activeAccountId,
@@ -755,11 +786,12 @@ export function useComposeEntries(page: UseComposeEntriesOptions) {
       toast.error(t('notifications.not_connected'));
       return;
     }
-    // The list has no body, Bcc or attachment parts.
+    // The list has no body, Bcc or attachment parts. A message that doesn't say
+    // where it is from is read again too: the open folder is only a guess.
     let sent = email;
-    if (!sent.bodyValues) {
+    if (!sent.bodyValues || !(readFrom || (email.sourceClientAccountId && email.sourceAccountId))) {
       const full = await sentClient.getEmail(sent.id, accountId, { throwOnError: true });
-      if (!full) {
+      if (!full || !isSameMessage(email, full)) {
         toast.error(t('deep_link.message_not_found'));
         return;
       }

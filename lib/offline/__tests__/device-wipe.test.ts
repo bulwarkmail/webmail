@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { signedInAs } from '@/lib/offline/__tests__/helpers/store-owner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumeSignedOut } from '@/lib/auto-sso-guards';
 import { freshIndexedDb } from './helpers/fresh-indexed-db';
@@ -360,8 +361,8 @@ describe('wipe on the next connect', () => {
   it('forgets whose store the wiped account\'s was, and still knows it for the others', async () => {
     useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
     state.writeEnabled([ALICE, BOB]);
-    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
-    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    await state.checkStoreOwner(ALICE, signedInAs('a'), 'https://mail.example.test');
+    await state.checkStoreOwner(BOB, signedInAs('b'), 'https://mail.example.test');
     await wipe.wipeAccountFromDevice(ALICE, 'admin');
     expect(Object.keys(state.readStoreOwners())).toEqual([BOB]);
   });

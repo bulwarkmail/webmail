@@ -371,11 +371,11 @@ describe('PopoutComposeApp', () => {
   it('after a reload, takes up the id its text was saved under, so no second draft appears', async () => {
     rememberComposePayload('h1', PAYLOAD);
     const main = openPopoutChannel((message) => {
-      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, draftId: 'saved-by-main' });
+      if (message.type === 'rescue-query') main.post({ type: 'rescue-answer', rescueKey: message.rescueKey, draftId: 'saved-by-main', localAccountId: 'bob', accountId: 'group', blobId: 'b2' });
     })!;
     openAt('h1');
     await until(() => expect(composer?.initialData?.draftId).toBe('saved-by-main'));
-    expect(composer?.initialData?.unsaved).toBe(false);
+    expect(composer?.initialData).toMatchObject({ unsaved: false, draftLocalAccountId: 'bob', draftAccountId: 'group', draftBlobId: 'b2' });
     main.close();
   });
 
@@ -812,6 +812,19 @@ describe('a send held for undo', () => {
       } finally {
         main?.close();
       }
+    });
+
+    it('hands on the message a reply draft names itself', async () => {
+      sendAt = new Date(Date.now() + 30_000).toISOString();
+      rememberComposePayload('reply-2', { mode: 'compose', initialData: { subject: 'Re: Hi', mode: 'compose' } as never });
+      openAt('reply-2');
+      await until(() => expect(screen.getByTestId('composer').textContent).toBe('Re: Hi'), 4000);
+      let sending: Promise<unknown> = Promise.resolve();
+      act(() => { sending = (composer as unknown as Sending).onSend({ ...DATA, answers: { emailId: 'orig-2', keyword: '$answered', login: 'alice', accountId: 'team' } }); });
+      await untilDone(sending);
+      expect(heard.find(message => message.type === 'sent')?.notice).toMatchObject({
+        sourceEmailId: 'orig-2', keyword: '$answered', sourceEmailSource: { clientAccountId: 'alice', accountId: 'team' }, sourceLogin: 'alice',
+      });
     });
 
     it('ends the countdown without announcing Sent when cancellation succeeded but Drafts did not answer', async () => {

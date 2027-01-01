@@ -164,11 +164,11 @@ describe('the watch', () => {
   it('goes by the Inbox only of the login the mail came to, not the active one\'s', async () => {
     const { startNewMailWatch } = await import('../new-mail');
     const { useNotificationFilterStore } = await import('@/stores/notification-filter-store');
-    const { readShownOwner, writeShownOwner } = await import('@/stores/settings-owner');
-    const shownBefore = readShownOwner();
+    const { shownSettingsOwner, setShownSettingsOwner } = await import('@/stores/settings-owner');
+    const shownBefore = shownSettingsOwner();
     // Alice is active, her copy is still loading. Each login's own, from when
     // its settings were on screen: Alice's Inbox only, Bob's every folder.
-    writeShownOwner('alice@one');
+    setShownSettingsOwner('alice@one');
     client = fakeClient({ m: email('m', { mailboxIds: { news: true } }) });
     const bob = fakeClient({ n: email('n', { mailboxIds: { news: true } }) });
     others.set('bob@two', bob);
@@ -181,16 +181,16 @@ describe('the watch', () => {
     expect(seen).toEqual(['n']);
     watch.stop();
     others.clear();
-    writeShownOwner(shownBefore);
+    setShownSettingsOwner(shownBefore);
     useNotificationFilterStore.setState({ filters: {} });
   });
 
   it('goes by the login the mail came to when its client is replaced before the mail is read', async () => {
     const { startNewMailWatch } = await import('../new-mail');
     const { useNotificationFilterStore } = await import('@/stores/notification-filter-store');
-    const { readShownOwner, writeShownOwner } = await import('@/stores/settings-owner');
-    const shownBefore = readShownOwner();
-    writeShownOwner('alice@one');
+    const { shownSettingsOwner, setShownSettingsOwner } = await import('@/stores/settings-owner');
+    const shownBefore = shownSettingsOwner();
+    setShownSettingsOwner('alice@one');
     client = fakeClient({});
     const bob = fakeClient({ n: email('n', { mailboxIds: { news: true } }) });
     others.set('bob@two', bob);
@@ -204,7 +204,7 @@ describe('the watch', () => {
     expect(seen).toEqual([]);
     watch.stop();
     others.clear();
-    writeShownOwner(shownBefore);
+    setShownSettingsOwner(shownBefore);
     useNotificationFilterStore.setState({ filters: {} });
   });
 

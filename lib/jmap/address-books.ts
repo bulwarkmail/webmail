@@ -7,6 +7,7 @@ import { completeCardName } from '@/lib/contacts/card-name';
 import { generateUUID } from '@/lib/uuid';
 import type { ContactCard, AddressBook } from "./types";
 import { textFilter } from "./search-utils";
+import { filterForServer } from "./word-starts";
 import { deniesAccountAccess, PartialAccountsError } from "./partial-accounts";
 import { contactFromWire, contactToWire } from "./contact-wire";
 import { jmapError } from "./core/errors";
@@ -301,7 +302,7 @@ export class AddressBookSteps {
 
       try {
         // Same text rules as mail search (see splitSearchText).
-        const rawContacts = await contacts.searchContactCards(this.c.transport, accountId, textFilter(query), 50);
+        const rawContacts = await contacts.searchContactCards(this.c.transport, accountId, filterForServer(this.c.api, textFilter(query)), 50);
         if (rawContacts) {
           const found = rawContacts.map((card) => contactFromWire(card as unknown as ContactCard)).map((contact) => ({
             ...contact,

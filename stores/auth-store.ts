@@ -8,7 +8,6 @@ import { policySubjectForClient } from '@/lib/admin/policy-subject';
 import { getDesktopPolicy, onDesktopPolicyChange } from '@/lib/desktop/policy';
 import { planForRefusedAccounts } from '@/lib/desktop/refused-accounts';
 import { clearDesktopCrashFiles, clearKeystoreGrants, noteDesktopCertificateAccount } from '@/lib/desktop/keystore-grants';
-import { freshLoginDone } from '@/lib/app-lock/sign-out';
 import { isAppLockOn } from '@/lib/app-lock/state';
 import { onSlotRefused } from '@/lib/auth/slot-account';
 import { onSignInGoneElsewhere } from '@/lib/auth/slot-sign-ins';
@@ -209,10 +208,7 @@ if (typeof window !== 'undefined') {
 // whatever the stored state says, and a page load here would ask for the PIN again.
 if (!isAppLockOn() && useAuthStore.getState().isAuthenticated) noteSignedInThisPage();
 useAuthStore.subscribe((state) => {
-  if (state.isAuthenticated) {
-    noteSignedInThisPage();
-    freshLoginDone();
-  }
+  if (state.isAuthenticated) noteSignedInThisPage();
 });
 
 if (typeof window !== 'undefined') followLoginNews(useAuthStore.setState, useAuthStore.getState);

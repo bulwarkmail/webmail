@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, isSameDay } from 'date-fns';
-import type { CalendarEvent } from '@/lib/jmap/types';
+import type { CalendarEvent, CalendarParticipant } from '@/lib/jmap/types';
 import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from '@/lib/calendar-utils';
 import { formatTimedDuration, parseDurationSeconds } from '@/lib/calendar-duration';
 import {
@@ -17,6 +17,7 @@ import { occurrencesBefore, seriesOccursAt } from '@/lib/recurrence-expansion';
 import { sameRecurrenceRules } from '@/lib/recurrence-rule';
 import { fromDisplayDate, getEffectiveTimeZone, getTimeZoneOffsetMs, isValidTimeZone, moveLocalDateTime, toLocalDateTime } from '@/lib/timezone';
 import { debug } from '@/lib/debug';
+import { calendarAddressKey } from '@/lib/calendar-address';
 
 export interface EditorAttendee {
   kind?: 'resource' | 'location';
@@ -45,8 +46,15 @@ export interface EventEditorState {
   ruleChanged?: boolean;
   /** The user picked another time zone: the times in the editor are on that zone's clock. */
   timeZoneChanged?: boolean;
+  /** The user picked another zone for the end, or went back to the start's (endTimeZone). */
+  endTimeZoneChanged?: boolean;
   /** The calendar owner the user organizes for as a delegate (#1761). */
   organizer?: OrganizerOnBehalf;
+  /**
+   * The word before the meeting link in the description (lib/calendar-join-line.ts),
+   * when this save writes that line: the guests hear of it anyway.
+   */
+  joinWord?: string;
 }
 
 /**
@@ -91,7 +99,7 @@ export function whenAfterMove(event: CalendarEvent, updates: Partial<CalendarEve
   };
 }
 
-export const WHEN_KEYS = ['start', 'duration', 'timeZone', 'showWithoutTime'] as const;
+export const WHEN_KEYS = ['start', 'duration', 'timeZone', 'endTimeZone', 'showWithoutTime'] as const;
 type SeriesWhen = Partial<Pick<CalendarEvent, typeof WHEN_KEYS[number]>>;
 
 /** A display date's wall clock to the minute (the form shows no seconds), as milliseconds. */
@@ -263,12 +271,34 @@ function seriesClockDelta(from: Date, to: Date, series: CalendarEvent): number {
 }
 
 /**
+ * When the series happens after the editor changed one of its occurrences
+ * (seriesStartWhen), and the zone its end is in when the editor changed
+ * that (endTimeZone, null for the start's): the end of every occurrence is
+ * then on that clock. An all-day series has none.
+ */
+function seriesWhen(
+  occurrence: CalendarEvent,
+  master: CalendarEvent,
+  updates: Partial<CalendarEvent>,
+  when: EventWhen,
+  timeZoneChanged = false,
+): SeriesWhen {
+  const result = seriesStartWhen(occurrence, master, updates, when, timeZoneChanged);
+  if (when.allDay) {
+    if (master.endTimeZone) result.endTimeZone = null;
+  } else if (updates.endTimeZone !== undefined && (updates.endTimeZone ?? null) !== (master.endTimeZone ?? null)) {
+    result.endTimeZone = updates.endTimeZone;
+  }
+  return result;
+}
+
+/**
  * When the series happens after the editor moved one of its occurrences:
  * its own start moved by as much as the occurrence was, on its own date and
  * in its own zone (seriesClockDelta); the length only when the editor
  * changed it. Nothing when the occurrence did not move.
  */
-function seriesWhen(
+function seriesStartWhen(
   occurrence: CalendarEvent,
   master: CalendarEvent,
   updates: Partial<CalendarEvent>,
@@ -307,7 +337,9 @@ function seriesWhen(
     if (minutes > 0) duration = formatTimedDuration(minutes);
   }
   const seconds = parseDurationSeconds(occurrence.duration ?? master.duration);
-  if (allDayChanged || parseDurationSeconds(duration) !== seconds) {
+  // A drag says nothing of the length: set to undefined here, it took the
+  // length away from the series that starts with "This and following".
+  if (duration !== undefined && (allDayChanged || parseDurationSeconds(duration) !== seconds)) {
     result.duration = duration;
   }
   if (allDayChanged) {
@@ -399,6 +431,42 @@ function changedEditorFields(
   return changed as Partial<CalendarEvent>;
 }
 
+/** What only the user has to know of: their reminders and colour. */
+const OWN_FIELDS = new Set(['color', 'alerts', 'useDefaultAlerts']);
+
+/**
+ * Whether `updates` - what the editor wrote for `occurrence` - change nothing
+ * its guests need to hear of. The first change to one occurrence gives it a
+ * copy of everything, and Stalwart mails every guest about that.
+ */
+export function isOwnChange(occurrence: CalendarEvent, updates: Partial<CalendarEvent>): boolean {
+  const people = occurrence.participants ?? {};
+  const next = updates.participants === undefined ? people : updates.participants ?? {};
+  return (updates.start ?? occurrence.start) === occurrence.start
+    && (updates.timeZone === undefined || updates.timeZone === occurrence.timeZone)
+    && (updates.endTimeZone === undefined || (updates.endTimeZone ?? null) === (occurrence.endTimeZone ?? null))
+    && (updates.showWithoutTime ?? !!occurrence.showWithoutTime) === !!occurrence.showWithoutTime
+    && (updates.duration === undefined || parseDurationSeconds(updates.duration) === parseDurationSeconds(occurrence.duration))
+    && Object.keys(next).length === Object.keys(people).length
+    && Object.entries(next).every(([id, p]) => stableJson(p) === stableJson(people[id]))
+    && Object.keys(changedEditorFields(occurrence, updates, {})).every((key) => OWN_FIELDS.has(key));
+}
+
+/** The fields Stalwart mails the guests about, in every version. */
+const TOLD_FIELDS = new Set(['title', 'description', 'locations', 'virtualLocations', 'status']);
+
+/**
+ * Whether the guests get a mail about `updates`, what the editor wrote for
+ * `event`, or get their first one. Not for what only some versions mail about
+ * (privacy, attachments: 1.4).
+ */
+export function tellsGuests(event: CalendarEvent | null | undefined, updates: Partial<CalendarEvent>, editor: EventEditorState): boolean {
+  return !event
+    || changesWhen(event, editor.when) || !!editor.timeZoneChanged || !!editor.ruleChanged
+    || attendeeChanges(editor.initialAttendees, editor.attendees).changed
+    || Object.keys(changedEditorFields(event, updates, {})).some((key) => TOLD_FIELDS.has(key));
+}
+
 /**
  * `entry`, an override of `series`, with the editor's `changes` to the
  * series, where it holds a value of the field: the override of the
@@ -465,7 +533,7 @@ function attendeesOf(event: CalendarEvent): EditorAttendee[] {
     .map((p) => ({ name: p.name, email: p.email.trim(), ...(p.optional ? { optional: true } : {}) }));
 }
 
-const attendeeKey = (email: string) => email.trim().toLowerCase();
+const attendeeKey = calendarAddressKey;
 
 /** Guest changes the editor can make, independent of order and display names. */
 export function attendeeChanges(initial: EditorAttendee[], attendees: EditorAttendee[]) {
@@ -534,9 +602,10 @@ function seriesOverrides(
   const overrides = master.recurrenceOverrides;
   if (!overrides || Object.keys(overrides).length === 0) return undefined;
   const resized = series.duration !== undefined;
+  const endZoned = series.endTimeZone !== undefined;
   const moves = series.start !== undefined || series.showWithoutTime !== undefined;
   const changes = Object.keys(buildOccurrencePatch(options.changes)).length > 0;
-  if (!moves && !resized && !options.ruleChanged && !changes) return undefined;
+  if (!moves && !resized && !endZoned && !options.ruleChanged && !changes) return undefined;
 
   const from: SeriesFrame = { start: master.start, showWithoutTime: !!master.showWithoutTime, recurrenceRules: master.recurrenceRules };
   const to: SeriesFrame = {
@@ -576,6 +645,11 @@ function seriesOverrides(
         if (resized && typeof entry.duration === 'string'
           && (key === opened || parseDurationSeconds(entry.duration) === parseDurationSeconds(master.duration))) {
           entry.duration = series.duration;
+        }
+        // An end zone of its own stays, unless it was the series' or this is the one edited.
+        if (endZoned && 'endTimeZone' in entry
+          && (key === opened || (entry.endTimeZone ?? null) === (master.endTimeZone ?? null))) {
+          entry.endTimeZone = series.endTimeZone;
         }
       }
       if (options.askAgain && follows) entry = withAnswersAskedAgain(entry, master, options.userEmails);
@@ -705,7 +779,7 @@ function followingOverrides(
   overrides: OverrideMap | undefined,
   splitKey: string,
   from: SeriesFrame,
-  to: SeriesFrame & { participants?: CalendarEvent['participants']; duration?: string },
+  to: SeriesFrame & { participants?: CalendarEvent['participants']; duration?: string; endTimeZone?: string | null },
   series: CalendarEvent,
   changes: Partial<CalendarEvent>,
   newSeries: Partial<CalendarEvent>,
@@ -713,6 +787,7 @@ function followingOverrides(
   if (!overrides || Object.keys(overrides).length === 0 || !to.recurrenceRules?.length) return undefined;
   const turned = from.showWithoutTime !== to.showWithoutTime;
   const resized = parseDurationSeconds(to.duration) !== parseDurationSeconds(series.duration);
+  const endZoned = (to.endTimeZone ?? null) !== (series.endTimeZone ?? null);
   const targets = overrideKeysIn(overrides, from, to, splitKey);
   const result: OverrideMap = {};
   for (const [key, override] of Object.entries(overrides)) {
@@ -741,6 +816,10 @@ function followingOverrides(
         && (opened || parseDurationSeconds(entry.duration) === parseDurationSeconds(series.duration))) {
         entry.duration = to.duration;
       }
+      if (!turned && endZoned && 'endTimeZone' in entry
+        && (opened || (entry.endTimeZone ?? null) === (series.endTimeZone ?? null))) {
+        entry.endTimeZone = to.endTimeZone ?? null;
+      }
       entry = withSeriesChanges(entry, changes, series, opened);
       if (seriesOccursAt(to.start, to.recurrenceRules, target) && changesNothing(entry, target, newSeries)) continue;
     }
@@ -753,7 +832,7 @@ function followingOverrides(
 const FOLLOWING_SERIES_KEYS = [
   'title', 'description', 'descriptionContentType', 'locations', 'virtualLocations', 'links', 'keywords',
   'categories', 'color', 'locale', 'status', 'freeBusyStatus', 'privacy', 'calendarIds', 'useDefaultAlerts',
-  'duration', 'timeZone', 'showWithoutTime',
+  'duration', 'timeZone', 'endTimeZone', 'showWithoutTime',
 ] as const;
 
 /**
@@ -822,10 +901,14 @@ export function followingSeriesData(
     // owner participant (live); without the address a server may make the
     // user who created the rest its organizer instead (0.16.23 did).
     data.organizerCalendarAddress ??= master.organizerCalendarAddress;
-    data.participants = participantsAskedAgain({
-      participants: data.participants,
-      organizerCalendarAddress: data.organizerCalendarAddress,
-    }) ?? data.participants;
+    // What the old series' invitations and answers left on them stays there.
+    const participants = Object.fromEntries(Object.entries(data.participants).map(([id, p]) => {
+      const { participationComment: _comment, scheduleStatus: _status, scheduleUpdated: _updated, scheduleSequence: _sequence, sentBy, isOwner, ...rest } = p;
+      // A guest's sentBy is who answered for them, the organizer's who organizes for them.
+      const own = p.roles?.owner ? { ...(sentBy ? { sentBy } : {}), ...(isOwner ? { isOwner } : {}) } : {};
+      return [id, { ...rest, ...own } as CalendarParticipant];
+    }));
+    data.participants = participantsAskedAgain({ participants, organizerCalendarAddress: data.organizerCalendarAddress }) ?? participants;
   }
   const overrides = followingOverrides(
     options.overrides, splitKey,
@@ -833,6 +916,7 @@ export function followingSeriesData(
     {
       start: data.start!, timeZone: data.timeZone, showWithoutTime: !!data.showWithoutTime,
       recurrenceRules: data.recurrenceRules ?? null, participants: data.participants, duration: data.duration,
+      endTimeZone: data.endTimeZone,
     },
     master, editor ? changed : {}, data,
   );

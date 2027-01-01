@@ -2,6 +2,7 @@ import type { Email, Mailbox, ScheduledEmail } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { emailKeyFor } from "@/lib/thread-utils";
+import { keepOrigins } from "@/lib/mail-origin";
 import { jmapIdOf } from "@/lib/unified-mailbox";
 import { useAuthStore } from "@/stores/auth-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
@@ -29,10 +30,15 @@ function scheduledEmailKey(clientAccountId: string | undefined, accountId: strin
   return `${clientAccountId ?? ''}|${accountId ?? ''}|${emailId}`;
 }
 
+/** The login `client` is of. */
+export function loginOf(client: IJMAPClient): string | undefined {
+  const auth = useAuthStore.getState();
+  return [...auth.getAllConnectedClients()].find(([, c]) => c === client)?.[0] ?? auth.activeAccountId ?? undefined;
+}
+
 /** The scheduled sends `client` listed, by scheduledEmailKey. */
 export function scheduledSubmissionMap(client: IJMAPClient, emails: ScheduledEmail[]): Map<string, ScheduledSubmissionMetadata> {
-  const auth = useAuthStore.getState();
-  const login = [...auth.getAllConnectedClients()].find(([, c]) => c === client)?.[0] ?? auth.activeAccountId ?? undefined;
+  const login = loginOf(client);
   return new Map(emails.map(email => [scheduledEmailKey(login, email.scheduledAccountId ?? client.getAccountId(), email.id), {
     submissionId: email.emailSubmissionId,
     sendAt: email.scheduledSendAt,
@@ -93,9 +99,11 @@ export async function prepareFetchedRows(emails: Email[], get: () => EmailStore)
   // to rows that look the same; their next fetch asks the plugins again.
   const stillThisList = captureEmailListRequest(get);
   const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
+  keepOrigins(emails, value);
   const rows = annotateScheduledEmails(get, value, get().scheduledSubmissionByEmailId);
   if (late) {
     void late.then((final) => {
+      keepOrigins(emails, final);
       if (stillThisList()) replaceLateRows(get, rows, annotateScheduledEmails(get, final, get().scheduledSubmissionByEmailId));
     });
   }
@@ -134,7 +142,8 @@ function replaceLateRows(get: StoreGet, shown: Email[], final: Email[]): void {
  */
 export async function prepareScheduledRows(emails: ScheduledEmail[]): Promise<ScheduledEmail[]> {
   const { value, late } = await emailHooks.onEmailsFetched.transformInTime(emails, LIST_HOOK_BUDGET_MS);
-  if (late) void late.then((final) => replaceLateScheduledRows(value as ScheduledEmail[], final as ScheduledEmail[]));
+  keepOrigins(emails, value);
+  if (late) void late.then((final) => { keepOrigins(emails, final); replaceLateScheduledRows(value as ScheduledEmail[], final as ScheduledEmail[]); });
   return value as ScheduledEmail[];
 }
 
@@ -167,6 +176,10 @@ export function isSameScheduledSend(a: ScheduledEmail, b: ScheduledEmail): boole
 /** How long after an Undo send's release Scheduled is asked again, while the server still lists it. */
 export const UNDO_HOLD_RECHECK_MS = [3_000, 15_000, 60_000];
 
+/** Key of a send through `client` in `accountId` (undefined: the login's own): submission ids repeat across logins and accounts. */
+export const undoHoldKey = (client: IJMAPClient, submissionId: string, accountId?: string): string =>
+  JSON.stringify([loginOf(client), accountId ?? client.getAccountId?.(), submissionId]);
+
 /**
  * The scheduled list and counts without the sends in their Undo time
  * (EmailStore.undoHolds). The count went up by one as "Sent" showed and
@@ -178,28 +191,38 @@ export function withoutUndoHolds(
   emails: ScheduledEmail[],
   total: number,
   totalByAccount: Record<string, number>,
-  ownAccountId: string,
+  client: IJMAPClient,
 ): { emails: ScheduledEmail[]; total: number; totalByAccount: Record<string, number> } {
   if (holds.size === 0) return { emails, total, totalByAccount };
-  const held = emails.filter((email) => holds.has(email.emailSubmissionId));
+  const isHeld = (email: ScheduledEmail) => holds.has(undoHoldKey(client, email.emailSubmissionId, email.scheduledAccountId));
+  const held = emails.filter(isHeld);
   if (held.length === 0) return { emails, total, totalByAccount };
   const byAccount = { ...totalByAccount };
   for (const email of held) {
-    const account = email.scheduledAccountId ?? ownAccountId;
+    const account = email.scheduledAccountId ?? client.getAccountId();
     if (byAccount[account]) byAccount[account] = Math.max(0, byAccount[account] - 1);
   }
   return {
-    emails: emails.filter((email) => !holds.has(email.emailSubmissionId)),
+    emails: emails.filter((email) => !isHeld(email)),
     total: Math.max(0, total - held.length),
     totalByAccount: byAccount,
   };
 }
 
-export function shouldClearPendingUndoSend(pending: PendingUndoSend | null, scheduledEmails: ScheduledEmail[]): boolean {
+/** Whether `pending` is submission `submissionId` in `accountId` (undefined: the login's own) of the login `client` is of. */
+export function isPendingSend(pending: PendingUndoSend | null, client: IJMAPClient, submissionId: string, accountId?: string): pending is PendingUndoSend {
+  if (pending?.submissionId !== submissionId) return false;
+  const own = client.getAccountId?.();
+  return (pending.localAccountId ?? useAuthStore.getState().activeAccountId ?? undefined) === loginOf(client)
+    && (pending.submissionAccountId ?? own) === (accountId ?? own);
+}
+
+/** `scheduledEmails`: what `client` listed. */
+export function shouldClearPendingUndoSend(pending: PendingUndoSend | null, scheduledEmails: ScheduledEmail[], client: IJMAPClient): boolean {
   if (!pending) return false;
   const pendingSendTime = new Date(pending.sendAt).getTime();
   if (Number.isFinite(pendingSendTime) && pendingSendTime <= Date.now()) return true;
-  const scheduledEmail = scheduledEmails.find(email => email.emailSubmissionId === pending.submissionId);
+  const scheduledEmail = scheduledEmails.find(email => isPendingSend(pending, client, email.emailSubmissionId, email.scheduledAccountId));
   return scheduledEmail?.scheduledUndoStatus !== undefined && scheduledEmail.scheduledUndoStatus !== 'pending';
 }
 

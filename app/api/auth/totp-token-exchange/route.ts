@@ -2,15 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
-import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
 import { findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
-import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
+import { DEFAULT_CLIENT_ID, getClientSecret } from '@/lib/oauth/token-exchange';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
@@ -71,11 +70,7 @@ async function attemptLogin(
     || configManager.get<string>('oauthClientId', '')
     || process.env.OAUTH_CLIENT_ID;
   const clientId = configuredClientId || DEFAULT_CLIENT_ID;
-  const clientSecret = entry?.oauth?.clientSecret
-    || configManager.get<string>('oauthClientSecret', '')
-    || process.env.OAUTH_CLIENT_SECRET
-    || readFileEnv(process.env.OAUTH_CLIENT_SECRET_FILE)
-    || '';
+  const clientSecret = getClientSecret(serverId);
 
   // Wrong passwords tried from here count against this server's address
   // upstream, so each client gets a failure budget (lib/auth/verify-budget.ts).
@@ -299,7 +294,7 @@ async function storeAndRespond(
   if (serverId) {
     cookieStore.set(serverCookieName, serverId, getCookieOptions());
   } else {
-    cookieStore.delete(serverCookieName);
+    deleteCookie(cookieStore, serverCookieName);
   }
   if (upstream && tokens.refresh_token) writeCustomUpstream(cookieStore, slot, upstream, rememberMe);
 

@@ -1,5 +1,4 @@
 import { useAuthStore } from '@/stores/auth-store';
-import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { noteDraftsDeleted } from './deleted-drafts';
 
 /**
@@ -10,25 +9,33 @@ import { noteDraftsDeleted } from './deleted-drafts';
  * group's Drafts, and the own account may hold another message under the same
  * id. Never through another login, also not once that one is gone: the id
  * names another message there (as removeDraftVersion). `signedOut` runs then,
- * and nothing is deleted. A failed delete is only logged: the draft stays.
+ * and nothing is deleted. A failed delete is only logged: the draft stays, as
+ * it does when the id isn't that draft (JMAPClient.isDraftVersion). `kept` says so.
  */
 export async function discardSavedDraft(
   draftId: string,
-  draft: { accountId?: string; localAccountId?: string } | undefined,
-  client: IJMAPClient,
+  draft: { accountId?: string; localAccountId?: string; blobId?: string } | undefined,
   signedOut: () => void,
+  kept: () => void,
 ): Promise<void> {
-  const draftClient = draft?.localAccountId
-    ? useAuthStore.getState().getClientForAccount(draft.localAccountId)
-    : client;
+  // Without its login nothing says where it is: it stays.
+  if (!draft?.localAccountId) {
+    kept();
+    return;
+  }
+  const draftClient = useAuthStore.getState().getClientForAccount(draft.localAccountId);
   if (!draftClient) {
     signedOut();
     return;
   }
   try {
-    await draftClient.deleteEmail(draftId, draft?.accountId);
-    noteDraftsDeleted({ ids: [draftId], accountId: draft?.accountId, localAccountId: draft?.localAccountId });
+    if (!(await draftClient.removeDraftVersion(draftId, draft.accountId, draft.blobId))) {
+      kept();
+      return;
+    }
+    noteDraftsDeleted({ ids: [draftId], accountId: draft.accountId, localAccountId: draft.localAccountId });
   } catch (error) {
     console.error('Failed to discard draft:', error);
+    kept();
   }
 }

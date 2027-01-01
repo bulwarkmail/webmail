@@ -11,7 +11,7 @@ import type { AnswerTarget } from "@/lib/calendar-delegate";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { isRecurringEvent, useScopeSeen } from "@/components/calendar/series-scope";
-import { looksLikeEmailAddress } from "@/lib/validation";
+import { guestAddress } from "@/lib/validation";
 import type { RecurrenceOption, useRecurrenceField } from "@/components/calendar/recurrence-field";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import type { useEventPermissions, useEventGuests, useEventFiles } from "@/components/calendar/use-event-guests";
@@ -29,6 +29,8 @@ interface EventFormFields {
   endTime: string;
   allDay: boolean;
   timeZone: string | null;
+  /** The end's own zone, when it is not the start's. */
+  endTimeZone: string | null;
   calendarId: string;
   recurrence: RecurrenceOption;
   customRule: CalendarRecurrenceRule | null;
@@ -64,11 +66,11 @@ export function useEventDiscard(
   { event, startInEditMode, restore, onClose, onDraftChange, onDiscard }: ReturnType<typeof editorProps>,
   { mode, setMode }: ReturnType<typeof useEventDisplay>,
   { title, setTitle, description, setDescription, location, setLocation, virtualLocation,
-    setVirtualLocation, timeZone, setTimeZone, setShowZonePicker, startDate, setStartDate,
+    setVirtualLocation, timeZone, setTimeZone, setShowZonePicker, endZone, setEndTimeZone, setShowEndZonePicker, startDate, setStartDate,
     startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, allDay, setAllDay,
     freeBusyStatus, setFreeBusyStatus, showAsPickedRef, privacy, setPrivacy, status,
     setStatus, color, setColor, keywordsStr, setKeywordsStr, categoryDraft, setCategoryDraft }: ReturnType<typeof useEventFields>,
-  { calendarId, setCalendarId }: ReturnType<typeof useEventCalendar>,
+  { calendarId, setCalendarId, isCrossAccountMove }: ReturnType<typeof useEventCalendar>,
   { recurrence, customRule, showRecurrenceEditor, restoreRecurrence }: ReturnType<typeof useRecurrenceField>,
   { useDefaultAlerts, setUseDefaultAlerts, preservedAlerts, setPreservedAlerts, alertRows,
     setAlertRows, setRefreshDefaults }: ReturnType<typeof useEventAlerts>,
@@ -80,9 +82,10 @@ export function useEventDiscard(
   // What the form holds against what it opened with.
   const formState = useMemo<EventFormFields>(() => ({
     title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
+    endTimeZone: endZone,
     calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations, guestText,
     freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments,
-  }), [title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone,
+  }), [title, description, location, virtualLocation, startDate, startTime, endDate, endTime, allDay, timeZone, endZone,
     calendarId, recurrence, customRule, useDefaultAlerts, alertRows, preservedAlerts, attendees, sendInvitations, guestText,
     freeBusyStatus, privacy, status, color, keywordsStr, categoryDraft, removedAttachments, pendingAttachments]);
   const [initialForm] = useState(formState);
@@ -100,8 +103,11 @@ export function useEventDiscard(
   useEffect(() => () => onDraftChange?.(null), [onDraftChange]);
 
   const repeats = !!event && isRecurringEvent(event);
-  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || looksLikeEmailAddress(guestText.trim()));
+  const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || !!guestAddress(guestText));
   const scopeSeen = useScopeSeen(scoped);
+  // Moving a series to another account only moves the whole series: offer "all" as the choice.
+  const onlyWholeSeries = repeats && isCrossAccountMove;
+  const effectiveScope: RecurrenceEditScope = onlyWholeSeries ? "all" : scope;
   const series = {
     repeats,
     /** The changes are for some of the occurrences, so the editor asks for which. */
@@ -109,14 +115,15 @@ export function useEventDiscard(
     seen: scopeSeen,
     /** A change every occurrence takes, whichever is saved. */
     seriesWide: privacy !== initialForm.privacy || keywordsStr !== initialForm.keywordsStr || !!categoryDraft.trim(),
-    scope,
+    scope: effectiveScope,
     setScope,
+    disabledScopes: onlyWholeSeries ? (["this", "this_and_future"] as const) : undefined,
   };
 
   const fillForm = useCallback((f: EventFormFields, editingRule = false, showAsPicked = false) => {
     setTitle(f.title); setDescription(f.description); setLocation(f.location); setVirtualLocation(f.virtualLocation);
     setStartDate(f.startDate); setStartTime(f.startTime); setEndDate(f.endDate); setEndTime(f.endTime); setAllDay(f.allDay);
-    setTimeZone(f.timeZone); setShowZonePicker(false);
+    setTimeZone(f.timeZone); setShowZonePicker(false); setEndTimeZone(f.endTimeZone ?? null); setShowEndZonePicker(false);
     setRemovedAttachments(f.removedAttachments); setPendingAttachments(f.pendingAttachments);
     setCalendarId(f.calendarId); restoreRecurrence({ recurrence: f.recurrence, customRule: f.customRule, editing: editingRule });
     setUseDefaultAlerts(f.useDefaultAlerts); setAlertRows(f.alertRows); setPreservedAlerts(f.preservedAlerts); setRefreshDefaults(false);
@@ -127,7 +134,7 @@ export function useEventDiscard(
     restoreRecurrence, setAlertRows, setAllDay, setAttendees, setCalendarId, setCategoryDraft, setColor,
     setDescription, setEndDate, setEndTime, setFreeBusyStatus, setGuestText, setKeywordsStr, setLocation,
     setPendingAttachments, setPreservedAlerts, setPrivacy, setRefreshDefaults,
-    setRemovedAttachments, setSendInvitations, setShowZonePicker,
+    setRemovedAttachments, setSendInvitations, setShowZonePicker, setEndTimeZone, setShowEndZonePicker,
     setStartDate, setStartTime, setStatus, setTimeZone, setTitle, setUseDefaultAlerts,
     setVirtualLocation, showAsPickedRef,
   ]);
@@ -160,7 +167,11 @@ export function useEventDiscard(
     onClose();
   }, [onDraftChange, onClose]);
 
-  return { initialForm, series, backToView, closeSaved };
+  const hasOtherChanges = changed.some((key) => key !== "calendarId")
+    || pendingAttachments.length > 0
+    || removedAttachments.length > 0;
+
+  return { initialForm, series, backToView, closeSaved, hasOtherChanges };
 }
 
 export function useEventKeyboard(
@@ -170,6 +181,7 @@ export function useEventKeyboard(
   { canEditBody, canRsvp, userParticipantId }: ReturnType<typeof useEventPermissions>,
   { backToView, series: { seen } }: ReturnType<typeof useEventDiscard>,
   handleSave: () => Promise<void>,
+  blockDismissal = false,
 ) {
   // The user's own answer, and the owner's in a calendar shared with them
   // (lib/calendar-delegate.ts).
@@ -225,6 +237,7 @@ export function useEventKeyboard(
     if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (blockDismissal) return;
         // Expanded first goes back to the sheet, as the composer's full screen does.
         if (expanded && onToggleExpand) {
           onToggleExpand();
@@ -237,6 +250,7 @@ export function useEventKeyboard(
         }
       }
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        if (blockDismissal) return;
         e.preventDefault();
         // A time field hands on its typed time on this Enter, and React
         // renders it in a microtask queued before this one: save after that,
@@ -248,7 +262,7 @@ export function useEventKeyboard(
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
+  }, [ownsKeyboard, blockDismissal, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
 
   return {
     answerView, handleAnswer, handleDuplicate, titleRef, primaryRef, isModal, modalRef,

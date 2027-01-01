@@ -718,6 +718,7 @@ describe('fetch unified', () => {
         isUnifiedView: false,
         unifiedRole: null,
         crossView: null,
+        selectedKeyword: null,
       });
     });
 
@@ -756,6 +757,26 @@ describe('fetch unified', () => {
 
       expect(fetchCrossViewMock).toHaveBeenCalledTimes(1);
       expect(client.getEmails).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the unified inbox', UNIFIED_INBOX, { crossView: null, unifiedRole: 'inbox' }, fetchUnifiedMock],
+      ['All mail', CROSS_ALL, { crossView: 'all', unifiedRole: null }, fetchCrossViewMock],
+    ] as const)('a tag opened from %s lists the tag, and the view again once it is left', async (_name, id, view, load) => {
+      const page = (row: string) => ({ emails: [unifiedRow(row)], hasMore: false, total: 1 });
+      load.mockResolvedValue({ ...page('merged'), errors: new Map() });
+      useEmailStore.setState({ selectedMailbox: id, isUnifiedView: true, ...view, emails: [unifiedRow('merged')], totalEmails: 1 });
+      const client = makeClientDouble({ getEmails: async () => page('tagged') });
+      const shown = () => useEmailStore.getState().emails.map((e) => e.id);
+
+      useEmailStore.getState().selectKeyword('work');
+      await useEmailStore.getState().fetchEmails(client);
+      expect(shown()).toEqual(['tagged']);
+
+      useEmailStore.getState().selectKeyword(null);
+      await useEmailStore.getState().fetchEmails(client);
+      expect(shown()).toEqual(['merged']);
+      expect(useEmailStore.getState()).toMatchObject({ isUnifiedView: true, ...view });
     });
 
     it('a virtual id with no resolved view leaves the list untouched (no query, no wipe)', async () => {

@@ -38,7 +38,8 @@ import { createPasskey, passkeyPrf, PasskeyNoPrfError } from './passkey';
 import { appLockHelloAllowed, appLockRequired, effectiveTimeout, onLockPolicyChange, pinMinLength } from './policy';
 import { reloadSealedStores, restoreSealedStorage, scrubBrowserStorage } from './scrub';
 import { shellControls, shellHasWrap, shellUnwrapCall, shellWrapCall, resetShellForTests } from './shell';
-import { clearPendingCookies, markCookiesToClear, rememberMainProof, requireFreshLogin } from './sign-out';
+import { finishSignOut, noteSignOut } from '@/lib/auth/unfinished-sign-out';
+import { rememberMainProof, requireFreshLogin } from './sign-out';
 import {
   APP_LOCK_CHANNEL,
   APP_LOCK_HOLDER,
@@ -81,6 +82,7 @@ import {
 import { preloadSealing, waitForSealing, whenSealingLoaded } from './sealing-code';
 import { isVaultBusy } from './vault-lock';
 import { createListeners } from '@/lib/listeners';
+import { pageLoads } from '@/lib/page-loads';
 
 export type AppLockPhase =
   /** Off, or on and unlocked. */
@@ -100,7 +102,6 @@ const LOCK_FLUSH_MS = 15_000;
 const STORE_CLOSE_MS = 5_000;
 const OWNER_WAIT_MS = 5_000;
 const HOLDER_WAIT_MS = 1_500;
-const RELOAD_PROBE_MS = 2_000;
 /** How long a start without the lock file holds the page for the look at the vault. */
 const VAULT_LOOK_MS = 1_500;
 /** Locked on a page that couldn't reload: how often it tries again. Only the server may have been down. */
@@ -612,25 +613,8 @@ export function setReloadForTests(run: (() => void) | null): void {
   reloadSeam = run;
 }
 
-/**
- * Whether a reload would land on a page. The service worker answers this as it would answer
- * the reload (public/sw.js), from its copy of the shell when offline, so a lock with no
- * network still clears memory. Only a page with neither stays where it is.
- */
-async function pageReachable(): Promise<boolean> {
-  try {
-    const response = await fetch(window.location.href, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: { 'x-bulwark-reload-probe': '1' },
-      signal: AbortSignal.timeout(RELOAD_PROBE_MS),
-    });
-    void response.body?.cancel().catch(() => {});
-    return response.status < 500;
-  } catch {
-    return false;
-  }
-}
+/** A lock with no network still clears memory when the device has a copy of the page. Only one with neither stays where it is. */
+const pageReachable = () => pageLoads(window.location.href);
 
 /** Off the screen now, out of memory as soon as a reload can land somewhere. */
 function stayUntilReachable(): void {
@@ -1312,8 +1296,8 @@ async function removeAccountKeys(): Promise<boolean> {
  * without a PIN and no record wants a vault that's gone. The lock lifts last. Only then the
  * sign-out, which needs the server and may hang: nothing waits for it beyond its time.
  *
- * What it leaves: the HttpOnly cookies when the server is out of reach, under a mark the
- * start-up clears first (lib/app-lock/sign-out.ts). And the identity provider's session,
+ * What it leaves: the HttpOnly cookies when the server is out of reach, under a note the
+ * start-up works off first (lib/auth/unfinished-sign-out.ts). And the identity provider's session,
  * which stays open: the next login asks the provider for a real one.
  *
  * `cancelled`: the user said no to the desktop app's own question, and nothing was touched.
@@ -1323,7 +1307,8 @@ export async function forgetEverything(): Promise<'done' | 'cancelled' | 'failed
   const member = getDesktopBridge()?.appLock;
   // Native: a page's word alone can't lift the desktop's lock.
   if (member && !(await member.forget())) return 'cancelled';
-  markCookiesToClear();
+  // Before anything else: from here on a leftover cookie mustn't sign anyone in.
+  noteSignOut('all');
   requireFreshLogin();
   markSignedOut();
   const { forgetDeviceRows } = await import('@/lib/offline/device-wipe');
@@ -1349,7 +1334,7 @@ export async function forgetEverything(): Promise<'done' | 'cancelled' | 'failed
     Promise.resolve().then(() => useAuthStore.getState().logoutAll({ endProviderSession: false })).catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, FORGET_LOGOUT_MS)),
   ]);
-  await clearPendingCookies();
+  await finishSignOut();
   // This tab stays behind its lock screen until the new page: nothing of the app starts here.
   leaveForLogin();
   return 'done';

@@ -1,5 +1,6 @@
 import type { CalendarEvent, Calendar, CalendarRights } from '@/lib/jmap/types';
 import { isOrganizer, getUserParticipantId } from '@/lib/calendar-participants';
+import { ownsEventOnServer } from '@/lib/calendar-participant-roles';
 
 export type EventEditability = 'editable' | 'rsvp-only' | 'read-only';
 
@@ -63,7 +64,8 @@ export function getEventEditability(
   // Every calendar must grant the right (a read-only member blocks edit).
   const may = (k: keyof CalendarRights) => rights.every((r) => r[k]);
   const isOwner =
-    isOrganizer(event, ctx.userCalendarAddresses) || eventHasNoOwner(event);
+    (isOrganizer(event, ctx.userCalendarAddresses) && ownsEventOnServer(event, ctx.userCalendarAddresses))
+    || eventHasNoOwner(event);
 
   if (may('mayWriteAll')) return 'editable';
   if (may('mayWriteOwn') && isOwner) return 'editable';

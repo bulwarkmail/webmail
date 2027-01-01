@@ -6,7 +6,8 @@
  *   inside a longer word, through the trigram index ("Rechnung" in
  *   "Zahlungserinnerungsrechnung").
  * - `zu`: one or two characters can't use trigrams, so only the whole word
- *   matches, through the word index. "zu" doesn't find "zum".
+ *   matches, through the word index. "zu" doesn't find "zum". In Chinese,
+ *   Japanese and Korean it's the beginning, as nothing separates the words.
  * - `rech*`: the start of a word, through the word index. It needs two
  *   characters: `a*` is the word "a", since reading every word that starts
  *   with one letter is the most expensive thing FTS5 can be asked.
@@ -34,6 +35,7 @@ import { escapeRegExp } from '../../escape-regexp';
 import { bodyText, INDEX_BODY_CHARS } from './records';
 import { escapeHtml } from '../../html-escape';
 import { utf8Bytes } from '../../utf8-bytes';
+import { isWrittenWithoutSpaces } from '../../jmap/word-starts';
 
 export const TEXT_FIELDS = ['text', 'subject', 'from', 'to', 'cc', 'bcc', 'body'] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
@@ -142,7 +144,8 @@ function russianSpellings(needle: string): Set<string> {
 function probesFor(term: Term): Probe[] {
   const probes: Probe[] = [];
   const addWord = (text: string) => {
-    probes.push({ index: 'word', text, prefix: term.kind === 'prefix' && chars(text) >= MIN_PREFIX_CHARS });
+    const prefix = isWrittenWithoutSpaces(text) ? term.kind !== 'phrase' : term.kind === 'prefix' && chars(text) >= MIN_PREFIX_CHARS;
+    probes.push({ index: 'word', text, prefix });
   };
   const addAll = (text: string) => {
     addWord(text);

@@ -333,6 +333,21 @@ describe('an account on renewed tokens that another tab signs in to with its pas
       await useAuthStore.getState().switchAccount(id);
       expect(useAuthStore.getState()).toMatchObject({ activeAccountId: id, isAuthenticated: true, client: { password: 'fake-password' } });
     });
+
+    it('waits for a sign-in here when what is kept for it could not be moved out of the way', async () => {
+      const { id } = await inBackground(true);
+      session = PASSWORD_SESSION;
+      const offline = await import('@/lib/offline/state');
+      const check = vi.spyOn(offline, 'checkStoreOwner').mockRejectedValue(new Error(offline.STORE_NOT_CLEARED));
+
+      expect(await useAuthStore.getState().refreshAccessToken({ accountId: id })).toBeNull();
+
+      expect(check).toHaveBeenCalled();
+      check.mockRestore();
+      expect(clients.has(id)).toBe(false);
+      expect(useAccountStore.getState().getAccountById(id)).toMatchObject({ awaitingSignIn: true });
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    });
   });
 
   describe('when this tab wrote its own view of the list since', () => {
@@ -388,7 +403,7 @@ describe('an account on renewed tokens that another tab signs in to with its pas
   it('still ends here when the renewal is refused and no other tab signed in to it', async () => {
     const id = await signedInOnTokens();
     await useAuthStore.getState().refreshAccessToken({ accountId: id });
-    await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/token?slot=0'));
+    await vi.waitFor(() => expect(requests).toContain('DELETE /api/auth/token?all=true'));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
   });
 });
@@ -503,7 +518,7 @@ describe('an account signed out here after another tab signed it out and gave it
     await useAuthStore.getState().logout();
     await useAuthStore.getState().logout();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(deletes()).toEqual([...BOTH(0), ...BOTH(1)].sort());
+    expect(deletes()).toEqual(['DELETE /api/auth/session?all=true', 'DELETE /api/auth/token?all=true']);
   });
 
   it('ends its sign-in in the slot it moved to', async () => {
@@ -618,7 +633,6 @@ describe('an account this tab drops after another tab signed it in again to the 
 
 describe('the slots other tabs signed in to', () => {
   const tId = `${T}@mail.example.com`;
-  const BOTH = (slot: number) => [`DELETE /api/auth/session?slot=${slot}`, `DELETE /api/auth/token?slot=${slot}`];
 
   it('are cleared when the last account here is dropped, also the one it moved to', async () => {
     const auth = useAuthStore.getState();
@@ -631,7 +645,7 @@ describe('the slots other tabs signed in to', () => {
 
     await auth.logout({ endProviderSession: false, keepLocalData: true });
 
-    expect(requests.filter((r) => r.startsWith('DELETE')).sort()).toEqual([...BOTH(0), ...BOTH(1)].sort());
+    expect(requests.filter((r) => r.startsWith('DELETE')).sort()).toEqual(['DELETE /api/auth/session?all=true', 'DELETE /api/auth/token?all=true']);
   });
 
   it('are not given to an account added here', async () => {

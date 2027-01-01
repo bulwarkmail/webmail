@@ -4,6 +4,7 @@ import { runGlobalSearch } from '../run-global-search';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { SearchAccount } from '../types';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
+import { wordStarts } from '@/lib/jmap/word-starts';
 import {
   connectCalendarClient,
   expandingQueryAnswer,
@@ -68,6 +69,7 @@ function fakeClient(overrides: Record<string, unknown> = {}) {
     supportsContacts: () => true,
     supportsCalendars: () => true,
     supportsFiles: () => true,
+    searchFileContents: async () => ({ ids: [], hasMore: false, supported: true, failed: false }),
     ...overrides,
   });
 }
@@ -107,10 +109,10 @@ describe('mail provider', () => {
   it('excludes Trash and Junk by default and lifts the exclusion for is:anything', () => {
     const boxes = [mailbox('in', 'inbox'), mailbox('tr', 'trash'), mailbox('ju', 'junk')];
     const filter = mailFilterFor(parseSearchQuery('report'), entry(boxes) as never);
-    expect(filter).toEqual({ operator: 'AND', conditions: [{ text: 'report' }, { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['tr', 'ju'] }] });
+    expect(filter).toEqual({ operator: 'AND', conditions: [wordStarts('report', 'text'), { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['tr', 'ju'] }] });
     // is:anything lifts Trash and Junk, never the team notes.
     const anything = mailFilterFor(parseSearchQuery('report is:anything'), entry(boxes) as never);
-    expect(anything).toEqual({ operator: 'AND', conditions: [{ text: 'report' }, { notKeyword: '$bulwark-note' }] });
+    expect(anything).toEqual({ operator: 'AND', conditions: [wordStarts('report', 'text'), { notKeyword: '$bulwark-note' }] });
   });
 
   it('searches only the role folder for in:trash, using originalId on shared entries', () => {
@@ -118,6 +120,20 @@ describe('mail provider', () => {
     const shared = entry(boxes, { isShared: true });
     const filter = mailFilterFor(parseSearchQuery('in:trash x'), shared as never);
     expect(filter).toEqual({ operator: 'AND', conditions: [{ text: 'x' }, { inMailbox: 'tr' }] });
+  });
+
+  it('evaluates older_than: locally and remotely using the start of the cutoff day', () => {
+    const now = new Date('2026-12-28T12:00:00Z');
+    const parsed = parseSearchQuery('older_than:3m');
+    const boxes = [mailbox('in', 'inbox')];
+    const filter = mailFilterFor(parsed, entry(boxes) as never, now);
+    // Cutoff in UTC/local zone: verify local filter matches strictly before cutoff and rejects at cutoff.
+    const before = (filter as { conditions: Array<{ before?: string }> }).conditions.find((c) => 'before' in c)!.before!;
+    const cutoffMs = new Date(before).getTime();
+    const justBefore = { id: 'old', receivedAt: new Date(cutoffMs - 1000).toISOString(), keywords: {} } as never;
+    const atBoundary = { id: 'edge', receivedAt: new Date(cutoffMs).toISOString(), keywords: {} } as never;
+    expect(emailMatchesFilters(justBefore, parsed, now)).toBe(true);
+    expect(emailMatchesFilters(atBoundary, parsed, now)).toBe(false);
   });
 
   it.each(['trash', 'junk'])('does not merge cached Inbox mail into in:%s results', async (role) => {
@@ -192,7 +208,7 @@ describe('mail provider', () => {
     expect(filter).toEqual({
       operator: 'AND',
       conditions: [
-        { text: '"annual report"' }, { text: '2024' }, { text: '"draft"' },
+        { text: '"annual report"' }, wordStarts('2024', 'text'), { text: '"draft"' },
         { notKeyword: '$bulwark-note' }, { inMailboxOtherThan: ['tr', 'ju'] },
       ],
     });
@@ -228,7 +244,7 @@ describe('mail provider', () => {
       const boxes = [mailbox('in', 'inbox')];
       expect(mailFilterFor(parseSearchQuery('report is:untagged'), entry(boxes) as never)).toEqual({
         operator: 'AND',
-        conditions: [{ text: 'report' }, { notKeyword: '$label:work' }, { notKeyword: '$color:work' }, { notKeyword: '$bulwark-note' }],
+        conditions: [wordStarts('report', 'text'), { notKeyword: '$label:work' }, { notKeyword: '$color:work' }, { notKeyword: '$bulwark-note' }],
       });
       const email = (keywords: Record<string, boolean>) => ({ id: 'm1', subject: 'x', keywords, mailboxIds: {} }) as never;
       const untagged = parseSearchQuery('is:untagged');
@@ -262,7 +278,7 @@ describe('mail provider', () => {
     const result = await mailProvider.remote(parseSearchQuery('zebra'), account('login-a'), { limit: 25, signal });
     expect(buildUnifiedAccountClients).toHaveBeenCalledWith({ includeGroup: true, scopeToClientAccountId: 'login-a' });
     // The stub login has no trash/junk role folders: only the team notes are left out.
-    expect(advancedSearchEmails).toHaveBeenCalledWith({ operator: 'AND', conditions: [{ text: 'zebra' }, { notKeyword: '$bulwark-note' }] }, undefined, 25, 0, { palette: true });
+    expect(advancedSearchEmails).toHaveBeenCalledWith({ operator: 'AND', conditions: [wordStarts('zebra', 'text'), { notKeyword: '$bulwark-note' }] }, undefined, 25, 0, { palette: true });
     expect(result.hasMore).toBe(true);
     expect(result.hits[0]).toMatchObject({
       id: 'm9', localAccountId: 'login-a', jmapAccountId: 'jmap-a', source: 'remote', subtitle: 'Inbox',
@@ -328,7 +344,7 @@ describe('calendar provider', () => {
     for (const condition of filter.conditions ?? []) expect(Object.keys(condition)).toHaveLength(1);
     expect(calendarFilterFor(parseSearchQuery('"team sync" budget'))).toEqual({
       operator: 'AND',
-      conditions: [{ text: '"team sync"' }, { text: 'budget' }],
+      conditions: [{ text: '"team sync"' }, wordStarts('budget', 'text')],
     });
   });
 
@@ -467,7 +483,7 @@ describe('calendar provider', () => {
       { id: 'e9', title: 'Weekly sync', start: '2026-04-01T09:00:00', calendarIds: {}, accountId: 'jmap-a', recurrenceRules: [{}], recurrenceId: null },
     ]);
     const result = await calendarProvider.remote(parseSearchQuery('sync'), account('login-a', { queryAllCalendarEvents }), { limit: 10, signal });
-    expect(queryAllCalendarEvents).toHaveBeenCalledWith({ text: 'sync' }, [{ property: 'start', isAscending: false }], 10, { signal });
+    expect(queryAllCalendarEvents).toHaveBeenCalledWith(wordStarts('sync', 'text'), [{ property: 'start', isAscending: false }], 10, { signal });
     expect(result.hits[0]).toMatchObject({ id: 'e9', isRecurring: true, localAccountId: 'login-a' });
 
     await calendarProvider.remote(parseSearchQuery('"weekly sync" plan*'), account('login-a', { queryAllCalendarEvents }), { limit: 10, signal });
@@ -512,6 +528,34 @@ describe('files provider', () => {
     invalidateFileSearchCache('login-a');
     await filesProvider.remote(parseSearchQuery('zebra'), acc, { limit: 10, signal });
     expect(listAllFileNodesAcrossAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds what is inside files, marked, and a file found by its name only once', async () => {
+    const searchFileContents = vi.fn(async () => ({ ids: ['f1', 'owner:s1', 'owner:f1'], hasMore: false, supported: true, failed: false }));
+    const listing = [...nodes, { ...nodes[1], id: 'owner:f1', name: 'other.txt', parentId: null, accountId: 'owner', isShared: true }];
+    const acc = account('login-a', { listAllFileNodesAcrossAccounts: vi.fn(async () => listing), searchFileContents });
+    const { hits, error } = await filesProvider.remote(parseSearchQuery('notes'), acc, { limit: 10, signal });
+    expect(hits.map((h) => [h.jmapAccountId, h.id, 'foundInside' in h])).toEqual([['jmap-a', 'f1', false], ['owner', 'f1', true], ['owner', 's1', true]]);
+    expect(error).toBeUndefined();
+    expect(searchFileContents).toHaveBeenCalledWith('notes', expect.objectContaining({ limit: 10 }));
+  });
+
+  it('keeps the names when the search inside files breaks off, and says so', async () => {
+    const acc = account('login-a', {
+      listAllFileNodesAcrossAccounts: vi.fn(async () => nodes),
+      searchFileContents: vi.fn(async () => { throw new Error('boom'); }),
+    });
+    const result = await filesProvider.remote(parseSearchQuery('notes'), acc, { limit: 10, signal });
+    expect(result.hits.map((h) => h.id)).toEqual(['f1']);
+    expect(result.error).toBeInstanceOf(Error);
+  });
+
+  it('lists again for a file the server found that the listing does not have yet', async () => {
+    const added = { ...nodes[1], id: 'f2', name: 'new.txt' };
+    const listAllFileNodesAcrossAccounts = vi.fn().mockResolvedValueOnce(nodes).mockResolvedValue([...nodes, added]);
+    const acc = account('login-a', { listAllFileNodesAcrossAccounts, searchFileContents: vi.fn(async () => ({ ids: ['f2'], hasMore: false, supported: true, failed: false })) });
+    const { hits } = await filesProvider.remote(parseSearchQuery('harbour'), acc, { limit: 10, signal });
+    expect(hits.map((h) => h.id)).toEqual(['f2']);
   });
 
   it('does not cache a failed listing', async () => {

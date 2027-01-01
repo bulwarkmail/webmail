@@ -74,6 +74,13 @@ describe('api.email.getListView', () => {
     expect(out.total).toBe(90);
   });
 
+  it('has no rows while those of the folder before are still there', async () => {
+    useEmailStore.setState({ emails: [row('a')], totalEmails: 1, oldRows: 'loading' } as never);
+    expect(await view()).toMatchObject({ rows: [], total: 0 });
+    useEmailStore.setState({ oldRows: false } as never);
+    expect((await view()).rows).toHaveLength(1);
+  });
+
   it('says which search and filters are in effect', async () => {
     useEmailStore.setState({
       emails: [row('a')], searchQuery: ' invoice ', totalEmails: 12,
@@ -86,6 +93,13 @@ describe('api.email.getListView', () => {
     useEmailStore.setState({ searchMailboxId: 'inbox', searchFilters: { ...DEFAULT_SEARCH_FILTERS } } as never);
     expect((await view()).search).toEqual({ text: 'invoice', allFolders: false });
     expect((await view()).folder?.id).toBe('inbox');
+
+    // A relative olderThan filter is reported as value + unit, not a resolved date.
+    useEmailStore.setState({
+      searchQuery: '',
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 3, unit: 'months' } },
+    } as never);
+    expect((await view()).search).toEqual({ olderThan: { value: 3, unit: 'months' }, allFolders: false });
   });
 
   it('names the tag of a tag view and the unified inbox, which have no folder', async () => {

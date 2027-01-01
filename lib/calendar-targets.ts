@@ -30,6 +30,33 @@ export function calendarAccountKey(calendar: Pick<Calendar, 'localAccountId'>): 
 }
 
 /**
+ * Adds the owning account's name in parentheses when two calendars in the same
+ * picker group share a display name and belong to different accounts (e.g. the
+ * user's own "Work" next to a shared "Work" from a colleague).
+ */
+export function disambiguateCalendarLabel(
+  calendar: Pick<Calendar, 'id' | 'accountId' | 'accountName' | 'isShared' | 'localAccountId'>,
+  groupCalendars: ReadonlyArray<Pick<Calendar, 'id' | 'accountId' | 'accountName' | 'isShared' | 'localAccountId'>>,
+  baseLabel: (cal: Pick<Calendar, 'id' | 'accountId' | 'accountName' | 'isShared' | 'localAccountId'>) => string,
+  accounts: readonly TargetAccount[],
+  activeAccountId?: string | null,
+): string {
+  const name = baseLabel(calendar);
+  const same = groupCalendars.filter((other) => baseLabel(other) === name);
+  if (same.length < 2) return name;
+  const distinctAccounts = new Set(
+    same.map((c) => c.accountId || c.accountName || (c.isShared ? `shared:${c.id}` : (c.localAccountId ?? activeAccountId ?? ''))),
+  );
+  if (distinctAccounts.size < 2) return name;
+  const loginId = calendar.localAccountId ?? activeAccountId ?? undefined;
+  const owner = calendar.isShared
+    ? (calendar.accountName || '')
+    : (calendar.accountName || accountAddress(accounts.find((a) => a.id === loginId)));
+  if (!owner || name.endsWith(`(${owner})`)) return name;
+  return `${name} (${owner})`;
+}
+
+/**
  * Whether `calendar`, one of `calendars`, is a place for events. A task list
  * is none. But a calendar that only happens to hold nothing but tasks so far
  * is one when it is the login's own default, or when the login has no other
@@ -102,7 +129,8 @@ export interface CalendarGroup<T extends Pick<Calendar, 'localAccountId'> = Cale
 /**
  * Calendars by account: the active one first, then the others in the order
  * they were added, each named by its address. One group without a label
- * when only one account is there.
+ * when only one account is signed in; with several, even a one-account
+ * subset keeps its address heading so the chooser still says whose it is.
  */
 export function groupCalendarsByAccount<T extends Pick<Calendar, 'localAccountId'>>(
   calendars: T[],
@@ -116,7 +144,10 @@ export function groupCalendarsByAccount<T extends Pick<Calendar, 'localAccountId
   }
   if (byKey.size <= 1) {
     const [key = ''] = byKey.keys();
-    return calendars.length > 0 ? [{ key, label: null, calendars }] : [];
+    if (calendars.length === 0) return [];
+    const account = key ? accounts.find((a) => a.id === key) : undefined;
+    const label = key && accounts.length > 1 ? accountAddress(account) || key : null;
+    return [{ key, label, calendars }];
   }
   const order = [
     ...(activeAccountId ? [activeAccountId] : []),
@@ -235,6 +266,7 @@ export function buildCopyToCalendarData(event: CalendarEvent, calendarId: string
     freeBusyStatus: event.freeBusyStatus,
     privacy: event.privacy,
   };
+  if (event.endTimeZone && !event.showWithoutTime) data.endTimeZone = event.endTimeZone;
   if (event.descriptionContentType) data.descriptionContentType = event.descriptionContentType;
   if (event.locations) data.locations = structuredClone(event.locations);
   if (event.virtualLocations) data.virtualLocations = structuredClone(event.virtualLocations);

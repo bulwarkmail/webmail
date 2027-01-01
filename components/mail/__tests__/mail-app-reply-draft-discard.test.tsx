@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { usePluginStore } from '@/stores/plugin-store';
+import { usePolicyStore } from '@/stores/policy-store';
 import { useThemeStore } from '@/stores/theme-store';
 import { useToastStore } from '@/stores/toast-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
@@ -40,7 +42,8 @@ vi.mock('@/components/layout/sidebar', () => ({ Sidebar: () => null }));
 vi.mock('@/components/email/email-composer', () => ({
   EmailComposer: (props: ComposerProps) => {
     server.composer = props;
-    React.useEffect(() => {
+    // With the drawing: a click right after it would close a composer that saves first.
+    React.useLayoutEffect(() => {
       const ref = props.requestCloseRef;
       if (!ref || !server.savesFirst) return;
       ref.current = () => {};
@@ -138,12 +141,14 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')));
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   usePluginStore.setState({ initializePlugins: vi.fn().mockResolvedValue(undefined) });
+  // Its answer could come after the test's window is gone.
+  usePolicyStore.setState({ fetchPolicy: vi.fn().mockResolvedValue(undefined) });
   useThemeStore.setState({ syncServerThemes: vi.fn().mockResolvedValue(undefined) });
   const client = {
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getEmail,
-    deleteEmail,
+    deleteEmail, ...draftMethods(deleteEmail),
     getThread,
     getSomeEmails: async () => [MESSAGE, ...server.drafts],
   };
@@ -205,8 +210,8 @@ describe('the bin on a resumed reply draft (compose-p3-2)', () => {
     expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
 
     // Undo is over: the draft goes, and the card stays away.
-    act(() => composer.onDiscardDraft?.('d1', {}));
-    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith('d1', undefined));
+    act(() => composer.onDiscardDraft?.('d1', { accountId: 'acc', localAccountId: 'login-a', blobId: 'blob-d1' }));
+    await waitFor(() => expect(deleteEmail).toHaveBeenCalledWith('d1', 'acc'));
     await settle();
     expect(screen.queryByTestId('reply-draft-edit')).toBeNull();
     // Reply starts a new reply, not the deleted draft.
@@ -386,8 +391,11 @@ describe('the draft row on coming back to the message', () => {
     await screen.findByTestId('stub-composer');
     await go('m2');
     saved('d1');
+    // The message can open in the same millisecond.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
     act(() => server.composer!.onClose());
     await go('m1');
+    clock.mockRestore();
     expect(readsOfThread()).toBe(before + 1);
     await go('m2');
     await go('m1');

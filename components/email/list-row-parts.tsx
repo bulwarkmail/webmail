@@ -13,6 +13,7 @@ import { usePluginSender } from "@/hooks/use-plugin-sender";
 import { useSenderWarning } from "@/hooks/use-sender-warning";
 import { useBrandLogo } from "@/hooks/use-brand-domain";
 import { useSettingsStore } from "@/stores/settings-store";
+import { useUIStore } from "@/stores/ui-store";
 import type { StoreGet } from "@/stores/email/types";
 
 /**
@@ -47,12 +48,26 @@ export function pickRowsOnClick(e: React.MouseEvent, pick: { toggle: () => void;
 }
 
 /**
- * Where a click opens a row and unticks the others, the open message counts as picked:
- * Ctrl or Shift click on another row starts from it.
+ * Whether clicks select as in a desktop mail program (the `desktopClicks`
+ * setting). Not on a phone: it has no Ctrl or Shift, and there a tap goes on
+ * ticking.
  */
-export function pickFromOpen(get: StoreGet): void {
-  const { selectedEmailKeys, selectedEmail, toggleEmailSelection } = get();
-  if (selectedEmail && selectedEmailKeys.size === 0 && useSettingsStore.getState().desktopClicks) toggleEmailSelection(selectedEmail);
+export function useDesktopClicks(): boolean {
+  const on = useSettingsStore((state) => state.desktopClicks);
+  return useUIStore((state) => !state.isMobile) && on;
+}
+
+/**
+ * Where a click opens a row and unticks the others, the open message counts as picked:
+ * Ctrl or Shift click on another row starts from it. It picks the row it is in, which
+ * for a conversation is all of it. `messageRow`: the click is on an unfolded message.
+ */
+export function pickFromOpen(get: StoreGet, messageRow = false): void {
+  const { selectedEmailKeys, selectedEmail, toggleEmailSelection, selectRangeEmails } = get();
+  if (!selectedEmail || selectedEmailKeys.size > 0) return;
+  if (!useSettingsStore.getState().desktopClicks || useUIStore.getState().isMobile) return;
+  toggleEmailSelection(selectedEmail);
+  selectRangeEmails(selectedEmail, messageRow);
 }
 
 /** The checkbox of the densities without an avatar, while rows are being picked. */
@@ -155,7 +170,7 @@ export function useRowSwipe({ swipeRows, rightAction, leftAction, run, longPress
     ? {
         onTouchStart: (e) => { longPress.onTouchStart(e); swipeHandlers.onTouchStart(e); },
         onTouchMove: (e) => { longPress.onTouchMove(e); swipeHandlers.onTouchMove(e); },
-        onTouchEnd: (e) => { longPress.onTouchEnd(e); swipeHandlers.onTouchEnd(); },
+        onTouchEnd: (e) => { longPress.onTouchEnd(e); swipeHandlers.onTouchEnd(e); },
         onTouchCancel: () => { longPress.onTouchCancel(); swipeHandlers.onTouchCancel(); },
       }
     : longPress;

@@ -1,10 +1,13 @@
 import type { StoreApi } from "zustand";
-import type { Mailbox } from "@/lib/jmap/types";
+import type { Email, Mailbox } from "@/lib/jmap/types";
+import { askerOf, mailOrigin, markReadFrom, originOf } from "@/lib/jmap/core/origin";
 import { isInLinkAccount, isLinkInLogin, linkStartFolder, mailLinkFromLocation, messageLinkFolder, type MailDeepLink } from "@/lib/deep-links";
+import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { sanitizeSortLevels } from "@/lib/message-list-order";
 import { withoutHiddenFolders } from "@/lib/team-mailboxes/hidden-folders";
 import { isAppLockOn } from "@/lib/app-lock/state";
-import { useOfflineStore } from "@/lib/offline/state";
+import { isPopoutWindow } from "@/lib/popout/window-role";
+import { readEnabled } from "@/lib/offline/state";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import type { EmailListSync, EmailStore } from "@/stores/email/types";
@@ -22,7 +25,9 @@ const EMAIL_SNAPSHOT_KEY = 'email-snapshot';
 // per-account source stamps that a fresh boot ignores, so a colliding JMAP id
 // opened the wrong account's mail - #847). Older snapshots are discarded.
 // v3: the snapshot names its account and is only restored for that account.
-const EMAIL_SNAPSHOT_VERSION = 3;
+// v4: the hits of a search with filters only are left out. An older snapshot may
+// hold them as the open folder's rows, with nothing to tell them apart by.
+const EMAIL_SNAPSHOT_VERSION = 4;
 const EMAIL_SNAPSHOT_MAX_EMAILS = 50;
 
 function isEmailListSync(value: unknown, mailboxId: string): value is EmailListSync {
@@ -62,6 +67,36 @@ export function settleStartMailLink(): void {
  */
 export function startMailFolder(mailboxes: Mailbox[], activeLogin: string | null | undefined): string | null {
   return linkStartFolder(startMailLink(), mailboxes, activeLogin);
+}
+
+// The rows put back at this start and where, their login, and their account (undefined: the login's own).
+let savedRows: { store: StoreApi<EmailStore>; login: string; account: string | undefined; emails: Email[] } | null = null;
+
+/**
+ * Settles where the rows put back at the start are from, once their login has a client. They
+ * say it by what was kept of the login; those that couldn't, and copies of them, say it from
+ * here on. Rows of another account than the client reads now (it moved to another server) keep
+ * what they say, so nothing is done to them, and count as left of another folder: the whole
+ * page is read again, and they go without it.
+ */
+export function settleSavedRows(): void {
+  const { client, activeAccountId } = useAuthStore.getState();
+  if (!savedRows || !client?.getServerUrl) return;
+  const { store, login, account, emails } = savedRows;
+  savedRows = null;
+  if (login !== activeAccountId) return;
+  const { server, own } = askerOf(client);
+  const { emails: listed, selectedEmail } = store.getState();
+  const said = originOf(emails[0]);
+  if (said) {
+    if (said !== mailOrigin(server, own, account ?? own) && listed.some((email) => originOf(email) === said)) {
+      store.setState({ emailListSync: null, oldRows: 'left' });
+    }
+    return;
+  }
+  const ids = new Set(emails.map((email) => email.id));
+  const copies = [...listed, selectedEmail].filter((email) => email && ids.has(email.id) && !email.sourceAccountId && !originOf(email));
+  markReadFrom({ server, own }, account, [...emails, ...copies]);
 }
 
 /** Restores the snapshot into `store` and keeps it written from there on. Browser only. */
@@ -107,14 +142,21 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
           && Array.isArray(snap.emails) && snap.emails.length > 0;
         const linked = keepsSavedFolder ? snapMailbox : linkStartFolder(link, snapMailboxes, snap.account);
         const selectedMailbox = linked ?? ownInbox?.id ?? snapMailbox;
+        // Without the folder nothing says whose the rows are.
+        const emails = savedFolder && selectedMailbox === snapMailbox && Array.isArray(snap.emails) ? snap.emails as Email[] : [];
+        if (emails.length > 0) {
+          savedRows = { store, login: snap.account, account: savedFolder?.isShared ? savedFolder.accountId : undefined, emails };
+          const own = snapMailboxes.find(m => !m.isShared)?.accountId;
+          if (own && typeof auth?.serverUrl === 'string') markReadFrom({ server: auth.serverUrl, own }, savedRows.account, emails);
+        }
         store.setState({
           mailboxes: snapMailboxes,
           selectedMailbox,
           searchMailboxId: currentSearchScopeDefault(snapMailboxes, selectedMailbox),
-          ...(selectedMailbox === snapMailbox && Array.isArray(snap.emails) && snap.emails.length > 0
+          ...(emails.length > 0
             ? {
-                emails: snap.emails,
-                totalEmails: typeof snap.totalEmails === 'number' ? snap.totalEmails : snap.emails.length,
+                emails,
+                totalEmails: typeof snap.totalEmails === 'number' ? snap.totalEmails : emails.length,
                 hasMoreEmails: !!snap.hasMoreEmails,
                 // The order the rows were fetched in; the list is drawn sorted
                 // by it, so without it an "unread first" page shows by date
@@ -124,7 +166,7 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
                 // total: a saved total that doesn't cover the rows is wrong, and
                 // a catch-up from the baseline would keep it, and "no more
                 // mail" with it, across reloads (#1364).
-                ...(isEmailListSync(snap.emailListSync, snapMailbox) && !(snap.totalEmails < snap.emails.length)
+                ...(isEmailListSync(snap.emailListSync, snapMailbox) && !(snap.totalEmails < emails.length)
                   ? { emailListSync: snap.emailListSync }
                   : {}),
               }
@@ -157,18 +199,20 @@ export function bootEmailSnapshot(store: StoreApi<EmailStore>): void {
       snapshotTimer = null;
       const s = store.getState();
       if (s.mailboxes.length === 0) return;
+      // A pop-out's list is the one message it shows, not the folder's.
+      if (isPopoutWindow()) return;
       // Don't snapshot search results, keyword filters, the scheduled view, a
       // secondary account's view or a unified/cross-account list - the previous
       // plain listing stays in place for the next boot. A unified list mixes
       // accounts whose email ids collide; restored without its view flags it
       // would be read as the active account's mail. (#847)
-      if (s.searchQuery || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView) return;
+      if (s.searchQuery || !isFilterEmpty(s.searchFilters) || s.selectedKeyword || s.isScheduledView || s.viewingAccountId || s.isUnifiedView || s.oldRows) return;
       // The rows are this tab's login's. The next start opens the login the
       // last tab wrote, so rows of another one are of no use to it.
       const account = useAuthStore.getState().activeAccountId;
       if (!account || account !== persistedAuthState()?.activeAccountId) return;
       // Its mail lives encrypted in the store, and not in plain localStorage too.
-      if (useOfflineStore.getState().enabled.includes(account)) return;
+      if (readEnabled().includes(account)) return;
       // Nor with an app lock, which must not leave subjects readable on disk.
       if (isAppLockOn()) return;
       try {

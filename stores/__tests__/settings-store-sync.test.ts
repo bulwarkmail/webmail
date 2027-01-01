@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addOwnTag } from '@/stores/own-tags';
 
 const apiFetch = vi.hoisted(() => vi.fn());
 
@@ -770,7 +771,7 @@ describe('one browser, several people', () => {
 
   describe('settings that never reached a server', () => {
     it('lets the first synced sign-in adopt the device settings', async () => {
-      useSettingsStore.getState().addKeyword(SECRET_TAG);
+      addOwnTag(SECRET_TAG);
 
       await signIn(A);
       expect(useSettingsStore.getState().emailKeywords).toContainEqual(SECRET_TAG);
@@ -784,7 +785,7 @@ describe('one browser, several people', () => {
     });
 
     it('keeps them on sign-out when sync was never used', () => {
-      useSettingsStore.getState().addKeyword(SECRET_TAG);
+      addOwnTag(SECRET_TAG);
       useSettingsStore.getState().forgetSyncedSettings();
       expect(useSettingsStore.getState().emailKeywords).toContainEqual(SECRET_TAG);
     });

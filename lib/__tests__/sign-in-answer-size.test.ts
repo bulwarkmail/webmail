@@ -127,7 +127,7 @@ describe('an answer without end', () => {
     ['the refusal of a renewal', 1, async () => {
       answer = discoveryThen(() => endless(400));
       const { redeemRefreshToken } = await import('@/lib/oauth/slot-renewal');
-      expect(await redeemRefreshToken('RT', null, { serverUrl: 'https://own.example', clientId: 'c', trusted: false })).toEqual({ kind: 'refused', status: 400, error: null });
+      expect(await redeemRefreshToken('RT', null, { serverUrl: 'https://own.example', clientId: 'c', trusted: false })).toEqual({ kind: 'refused', refusal: { status: 400 } });
     }],
     ['the tokens of a code exchange', 1, async () => {
       answer = discoveryThen(() => endless());

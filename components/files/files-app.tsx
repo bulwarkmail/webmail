@@ -15,6 +15,7 @@ import { FileBrowser } from "@/components/files/file-browser";
 import { ImagePreviewModal } from "@/components/files/image-preview-modal";
 import { FilePreviewModal } from "@/components/files/file-preview-modal";
 import { UploadConflictFallback } from "@/components/files/upload-conflict-dialog";
+import { FoundFilePreview } from "@/components/files/found-file-preview";
 import { FileNoPreview } from "@/components/files/file-no-preview";
 import { ImportEmlDialog } from "@/components/files/import-eml-dialog";
 import { AppTopBannerSlot } from "@/components/plugins/app-top-banner-slot";
@@ -26,11 +27,11 @@ import type { FilesAppProps } from "./use-files-shell";
 
 export function FilesApp(props: FilesAppProps = {}) {
   const page = useFilesPage(props);
-  const { addRecentFile, ask, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setInfoFile, setListedNames, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus, shareResource } = page.shell;
+  const { addRecentFile, ask, cancelUpload, clearSelection, closeAppsModal, closeInlineApp, copyResources, currentPath, cutResources, documents, error, favorites, filesEnabled, foundFile, getFileContent, getImageUrl, handleInlineApp, handleManageApps, infoFile, inlineApp, isAuthenticated, isEmbedded, isLoading, isMobile, isOfficeEditable, logout, migrationProgress, mvShell, previewFile, previewImage, quota, recentFiles, refresh, removeRecentFile, resources, selectedResources, setFoundFile, setInfoFile, setListedNames, setPreviewFile, setPreviewImage, setSelection, showAppsModal, skeleton, supportsFiles, t, tShell, tSidebar, toggleFavorite, toggleSelect, uploadProgress, wopiStatus, shareResource } = page.shell;
   const { refreshIndicator, storeClient } = page.links;
   const { conflictQuestion, handleCreateFolder, handleNavigate, handleUploadFiles, handleUploadFolder } = page.uploads;
   const { canOpenInApp, handleBatchDelete, handleBatchDownload, handleCreateFile, handleDelete, handleDownload, handleDownloadToFolder, handleDownloadZip, handleDuplicate, handleEmptyTrash, handleMoveNode, handleMoveTo, handleOpenInApp, handlePaste, handlePreviewFile, handlePreviewImage, handleRename, handleRestore, handleShowFileInfo, ownClipboard, pasteBlocked } = page.actions;
-  const { appActionFor, filesDownloadsOff, handleDeleteNode, handleDownloadNode, handleOpenRecent, handleRenameNode, handleRevealNode, importEml, setImportEml } = page.nodeActions;
+  const { appActionFor, filesDownloadsOff, handleDeleteNode, handleDownloadNode, handleOpenFound, handleOpenRecent, handleRenameNode, handleRevealNode, importEml, setImportEml } = page.nodeActions;
   const { accountFolders, canTakeDrops, currentAccountLabel, currentFilesAccountId, dropRootRef, dropUploadRef, filesAccountId, handleSelectAccount, handleShared, isAccountPicker, previewNeighbours, previewedView, sharingEnabled } = page.sharing;
   if (!isAuthenticated) {
     return isEmbedded
@@ -155,6 +156,7 @@ export function FilesApp(props: FilesAppProps = {}) {
                   recentFiles={recentFiles}
                   onToggleFavorite={toggleFavorite}
                   onOpenRecent={handleOpenRecent}
+                  onOpenFound={handleOpenFound}
                   onRenameNode={handleRenameNode}
                   onDeleteNode={handleDeleteNode}
                   onDownloadNode={handleDownloadNode}
@@ -236,6 +238,17 @@ export function FilesApp(props: FilesAppProps = {}) {
           />
         );
       })()}
+
+      {foundFile && (
+        <FoundFilePreview
+          found={foundFile}
+          onClose={() => setFoundFile(null)}
+          onDownload={() => handleDownloadNode(foundFile.resource.id)}
+          downloadsOff={filesDownloadsOff}
+          onOpenInApp={canOpenInApp(foundFile.resource) ? () => handleOpenInApp(foundFile.resource) : undefined}
+          appAction={appActionFor(foundFile.resource) ?? undefined}
+        />
+      )}
 
       {/* Legacy file migration progress (issue #379) */}
       {migrationProgress && (

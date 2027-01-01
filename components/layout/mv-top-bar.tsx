@@ -46,6 +46,7 @@ import { PluginActions } from "@/components/plugins/plugin-actions";
 import { usePluginPages, pluginPageHref, isPluginPageActive } from "@/hooks/use-plugin-pages";
 import { NotificationBell } from "@/components/notifications/notification-center";
 import type { ContactSuggestion } from "@/lib/search-suggestions";
+import { useOpenSettings } from "@/hooks/use-open-settings";
 
 /** The top bar is not about any one item: plugin clicks carry no context. */
 const TOP_BAR_CONTEXT: Record<string, unknown> = {};
@@ -144,8 +145,10 @@ export function MvTopBar({
   const tSearch = useTranslations("advanced_search");
   const tShell = useTranslations("shell");
   const tGlobalSearch = useTranslations("global_search");
+  const openSettings = useOpenSettings();
   const pathname = usePathname();
   const router = useRouter();
+  const closeInlineApp = () => { if (activeAppId) onCloseInlineApp?.(); };
   const allInboxesReachable = useAllAccountsReachable();
   const runMailCommand = useMailCommand();
   // Every app gets the same cluster: shortcuts and "All inboxes" work from
@@ -419,6 +422,7 @@ export function MvTopBar({
         )}
         <Link
           href="/settings"
+          onClick={(event) => openSettings({ event, onOpen: closeInlineApp })}
           className="grid place-items-center w-12 h-12 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           title={t("settings")}
           aria-label={t("settings")}
@@ -460,8 +464,9 @@ export function MvTopBar({
                       key={app.id}
                       href={app.href}
                       role="menuitem"
-                      onClick={(e) => {
-                        if (activeAppId) onCloseInlineApp?.();
+                      onClick={(event) => {
+                        if (app.id === "settings") openSettings({ event, onOpen: closeInlineApp });
+                        else closeInlineApp();
                         setAppsOpen(false);
                       }}
                       className={cn(

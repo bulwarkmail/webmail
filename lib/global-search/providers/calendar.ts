@@ -1,7 +1,9 @@
+import { getParticipantEmail } from '@/lib/calendar-participants';
 import { matchesTerms, type ParsedQuery } from '@/lib/global-search/query-parser';
 import { indexAccounts } from '@/lib/global-search/accounts';
 import type { CalendarHit, SearchAccount, SearchProvider } from '@/lib/global-search/types';
 import { endOfSearchDay, startOfSearchDay, textConditions } from '@/lib/jmap/search-utils';
+import { asTyped } from '@/lib/jmap/word-starts';
 import type { Calendar, CalendarEvent, CalendarEventFilter } from '@/lib/jmap/types';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarStore } from '@/stores/calendar-store';
@@ -11,10 +13,10 @@ import { getEffectiveTimeZone } from '@/lib/timezone';
 export function eventFields(event: CalendarEvent): string[] {
   const fields: string[] = [event.title, event.description];
   for (const location of Object.values(event.locations ?? {})) if (location?.name) fields.push(location.name);
-  for (const participant of Object.values(event.participants ?? {})) {
-    const p = participant as { name?: string | null; email?: string | null };
+  for (const p of Object.values(event.participants ?? {})) {
+    const email = getParticipantEmail(p);
     if (p.name) fields.push(p.name);
-    if (p.email) fields.push(p.email);
+    if (email) fields.push(email);
   }
   return fields;
 }
@@ -61,12 +63,14 @@ function toHit(event: CalendarEvent, account: SearchAccount, source: 'local' | '
  * Several text parts (see splitSearchText) go out as an AND of single-key
  * conditions, the bounds included: when it expands recurrences, 1.0 accepts
  * only one AND group, and a condition with several keys is a group itself.
+ * For the same reason words count as typed there, not as beginnings.
  */
 export function calendarFilterFor(parsed: ParsedQuery): CalendarEventFilter {
   const instant = (date: Date | null) => date?.toISOString().replace(/\.\d+Z$/, 'Z');
   const after = parsed.after ? instant(startOfSearchDay(parsed.after, getEffectiveTimeZone())) : undefined;
   const before = parsed.before ? instant(endOfSearchDay(parsed.before, getEffectiveTimeZone())) : undefined;
-  const texts = textConditions(parsed.text).map(({ text }): CalendarEventFilter => ({ text }));
+  const conditions = textConditions(parsed.text) as CalendarEventFilter[];
+  const texts = after || before ? conditions.map((condition) => asTyped({ ...condition })) : conditions;
   if (texts.length === 1) {
     const filter = texts[0];
     if (after) filter.after = after;

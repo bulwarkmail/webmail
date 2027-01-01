@@ -217,3 +217,52 @@ describe('its recipients', () => {
     expect(line()).toContain('Ben <ben@corp.example>');
   });
 });
+
+describe('quick reply keyboard shortcuts', () => {
+  const mailboxes = [{ id: 'inbox', name: 'Inbox', role: 'inbox', parentId: null, myRights: { mayAddItems: true } }] as unknown as Mailbox[];
+  const message = {
+    id: 'm1', blobId: 'b1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
+    from: [{ name: 'Ben Carter', email: 'ben.carter@example.com' }], to: [{ email: 'me@example.org' }],
+    subject: 'Hello', receivedAt: '2026-01-01T00:00:00Z', preview: 'Hello', hasAttachment: false, size: 100,
+    textBody: [{ partId: '1', type: 'text/plain' }], htmlBody: [{ partId: '1', type: 'text/plain' }], attachments: [],
+    bodyValues: { '1': { value: 'Plain body' } },
+  } as unknown as Email;
+
+  beforeEach(() => {
+    clearAllHooks();
+    useAuthStore.setState({ identities: [{ id: 'me', email: 'me@example.org', name: 'Me' }] } as never);
+  });
+
+  async function typeReply(onQuickReply = vi.fn(async () => true)) {
+    render(<EmailViewer email={message} isLoading={false} mailboxes={mailboxes} selectedMailbox="inbox" currentMailboxRole="inbox" onQuickReply={onQuickReply} onReply={vi.fn()} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    const box = screen.getByPlaceholderText(/^quick_reply_to/) as HTMLTextAreaElement;
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: 'Send later' } });
+    return { box, onQuickReply };
+  }
+
+  it.each([
+    ['Ctrl+Shift+Enter', { ctrlKey: true, shiftKey: true }],
+    ['Cmd+Shift+Enter', { metaKey: true, shiftKey: true }],
+    ['Ctrl+Alt+Enter', { ctrlKey: true, altKey: true }],
+    ['held Ctrl+Enter', { ctrlKey: true, repeat: true }],
+    ['composing Ctrl+Enter', { ctrlKey: true, isComposing: true }],
+  ])('does not send immediately on %s and leaves the text in place', async (_label, modifiers) => {
+    const { box, onQuickReply } = await typeReply();
+
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter', ...modifiers }); });
+
+    expect(onQuickReply).not.toHaveBeenCalled();
+    expect(box.value).toBe('Send later');
+  });
+
+  it('still sends on plain Ctrl+Enter', async () => {
+    const { box, onQuickReply } = await typeReply();
+
+    await act(async () => { fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true }); });
+
+    expect(onQuickReply).toHaveBeenCalledTimes(1);
+    expect(onQuickReply).toHaveBeenCalledWith('Send later', expect.any(Object));
+  });
+});

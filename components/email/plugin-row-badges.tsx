@@ -7,9 +7,8 @@ import { renderHooks } from "@/lib/plugin-hooks";
 import { emailSummary } from "@/lib/plugin-projection";
 import { rowBadgeGeneration, subscribeRowBadges } from "@/lib/plugin-sandbox/row-badges";
 import { PLUGIN_ICON_RE } from "@/lib/plugin-sandbox/actions";
-import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { useEmailStore } from "@/stores/email-store";
-import { mailboxesInView, resolveUnstampedEmailAccountId } from "@/stores/email/routing";
+import { emailWriteSource } from "@/stores/email/routing";
 import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/cn";
 import { cleanText } from "@/lib/clean-text";
@@ -63,25 +62,17 @@ function cacheKey(email: Email, source: string, listeners: number, generation: n
 }
 
 /**
- * The login and JMAP account a row's message is in, as one string. A stamped
- * row (merged views) says where it is from; an unstamped row is in the shared
- * account of the folder listed, or else the browsed login's own account.
- * Without a badge handler it reads nothing: every list row runs this.
+ * The login and JMAP account a row's message is in, as one string (no account
+ * for the login's own). Without a badge handler it reads nothing: every list
+ * row runs this.
  */
 export function useRowSource(email: Email, enabled: boolean): string {
+  const client = useAuthStore((state) => state.client);
   const activeLogin = useAuthStore((state) => state.activeAccountId);
   return useEmailStore((state) => {
     if (!enabled) return "";
-    if (email.sourceClientAccountId && email.sourceAccountId) {
-      return `${email.sourceClientAccountId}/${email.sourceAccountId}`;
-    }
-    const account = resolveUnstampedEmailAccountId({
-      mailboxes: mailboxesInView(state),
-      selectedMailbox: state.selectedMailbox,
-      searchActive: !!state.searchQuery || !isFilterEmpty(state.searchFilters),
-      searchMailboxId: state.searchMailboxId,
-    });
-    return `${state.viewingAccountId ?? activeLogin ?? ""}/${account ?? ""}`;
+    const { clientAccountId, accountId } = emailWriteSource(() => state, email, client);
+    return `${clientAccountId ?? activeLogin ?? ""}/${accountId ?? ""}`;
   });
 }
 

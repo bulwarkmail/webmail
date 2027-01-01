@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -21,18 +22,21 @@ func (u UsageError) Error() string { return u.Msg }
 
 // Options are setup's flags.
 type Options struct {
-	Hostname     string
-	JMAPURL      string
-	MailServer   string
-	NoCaddy      bool
-	Caddy        bool
-	Yes          bool
-	Email        string
-	Channel      string
-	SkipDNS      bool
-	SkipFirewall bool
-	JSON         bool
-	Version      string
+	Hostname   string
+	JMAPURL    string
+	MailServer string
+	NoCaddy    bool
+	Caddy      bool
+	// TrustedProxies are the addresses of the admin's proxy when it runs on
+	// another machine; empty with the flag set means none.
+	TrustedProxies []string
+	Yes            bool
+	Email          string
+	Channel        string
+	SkipDNS        bool
+	SkipFirewall   bool
+	JSON           bool
+	Version        string
 	// Set records which flags were given.
 	Set map[string]bool
 
@@ -59,6 +63,13 @@ unattended runs.
   --no-caddy          this machine is behind your own proxy: the webmail
                       answers on http://127.0.0.1:3000, no certificates,
                       no public ports
+  --trusted-proxy ADDRESS
+                      your proxy runs on another machine: port 3000 also
+                      answers to this IP address or network (10.0.0.0/24),
+                      and to no other. Repeat it for several; the flags
+                      replace the earlier ones, "none" removes them. Only
+                      with --no-caddy. The proxy talks plain HTTP to this
+                      machine, so use a private network or a VPN
   --caddy             let Caddy serve the hostname with a certificate,
                       also on an install that runs behind your own proxy
                       (with --hostname); 127.0.0.1:3000 keeps answering
@@ -91,13 +102,19 @@ func ParseSetup(args []string) (Options, error) {
 		"--no-caddy": &o.NoCaddy, "--caddy": &o.Caddy, "--yes": &o.Yes, "-y": &o.Yes, "--skip-dns-check": &o.SkipDNS,
 		"--skip-firewall": &o.SkipFirewall, "--json": &o.JSON,
 	}
+	var trusted []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if a == "-h" || a == "--help" {
 			return o, UsageError{SetupUsage}
 		}
 		name, val, has := strings.Cut(a, "=")
-		if p, ok := withValue[name]; ok {
+		p, ok := withValue[name]
+		if name == "--trusted-proxy" {
+			trusted = append(trusted, "")
+			p, ok = &trusted[len(trusted)-1], true
+		}
+		if ok {
 			if !has {
 				if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
 					return o, UsageError{name + " needs a value"}
@@ -128,6 +145,12 @@ func ParseSetup(args []string) (Options, error) {
 		}
 		if o.MailServer == MailServerOther && o.Set["--jmap-url"] {
 			return o, UsageError{"--jmap-url is for Stalwart; with --mail-server other the settings follow in the browser"}
+		}
+	}
+	if o.Set["--trusted-proxy"] && !(len(trusted) == 1 && trusted[0] == "none") {
+		var err error
+		if o.TrustedProxies, err = ParseTrustedProxies(trusted); err != nil {
+			return o, UsageError{"--trusted-proxy: " + err.Error()}
 		}
 	}
 	if o.Set["--hostname"] {
@@ -234,6 +257,45 @@ func CheckHostname(h string) error {
 	return nil
 }
 
+// ParseTrustedProxies checks the addresses and networks of proxies on
+// other machines and returns each once, in the form Caddy and ufw take.
+func ParseTrustedProxies(list []string) ([]string, error) {
+	var out []string
+	for _, s := range list {
+		s = strings.TrimSpace(s)
+		pfx, err := netip.ParsePrefix(s)
+		if err != nil {
+			a, err := netip.ParseAddr(s)
+			if err != nil || a.Zone() != "" {
+				return nil, fmt.Errorf("%q is not an IP address or network like 10.0.0.5 or 10.0.0.0/24", s)
+			}
+			a = a.Unmap()
+			pfx = netip.PrefixFrom(a, a.BitLen())
+		}
+		a := pfx.Addr()
+		switch {
+		case a.Is4In6():
+			return nil, fmt.Errorf("write the network %s as an IPv4 network", s)
+		case pfx.Bits() == 0:
+			return nil, fmt.Errorf("%s is every address, so anyone could forge the client's address; give your proxy's", s)
+		case pfx.Bits() < 8 || a.Is6() && pfx.Bits() < 16:
+			return nil, fmt.Errorf("%s is too large a network to trust, any machine in it could forge the client's address; give your proxy's address or its own network", s)
+		case pfx != pfx.Masked():
+			return nil, fmt.Errorf("%s names one address and a whole network; write %s for the address or %s for the network", s, a, pfx.Masked())
+		case a.IsLoopback():
+			return nil, fmt.Errorf("%s is this machine itself, which is always let in", s)
+		case a.IsUnspecified() || a.IsMulticast():
+			return nil, fmt.Errorf("%s is not the address of a machine", s)
+		}
+		if pfx.IsSingleIP() {
+			out = addUnique(out, a.String())
+		} else {
+			out = addUnique(out, pfx.String())
+		}
+	}
+	return out, nil
+}
+
 // NormalizeJMAPURL checks a JMAP server URL and drops a trailing slash
 // and a pasted /.well-known/jmap.
 func NormalizeJMAPURL(s string) (string, error) {
@@ -288,6 +350,8 @@ type Answers struct {
 	NoCaddy  bool
 	// MailProxy: the mail server speaks IMAP.
 	MailProxy bool
+	// TrustedProxies stay on record with --caddy, for a move back.
+	TrustedProxies []string
 }
 
 // Need says which answers setup still needs: hostname unless the proxy
@@ -301,12 +365,18 @@ type Need struct {
 // previous run's answers (or what an adopted install brings). With no
 // asker and something missing it fails and names the flags to pass.
 func Resolve(o Options, prev Answers, need Need, ask Asker) (Answers, error) {
-	a := Answers{Hostname: prev.Hostname, JMAPURL: prev.JMAPURL, NoCaddy: prev.NoCaddy, MailProxy: prev.MailProxy}
+	a := Answers{Hostname: prev.Hostname, JMAPURL: prev.JMAPURL, NoCaddy: prev.NoCaddy, MailProxy: prev.MailProxy, TrustedProxies: prev.TrustedProxies}
 	if o.Set["--no-caddy"] {
 		a.NoCaddy = true
 	}
 	if o.Set["--caddy"] {
 		a.NoCaddy = false
+	}
+	if o.Set["--trusted-proxy"] {
+		if !a.NoCaddy {
+			return a, UsageError{"--trusted-proxy is for an install behind your own proxy; pass --no-caddy too"}
+		}
+		a.TrustedProxies = o.TrustedProxies
 	}
 	if o.Set["--hostname"] {
 		a.Hostname = o.Hostname

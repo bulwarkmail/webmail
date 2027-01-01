@@ -2,7 +2,8 @@ import type { JmapShareNotification } from './core/notifications';
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
 import type { JmapFileNode, JmapFileNodeRights, JmapFileNodeType } from './core/files';
-import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapTask } from './core/calendars';
+import type { JcalProperty, JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapTask, JmapTaskICalendar } from './core/calendars';
+export type { JcalProperty, JmapTaskICalendar };
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 import type { JmapAddressBook, JmapAddressBookRights, JmapContactCardProperties, JmapContactName, JmapContactPhone, JmapContactOnlineService, JmapContactAddress, JmapContactMedia, JmapContactAnniversary, JmapContactPersonalInfo, JmapContactRelation, JmapNameComponent, JmapAddressComponent, JmapPartialDate, JmapTimestamp, JmapAnniversaryDate } from './core/contacts';
@@ -258,6 +259,9 @@ export interface Attachment {
    */
   placed?: true;
 }
+
+/** The folders a message is in, by their ids, each with its role (null: none). */
+export type EmailPlace = Record<string, string | null>;
 
 export interface Mailbox extends JmapMailbox {
   originalId?: string; // Original JMAP ID (for shared mailboxes)
@@ -639,6 +643,13 @@ export function crossViewId(view: CrossView): string {
 
 export function crossViewForId(id: string): CrossView | undefined {
   return isCustomView(id) ? id : Object.hasOwn(CROSS_VIEW_BY_ID, id) ? CROSS_VIEW_BY_ID[id] : undefined;
+}
+
+/** The merged view a virtual folder id stands for, as the store has it; nothing for a folder's id. */
+export function mergedViewOf(id: string): { isUnifiedView: true; crossView: CrossView | null; unifiedRole: UnifiedMailboxRole | null } | undefined {
+  const crossView = crossViewForId(id) ?? null;
+  const unifiedRole = Object.hasOwn(UNIFIED_ROLE_BY_ID, id) ? UNIFIED_ROLE_BY_ID[id] : null;
+  return crossView || unifiedRole ? { isUnifiedView: true, crossView, unifiedRole } : undefined;
 }
 
 export const CROSS_VIEW_IDS: Record<StandardCrossView, string> = {

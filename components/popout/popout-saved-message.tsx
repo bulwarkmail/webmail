@@ -1,6 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { lazyComponent } from "@/lib/lazy-component";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import type { Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { noteWindowClient } from "@/stores/email/routing";
 import { useIdentityStore } from "@/stores/identity-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import type { ProComposeTabData } from "@/stores/pro-tab-store";
@@ -31,7 +32,7 @@ import { PopoutNotice, PopoutSkeleton } from "./popout-shell";
 import { importKeywords } from "@/lib/file-drop/import-keywords";
 import { isPhishingMarked } from "@/lib/phishing-links";
 
-const FilePreviewModal = dynamic(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal), { ssr: false });
+const FilePreviewModal = lazyComponent(() => import("@/components/files/file-preview-modal").then((m) => m.FilePreviewModal));
 
 type ComposeData = Omit<ProComposeTabData, "sessionId">;
 
@@ -77,9 +78,15 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
 
   useEffect(() => {
     if (!client) return;
-    let cancelled = false;
     // The folders are what Move offers.
+    const leave = noteWindowClient(client);
     void Promise.resolve(useEmailStore.getState().fetchMailboxes(client)).catch(() => {});
+    return leave;
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+    let cancelled = false;
     if (!client.hasClientFeature('parseEmailBlob')) {
       setFailed(true);
       return;

@@ -63,6 +63,7 @@ export const CALENDAR_EVENT_PROPERTIES = [
   'start',
   'duration',
   'timeZone',
+  'endTimeZone',
   'showWithoutTime',
   'utcStart',
   'utcEnd',
@@ -142,7 +143,23 @@ export const CALENDAR_TASK_PROPERTIES = [
   'relatedTo',
   'links',
   'percentComplete',  // Task-only per RFC 8984 §5.2.4 - used in detection heuristic
+  'iCalendar',        // Unmapped iCalendar properties (e.g. X-APPLE-SORT-ORDER)
 ] as const;
+
+/** What isTaskObject reads: asked of every object, before the tasks are read in full. */
+export const TASK_MARK_PROPERTIES = ['id', '@type', 'due', 'progress', 'percentComplete'] as const;
+
+/**
+ * Whether a calendar object is a task. CalDAV-created ones (e.g. Thunderbird)
+ * may lack @type or have it set to something other than 'Event': they are told
+ * by the task-only keys (RFC 8984 §5.2), which a VEVENT never has. A key that
+ * is there counts even as null, as Stalwart may answer instead of the default.
+ */
+export function isTaskObject(obj: Record<string, unknown>): boolean {
+  const type = obj['@type'];
+  if (typeof type === 'string' && type.toLowerCase() === 'task') return true;
+  return type !== 'Event' && ('due' in obj || 'progress' in obj || 'percentComplete' in obj);
+}
 
 const TASK_PROGRESS_NORMALIZATION = new Map<string, CalendarTask['progress']>([
   ['needs-action', 'needs-action'],

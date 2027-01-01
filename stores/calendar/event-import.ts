@@ -91,6 +91,8 @@ function prepareImport(event: Partial<CalendarEvent>, realCalendarId: string, us
     // 23:59:59 of its start day. (#837)
     duration: src.showWithoutTime ? normalizeAllDayDuration(src.duration) : (src.duration || 'PT0S'),
     timeZone: src.showWithoutTime ? null : src.timeZone,
+    // A flight's arrival zone (DTEND in another zone than DTSTART).
+    ...(src.endTimeZone && !src.showWithoutTime ? { endTimeZone: src.endTimeZone } : {}),
     showWithoutTime: src.showWithoutTime,
     status: src.status,
     freeBusyStatus: src.freeBusyStatus,

@@ -358,7 +358,7 @@ describe('FolderSettings bulk move (#1173)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'move_to' }), { target: { value: 'old' } });
     fireEvent.click(screen.getByRole('button', { name: 'move' }));
 
-    await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a1', 'a2', 'a3'], 'old'));
+    await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a1', 'a2', 'a3'], 'old', { ofActiveLogin: true }));
     await waitFor(() => expect(isTicked('A1')).toBe(false));
   });
 
@@ -371,7 +371,7 @@ describe('FolderSettings bulk move (#1173)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'move_to' }), { target: { value: 'old' } });
     fireEvent.click(screen.getByRole('button', { name: 'move' }));
 
-    await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a2'], 'old'));
+    await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a2'], 'old', { ofActiveLogin: true }));
   });
 
   it('keeps the refused folders ticked', async () => {
@@ -392,7 +392,7 @@ describe('FolderSettings bulk move (#1173)', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'move_to' }), { target: { value: 'old' } });
     fireEvent.click(screen.getByRole('button', { name: 'move' }));
 
-    await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a1', 'a2'], 'old'));
+    await waitFor(() => expect(moveMailboxes).toHaveBeenCalledWith(client, ['a1', 'a2'], 'old', { ofActiveLogin: true }));
     await waitFor(() => expect(isTicked('A1')).toBe(false));
     expect(isTicked('A2')).toBe(true);
   });

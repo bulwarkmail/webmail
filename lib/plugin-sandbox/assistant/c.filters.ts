@@ -8,7 +8,7 @@
 import type { FilterAction, FilterCondition, FilterRule } from '../../jmap/sieve-types';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import type { Mailbox } from '../../jmap/types';
-import { useSettingsStore } from '@/stores/settings-store';
+import { ownTags } from '@/stores/own-tags';
 import {
   OpaqueFiltersError, readAccountFilters, restoreAccountFilters, updateAccountFilters, FiltersChangedError,
   FiltersSaveVetoedError, type FiltersChange,
@@ -158,7 +158,7 @@ function readAction(entry: unknown, method: string, i: number, mailboxes: Mailbo
   if (a.mailboxId !== undefined) throw new Error(`${method}: ${at}.mailboxId is only for move and copy`);
   if (type === 'add_label') {
     const tagId = readString(a.tagId, method, `${at}.tagId`, 100, { min: 1, trim: true });
-    if (!useSettingsStore.getState().emailKeywords.some((k) => k.id === tagId)) throw new Error(`${method}: ${at}.tagId is not one of the user's tags`);
+    if (!ownTags().some((k) => k.id === tagId)) throw new Error(`${method}: ${at}.tagId is not one of the user's tags`);
     return { type, value: tagId };
   }
   if (a.tagId !== undefined) throw new Error(`${method}: ${at}.tagId is only for add_label`);

@@ -129,7 +129,7 @@ export function OutboxList({ onOpenDraft }: { onOpenDraft?: () => void }) {
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
-        {conflict.telling && canGoOnWithoutTelling(conflict.telling) && (
+        {!conflict.hasLaterWrite && conflict.telling && canGoOnWithoutTelling(conflict.telling) && (
           <Button variant="outline" size="sm" onClick={() => void offlineMode().then((m) => m.goOnWithoutTelling(conflict))}>
             {tCalendar(conflict.destroy ? 'delete_without_telling' : 'save_without_telling')}
           </Button>

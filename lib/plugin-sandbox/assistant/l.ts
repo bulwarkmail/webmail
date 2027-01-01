@@ -14,13 +14,15 @@ import { MAX_LIST_VIEW_ROWS, MAX_LIST_VIEW_SELECTION, MAX_MAIL_QUERY_EXCLUDED, M
 import type { AreaHostFeaturesL, MailListSearch, MailListView, MailQueryResult } from './l.types';
 import { knownMailboxes } from '../host-api-mail';
 import { readBoolean, readId, readInteger, readObject, readString, sessionClient, withinRate } from '../host-api-input';
-import { DEFAULT_SEARCH_FILTERS, andFilters, buildJMAPFilter, isFilterEmpty, textFilter } from '@/lib/jmap/search-utils';
+import { DEFAULT_SEARCH_FILTERS, MAX_OLDER_THAN_BY_UNIT, OLDER_THAN_UNITS, andFilters, buildJMAPFilter, isFilterEmpty, textFilter, type OlderThanFilter, type OlderThanUnit } from '@/lib/jmap/search-utils';
+import { getEffectiveTimeZone } from '@/lib/timezone';
 import type { Email } from '../../jmap/types';
 import { isAllFoldersSearchScope } from '@/lib/search-scope-folders';
 import { frontMailView } from '@/stores/email/front-view';
+import { hasOldRows } from '@/stores/email/list-requests';
 import { resolveEmailBlobContext } from '@/stores/email/routing';
 import { resolveSelectedEmails } from '@/stores/email/source-batches';
-import { useSettingsStore } from '@/stores/settings-store';
+import { ownTags } from '@/stores/own-tags';
 import { emailSummary } from '@/lib/plugin-projection';
 
 /** Mail queries a plugin may make per minute (an assistant's answer makes a handful). */
@@ -29,7 +31,7 @@ export const MAX_MAIL_QUERIES_PER_MINUTE = 120;
 const TEXT_FIELDS = ['text', 'from', 'to', 'recipient', 'subject', 'body'] as const;
 const DATE_FIELDS = ['after', 'before'] as const;
 const FLAG_FIELDS = ['hasAttachment', 'unread', 'flagged', 'oldestFirst', 'countOnly'] as const;
-const QUERY_FIELDS = [...TEXT_FIELDS, ...DATE_FIELDS, ...FLAG_FIELDS, 'keyword', 'mailboxId', 'accountId', 'excludeMailboxIds', 'limit', 'position'] as const;
+const QUERY_FIELDS = [...TEXT_FIELDS, ...DATE_FIELDS, 'olderThan', ...FLAG_FIELDS, 'keyword', 'mailboxId', 'accountId', 'excludeMailboxIds', 'limit', 'position'] as const;
 
 /** A JMAP keyword: an atom without spaces, brackets or wildcards (RFC 8621 section 4.1.1). */
 const KEYWORD_RE = /^[^\s(){\]%*"\\]{1,255}$/;
@@ -103,6 +105,18 @@ export async function doEmailQuery(plugin: InstalledPlugin, options: unknown): P
     if (!value || Number.isNaN(date.getTime())) throw new Error(`${method}: ${key} must be a date like 2026-05-01 or a date-time`);
     dates.push({ [key]: date.toISOString() });
   }
+  let olderThan: OlderThanFilter | null = null;
+  if (opts.olderThan !== undefined) {
+    if (dates.length > 0) throw new Error(`${method}: olderThan cannot be combined with after or before`);
+    const raw = readObject(opts.olderThan, method, 'olderThan', ['value', 'unit']);
+    const unit = readString(raw.unit, method, 'olderThan.unit', 16);
+    if (!(OLDER_THAN_UNITS as readonly string[]).includes(unit)) {
+      throw new Error(`${method}: olderThan.unit must be one of ${OLDER_THAN_UNITS.join(', ')}`);
+    }
+    const validUnit = unit as OlderThanUnit;
+    const amount = readInteger(raw.value, method, 'olderThan.value', 1, MAX_OLDER_THAN_BY_UNIT[validUnit]);
+    olderThan = { value: amount, unit: validUnit };
+  }
   const flag = (key: (typeof FLAG_FIELDS)[number]): boolean | null => (opts[key] === undefined ? null : readBoolean(opts[key], method, key));
   const countOnly = flag('countOnly') === true;
   const limit = opts.limit === undefined ? 20 : readInteger(opts.limit, method, 'limit', 1, MAX_MAIL_QUERY_RESULTS);
@@ -123,10 +137,11 @@ export async function doEmailQuery(plugin: InstalledPlugin, options: unknown): P
     to: text.to ?? '',
     subject: text.subject ?? '',
     body: text.body ?? '',
+    olderThan,
     hasAttachment: flag('hasAttachment'),
     isUnread: flag('unread'),
     isStarred: flag('flagged'),
-  });
+  }, undefined, [], olderThan ? getEffectiveTimeZone() : undefined);
   // The ones it lacks: a recipient in any field, exact instants, a keyword, folders left out.
   if (text.recipient) {
     const inTo = textFilter(text.recipient, 'to');
@@ -173,7 +188,9 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   const method = 'email.getListView';
   if (!withinRate(method, plugin.id, MAX_LIST_VIEWS_PER_MINUTE)) throw new Error(`${method}: too many reads, try again in a minute`);
   const client = sessionClient(method);
-  const state = frontMailView().getState();
+  const shown = frontMailView().getState();
+  // Not the rows of the folder before, still there while this one loads.
+  const state = hasOldRows(shown) ? { ...shown, emails: [], totalEmails: 0, hasMoreEmails: false } : shown;
   const own = client.getAccountId();
   const summaries = (emails: Email[], max: number) => {
     const out = [];
@@ -195,6 +212,7 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
     ...(f.body ? { body: f.body } : {}),
     ...(f.dateAfter ? { after: f.dateAfter } : {}),
     ...(f.dateBefore ? { before: f.dateBefore } : {}),
+    ...(f.olderThan ? { olderThan: { value: f.olderThan.value, unit: f.olderThan.unit } } : {}),
     ...(f.isUnread !== null ? { unread: f.isUnread } : {}),
     ...(f.isStarred !== null ? { starred: f.isStarred } : {}),
     ...(f.hasAttachment !== null ? { hasAttachment: f.hasAttachment } : {}),
@@ -208,7 +226,7 @@ export function doEmailGetListView(plugin: InstalledPlugin): MailListView {
   return {
     view,
     folder: mailbox ? { id: mailbox.id, name: mailbox.name, role: mailbox.role ?? null, ...(accountOf(mailbox) ? { accountId: accountOf(mailbox) } : {}) } : null,
-    ...(tagId ? { tag: { id: tagId, label: useSettingsStore.getState().emailKeywords.find((k) => k.id === tagId)?.label ?? tagId } } : {}),
+    ...(tagId ? { tag: { id: tagId, label: ownTags().find((k) => k.id === tagId)?.label ?? tagId } } : {}),
     search,
     total: Math.max(state.totalEmails || 0, state.emails.length),
     hasMore: state.hasMoreEmails === true,

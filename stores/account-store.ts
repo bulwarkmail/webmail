@@ -75,6 +75,17 @@ export interface AccountEntry {
    * never recorded, or the server names no owner.
    */
   mailboxOwner?: string;
+  /**
+   * The key `serverUrl` signs its web push with. `mailboxOwner` is an id of the
+   * server with this key. `undefined` = never recorded, or it has none.
+   */
+  serverPushKey?: string;
+  /**
+   * What `serverUrl` called the session the account last ran on: a login name,
+   * unlike `serverIdentifiers`, which hold an address others can have as well.
+   * `undefined` = never recorded, or the server names none.
+   */
+  sessionName?: string;
   /** Cached display info */
   displayName: string;
   email: string;
@@ -118,7 +129,8 @@ interface AccountState {
   activeAccountId: string | null;
   defaultAccountId: string | null;
 
-  addAccount: (entry: Omit<AccountEntry, 'id' | 'cookieSlot' | 'avatarColor'>) => string;
+  /** `id`: the entry to update or make, when it isn't the one that signs in under this name. */
+  addAccount: (entry: Omit<AccountEntry, 'id' | 'cookieSlot' | 'avatarColor'> & { id?: string }) => string;
   /**
    * `reason`: 'explicit' when someone signed the account out or removed it, its
    * offline data goes with it; 'evicted' when the app dropped it by itself.
@@ -147,7 +159,7 @@ export const useAccountStore = create<AccountState>()(
       addAccount: (entry) => {
         const state = get();
 
-        const id = accountIdFor(state.accounts, entry.username, entry.serverUrl);
+        const id = entry.id ?? accountIdFor(state.accounts, entry.username, entry.serverUrl);
         const existing = state.getAccountById(id);
         if (existing && existing.username !== entry.username) throw new Error(NAME_IN_USE);
         clearEvicted(id);

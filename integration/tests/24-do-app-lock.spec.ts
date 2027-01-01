@@ -467,6 +467,9 @@ async function expectNothingLeft(page: Page): Promise<void> {
 
 const SESSION_COOKIE = /^jmap_/;
 
+/** Whether a note is left that a sign-out isn't finished (lib/auth/unfinished-sign-out.ts). */
+const signOutUnfinished = (page: Page) => page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith('bulwark-cookies-to-clear')));
+
 async function forgetPin(page: Page): Promise<void> {
   await page.getByTestId('app-lock-forgot').click();
   await page.getByRole('button', { name: 'Remove and sign out' }).click();
@@ -481,7 +484,7 @@ test('a forgotten PIN: local data goes, everyone signs out, and the login page i
   await expect(page.locator('#username')).toBeVisible({ timeout: 60_000 });
   await expectNothingLeft(page);
   await expect.poll(async () => (await context.cookies()).filter((cookie) => SESSION_COOKIE.test(cookie.name)).map((cookie) => cookie.name), { timeout: 30_000 }).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('bulwark-cookies-to-clear'))).toBeNull();
+  expect(await signOutUnfinished(page)).toBe(false);
   await context.close();
 });
 
@@ -501,13 +504,13 @@ test('a forgotten PIN with a server that hangs: nothing waits for it, and nobody
   expect(Date.now() - started, 'bounded, whatever the server does').toBeLessThan(45_000);
   await expectNothingLeft(page);
   // The session cookie stays, as the server never heard. The mark keeps it from signing anyone in.
-  expect(await page.evaluate(() => localStorage.getItem('bulwark-cookies-to-clear'))).toBe('1');
+  expect(await signOutUnfinished(page)).toBe(true);
   await context.unroute(/\/api\/(auth|settings|devices)/);
   await page.goto('/');
   await expect(page.locator('#username')).toBeVisible({ timeout: 60_000 });
   await expect(accountSwitcher(page)).toHaveCount(0);
   await expect.poll(async () => (await context.cookies()).filter((cookie) => SESSION_COOKIE.test(cookie.name)).map((cookie) => cookie.name), { timeout: 30_000 }).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('bulwark-cookies-to-clear'))).toBeNull();
+  expect(await signOutUnfinished(page)).toBe(false);
   await context.close();
 });
 
@@ -535,7 +538,7 @@ test('a forgotten PIN offline: the cookie that stays signs nobody in, then or wh
   // What a real outage leaves: the cookies too (held back above, so this changes nothing).
   await context.addCookies(sessionCookies);
   const stored = (await context.storageState()).origins.flatMap((origin) => origin.localStorage).map((entry) => entry.name);
-  expect(stored).toContain('bulwark-cookies-to-clear');
+  expect(stored.some((name) => name.startsWith('bulwark-cookies-to-clear'))).toBe(true);
   expect(stored).not.toContain('bulwark-app-lock');
   const asked: string[] = [];
   context.on('request', (request) => {
@@ -548,7 +551,7 @@ test('a forgotten PIN offline: the cookie that stays signs nobody in, then or wh
   await expect(accountSwitcher(page)).toHaveCount(0);
   await expectNothingLeft(page);
   await expect.poll(async () => (await context.cookies()).filter((cookie) => SESSION_COOKIE.test(cookie.name)).map((cookie) => cookie.name), { timeout: 30_000 }).toEqual([]);
-  expect(await page.evaluate(() => localStorage.getItem('bulwark-cookies-to-clear'))).toBeNull();
+  expect(await signOutUnfinished(page)).toBe(false);
   expect(asked[0], 'the DELETE goes before anything could adopt the cookie').toBe('DELETE');
   await context.close();
 });

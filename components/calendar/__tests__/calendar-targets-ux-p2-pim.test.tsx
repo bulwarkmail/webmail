@@ -9,7 +9,8 @@ import { EventContextMenu } from '../event-context-menu';
 import { useAccountStore } from '@/stores/account-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useTaskStore } from '@/stores/task-store';
-import { buildCopyToCalendarData, copyTargetsFor, distinctAccountDefaultColors, eventTargets } from '@/lib/calendar-targets';
+import { buildCopyToCalendarData, copyTargetsFor, distinctAccountDefaultColors, eventTargets, groupCalendarsByAccount } from '@/lib/calendar-targets';
+import { savedData } from './helpers/event-editor';
 import type { AddressBook, Calendar, CalendarEvent } from '@/lib/jmap/types';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { AddressBookPickerDialog } from '@/components/contacts/address-book-picker-dialog';
@@ -91,7 +92,56 @@ describe('event editor (pim-p2-2, p2-3, p2-4)', () => {
     render(<EventModal event={event} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
     fireEvent.click(screen.getByText('events.edit'));
     const names = within(editorSelect()).getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['default_calendar', 'Work', 'task_list_not_in_calendar']);
+    expect(names).toEqual(['default_calendar', 'default_calendar', 'Work', 'task_list_not_in_calendar']);
+  });
+});
+
+describe('editing an event (grouped calendar select)', () => {
+  const event = {
+    id: 'e1', uid: 'u1', '@type': 'Event', title: 'Planning', description: '', start: '2026-11-05T07:00:00',
+    duration: 'PT1H', timeZone: 'Europe/Berlin', showWithoutTime: false, calendarIds: { [aDefault.id]: true },
+    participants: null, alerts: null, recurrenceRules: null, localAccountId: 'login-a',
+  } as unknown as CalendarEvent;
+
+  it("groups all writable calendars under their account addresses, as the create form does", () => {
+    const { unmount } = render(<EventModal calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
+    const createGroups = groupsOf(editorSelect());
+    unmount();
+    render(<EventModal event={event} startInEditMode calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
+    expect(groupsOf(editorSelect())).toEqual(createGroups);
+  });
+
+  it('offers other accounts\' calendars for moving and still saves a calendar picked in the grouped select', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<EventModal event={event} startInEditMode calendars={calendars} onSave={onSave} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
+    const select = editorSelect();
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([bDefault.id, aDefault.id, aWork.id]);
+    expect(select.value).toBe(aDefault.id);
+    fireEvent.change(select, { target: { value: aWork.id } });
+    expect(select.value).toBe(aWork.id);
+    const data = await savedData(onSave);
+    expect(data.calendarIds).toEqual({ [aWork.id]: true });
+  });
+
+  it('keeps the list flat when only one account is signed in', () => {
+    useAccountStore.setState({
+      accounts: [{ id: 'login-a', email: 'pim@example.org', username: 'pim@example.org', displayName: 'Pim Audit', label: 'Pim Audit' }] as never,
+      activeAccountId: 'login-a',
+    });
+    render(<EventModal event={event} startInEditMode calendars={[aDefault, aWork, aTodo]} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['pim@example.org']} />);
+    expect(groupsOf(editorSelect())).toEqual([]);
+    expect(Array.from(editorSelect().options).map((o) => o.textContent)).toEqual(['default_calendar', 'Work']);
+  });
+
+  it('labels a one-account subset when several accounts are signed in', () => {
+    const accounts = useAccountStore.getState().accounts;
+    expect(groupCalendarsByAccount([aWork], accounts, 'login-b')).toEqual([
+      { key: 'login-a', label: 'pim@example.org', calendars: [aWork] },
+    ]);
+    expect(groupCalendarsByAccount([aWork], accounts.slice(0, 1), 'login-a')).toEqual([
+      { key: 'login-a', label: null, calendars: [aWork] },
+    ]);
+    expect(groupCalendarsByAccount([], accounts, 'login-b')).toEqual([]);
   });
 });
 

@@ -13,6 +13,7 @@ type EmailStoreData = {
 export function initialEmailState(): EmailStoreData {
   return {
     emails: [],
+    oldRows: false,
     mailboxes: [],
     accountMailboxes: {},
     accountSharedMailboxes: {},

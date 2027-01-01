@@ -35,6 +35,7 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { CVD_CLASSES, cvdHue } from "@/lib/cvd-palette";
 import { useUIStore } from "@/stores/ui-store";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { hasOldRows } from "@/stores/email/list-requests";
 import { useEmailStore } from "@/stores/email-store";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
 import { useAccountStore, type AccountEntry } from "@/stores/account-store";
@@ -53,7 +54,7 @@ import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
 import { useOwnDomainAddress } from "@/hooks/use-own-domain-address";
-import { isModifiedClick, pickFromOpen, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
+import { isModifiedClick, pickFromOpen, pickRowsOnClick, RowActionsButton, RowSelectCheckbox, rowAccountTintSource, rowSurfaceClasses, SwipeReveal, useDesktopClicks, useRowPeople, useRowSwipe } from "@/components/email/list-row-parts";
 import { AskRow, rowPlace } from "@/components/email/mail-ask";
 import { RowTranslatorsProvider, useRowTranslators } from "@/components/email/row-translators";
 import { localizeMailboxName } from "@/lib/mailbox-label";
@@ -82,8 +83,8 @@ function isMousePressOnRow(e: React.PointerEvent): boolean {
  * Whether a row has been pointed at yet. The hover actions stay display:none
  * until the pointer is over the row, so mounting them for every row up front
  * only added a handful of icon buttons per row to every list render. They
- * mount on the first pointer-over and stay from then on, so the hover
- * behaviour itself is unchanged. Pointer-over rather than pointer-enter: when
+ * mount on the first pointer-over and stay until a finger touches the row
+ * (useArmOnPointerOver). Pointer-over rather than pointer-enter: when
  * a row slides under a resting pointer (the row above was just deleted from
  * its hover actions), the browser's pointerover comes from the list around
  * it, and React builds no onPointerEnter from that.
@@ -166,8 +167,12 @@ function useSwipeRows(): boolean {
  * for the message it shows: a row the list keeps for the next message (see
  * useRowSlots) starts unarmed again, as a new row did, instead of carrying
  * the last message's hidden hover actions along.
+ *
+ * A finger takes them off again: with a mouse attached, a tap sets :hover
+ * before it clicks, and would press the button that came up under it. Buttons
+ * the mouse already brought up stay, and a finger can press them.
  */
-function useArmOnPointerOver(messageKey = ''): [boolean, () => void] {
+function useArmOnPointerOver(messageKey = ''): [boolean, () => void, (e: React.PointerEvent) => void] {
   const [armedFor, setArmedFor] = React.useState<string | null>(null);
   const keyRef = React.useRef(messageKey);
   keyRef.current = messageKey;
@@ -175,7 +180,13 @@ function useArmOnPointerOver(messageKey = ''): [boolean, () => void] {
   // Forgotten as soon as the row shows another message, so coming back to
   // this one (back to the folder) finds it unarmed too, as a new row would.
   if (armedFor !== null && armedFor !== messageKey) setArmedFor(null);
-  return [armedFor === messageKey, arm];
+  const onPointerOver = React.useCallback((e: React.PointerEvent) => {
+    if (e.pointerType !== 'touch') return arm();
+    // The menus the buttons open bubble here from outside the row; they need the buttons mounted.
+    const target = e.target as Element;
+    if (e.currentTarget.contains(target) && !target.closest('[data-hover-strip], [data-floating-side]')) setArmedFor(null);
+  }, [arm]);
+  return [armedFor === messageKey, arm, onPointerOver];
 }
 
 function UnreadDot({ besideAvatar }: { besideAvatar: boolean }) {
@@ -567,7 +578,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
     // list draws fourteen or so of these rows at a time.
     const {
       showPreview, showTagChips, tintListRowsByTag, tintListRowsByAccount, density, timeFormat, showAvatarsInJunk,
-      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, desktopClicks, hoverActionsInline,
+      interfaceLayout, announceRowPreview, showRowActionButton, swipeRightAction, swipeLeftAction, tableColumns, hoverActionsInline,
     } = useSettingsStore(useShallow((state) => ({
       showPreview: state.showPreview,
       showTagChips: state.showTagChips,
@@ -582,9 +593,9 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       swipeRightAction: state.swipeRightAction,
       swipeLeftAction: state.swipeLeftAction,
       tableColumns: state.tableColumns,
-      desktopClicks: state.desktopClicks,
       hoverActionsInline: state.hoverActionsMode !== 'floating',
     })));
+    const desktopClicks = useDesktopClicks();
     const emailStore = useEmailStoreApi();
     const isUnread = !email.keywords?.$seen;
     const isStarred = email.keywords?.$flagged;
@@ -671,7 +682,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       sourceMailboxId: selectedMailbox,
     });
 
-    const [hoverActionsArmed, armHoverActions] = useArmOnPointerOver(emailKeyFor(email));
+    const [hoverActionsArmed, armHoverActions, armOnPointerOver] = useArmOnPointerOver(emailKeyFor(email));
     const { onTouchStart, onTouchEnd, onTouchMove, onTouchCancel, isPressed } = useLongPress(
       useCallback((pos) => {
         onContextMenu?.(
@@ -809,11 +820,14 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         {...dragHandlers}
         {...touchHandlers}
         data-testid="email-list-item"
-        onPointerOver={armHoverActions}
+        onPointerOver={armOnPointerOver}
         // The row itself takes focus on click and from the keyboard; its actions
-        // come from Shift+F10 there, so only a control inside it arms them.
-        onFocus={(e) => { if (e.target !== e.currentTarget) armHoverActions(); }}
-        onPointerDown={(e) => { if (onPrefetch && isMousePressOnRow(e)) onPrefetch(); }}
+        // come from Shift+F10 there, so only a control the keyboard focuses inside it arms them.
+        onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(); }}
+        onPointerDown={(e) => {
+          dragHandlers.onPointerDown?.();
+          if (onPrefetch && isMousePressOnRow(e)) onPrefetch();
+        }}
         data-email-id={email.id}
         data-subject={email.subject || ''}
         data-unread={isUnread ? 'true' : 'false'}
@@ -848,7 +862,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         }}
         onContextMenu={handleContextMenu}
         data-menu-row=""
-        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y' : undefined }}
+        style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: swipeEnabled ? 'pan-y pinch-zoom' : undefined }}
       >
         {showRowActionButton && onContextMenu && (
           <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />
@@ -1195,7 +1209,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
     const showAvatarsInJunk = useSettingsStore((state) => state.showAvatarsInJunk);
     const interfaceLayout = useSettingsStore((state) => state.interfaceLayout);
     const tableColumns = useSettingsStore((state) => state.tableColumns);
-    const desktopClicks = useSettingsStore((state) => state.desktopClicks);
+    const desktopClicks = useDesktopClicks();
     const isMobile = useUIStore((state) => state.isMobile);
     const swipeRows = useSwipeRows();
     const { latestEmail, participantNames, hasUnread, hasStarred, hasPinned, hasAnswered, hasForwarded, emailCount } = thread;
@@ -1270,7 +1284,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(emailStore.getState, useAuthStore.getState().client)),
     });
 
-    const [hoverActionsArmed, armHoverActions] = useArmOnPointerOver();
+    const [hoverActionsArmed, armHoverActions, armOnPointerOver] = useArmOnPointerOver();
     const { onTouchStart: threadOnTouchStart, onTouchEnd: threadOnTouchEnd, onTouchMove: threadOnTouchMove, onTouchCancel: threadOnTouchCancel, isPressed: isThreadPressed } = useLongPress(
       useCallback((pos) => {
         onContextMenu?.(
@@ -1336,6 +1350,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
 
     // Toggle selection for all emails in this thread.
     const toggleThreadSelection = () => {
+      if (hasOldRows(emailStore.getState())) return;
       const { selectedEmailKeys } = emailStore.getState();
       const allSelected = thread.emails.every(em => selectedEmailKeys.has(emailKeyFor(em)));
       const newSelection = new Set(selectedEmailKeys);
@@ -1501,11 +1516,14 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
         <div
           {...dragHandlers}
           {...threadTouchHandlers}
-          onPointerOver={armHoverActions}
+          onPointerOver={armOnPointerOver}
           // The row itself takes focus on click and from the keyboard; its actions
-          // come from Shift+F10 there, so only a control inside it arms them.
-          onFocus={(e) => { if (e.target !== e.currentTarget) armHoverActions(); }}
-          onPointerDown={(e) => { if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail); }}
+          // come from Shift+F10 there, so only a control the keyboard focuses inside it arms them.
+          onFocus={(e) => { if (e.target !== e.currentTarget && e.target.matches(':focus-visible')) armHoverActions(); }}
+          onPointerDown={(e) => {
+            dragHandlers.onPointerDown?.();
+            if (onPrefetch && isMousePressOnRow(e)) onPrefetch(latestEmail);
+          }}
           {...rowA11yProps({
             rowKey: emailKeyFor(latestEmail),
             label: a11yLabel,
@@ -1539,7 +1557,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
           }}
           onContextMenu={handleContextMenu}
           data-menu-row=""
-          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y' : undefined }}
+          style={{ minHeight: oneLineRow || cardLines ? undefined : 'var(--list-item-height)', touchAction: threadSwipeEnabled ? 'pan-y pinch-zoom' : undefined }}
         >
           {showRowActionButton && onContextMenu && (
             <RowActionsButton label={tStatus('row_actions')} onOpen={handleContextMenu} />

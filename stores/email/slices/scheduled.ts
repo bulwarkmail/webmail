@@ -6,26 +6,41 @@ import type { ScheduledEmail, SendEmailResult } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { DEFAULT_SEARCH_FILTERS } from "@/lib/jmap/search-utils";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
+import { useAuthStore } from "@/stores/auth-store";
 import type { Email } from "@/lib/jmap/types";
 import { SendCancelledCleanupError } from "@/lib/send-failure-message";
 import { SendUnconfirmedError } from "@/lib/jmap/email-submission";
 import { pauseHeldSend, replaceHeldSend, takeHeldSend } from "@/lib/outgoing/held-registry";
 import { cancelHeldSubmission, confirmUndo, CancelledCopyError } from "@/lib/outgoing/undo";
 import { dropFromSelection } from "@/stores/email/row-patches";
-import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isSameScheduledSend, prepareScheduledRows, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, withoutUndoHolds } from "@/stores/email/scheduled";
+import { UNDO_HOLD_RECHECK_MS, VIRTUAL_SCHEDULED_MAILBOX_ID, annotateScheduledEmails, isPendingSend, isSameScheduledSend, prepareScheduledRows, restoreSentToDraft, scheduledSubmissionMap, shouldClearPendingUndoSend, undoHoldKey, withoutUndoHolds } from "@/stores/email/scheduled";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
 
 export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailStore, 'noteUndoHold' | 'setScheduledView' | 'clearPendingUndoSend' | 'fetchScheduledEmails' | 'loadMoreScheduledEmails' | 'refreshScheduledMetadata' | 'cancelScheduledEmailForEdit' | 'rescheduleScheduledEmail' | 'cancelUndoSend'> {
+  /** The send that can be taken back, when it is this one. */
+  const pendingFor = (client: IJMAPClient, submissionId: string, accountId?: string) => {
+    const pending = get().pendingUndoSend;
+    return isPendingSend(pending, client, submissionId, accountId) ? pending : null;
+  };
+
   async function cancel(client: IJMAPClient, submissionId: string, accountId?: string, emailId?: string) {
     const setHere = setForThisLogin(set);
+    // Settled before the server answers: another login can be the active one by then.
+    const pending = pendingFor(client, submissionId, accountId);
     await cancelHeldSubmission(client, submissionId, accountId);
-    const pending = get().pendingUndoSend;
-    const matchesAccount = (id?: string) => !id || !accountId || id === accountId;
-    if (pending?.submissionId === submissionId && matchesAccount(pending.submissionAccountId)) {
+    const primary = client.getAccountId?.();
+    const targetAccount = accountId ?? primary;
+    const matchesAccount = (id?: string) => {
+      const resolved = id ?? primary;
+      if (targetAccount && resolved) return resolved === targetAccount;
+      return !id || !accountId || id === accountId;
+    };
+    if (pending && get().pendingUndoSend === pending) {
       set({ pendingUndoSend: null });
     }
     if (!emailId || !isClientOnScreen(get, client)) return;
-    const matches = (e: Email) => e.id === emailId && matchesAccount(e.scheduledAccountId)
+    const matches = (e: Email) => e.id === emailId
+      && matchesAccount(e.scheduledAccountId ?? e.sourceAccountId)
       && (!e.emailSubmissionId || e.emailSubmissionId === submissionId);
     setHere(state => ({
       selectedEmail: state.selectedEmail && matches(state.selectedEmail) ? null : state.selectedEmail,
@@ -34,15 +49,17 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
   }
 
   async function recoverCopy(client: IJMAPClient, id: string, accountId: string | undefined, remove: boolean) {
+    // The folder list here is the active login's. Another login's folders are asked for, as ids repeat.
+    const known = client === (useAuthStore.getState().client ?? client) ? get().mailboxes.filter(box => !box.isShared) : [];
     try {
       if (remove) await client.deleteEmail(id, accountId);
-      else await restoreSentToDraft(client, get().mailboxes, id, accountId);
+      else await restoreSentToDraft(client, known, id, accountId);
     } catch (error) {
       // A lost restore response may already have put the copy in Drafts.
       const copy = await client.getEmail(id, accountId).catch(() => null);
       const boxes = accountId && accountId !== client.getAccountId()
         ? await client.getMailboxes(accountId).catch(() => [])
-        : get().mailboxes.filter(box => !box.isShared);
+        : known.length > 0 ? known : (await client.getMailboxes().catch(() => [])).filter(box => !box.isShared);
       const folders = boxes.filter(box => copy?.mailboxIds?.[box.originalId || box.id]);
       if (!remove && copy?.keywords?.$draft && folders.some(box => box.role === 'drafts')) return copy;
       if (!folders.some(box => box.role === 'sent')) {
@@ -58,23 +75,24 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
   }
 
   return {
-    noteUndoHold: (client, submissionId, sendAt) => {
+    noteUndoHold: (client, submissionId, sendAt, accountId) => {
       const releasesAt = Date.parse(sendAt);
-      if (!Number.isFinite(releasesAt) || get().undoHolds.has(submissionId)) return;
-      set((state) => ({ undoHolds: new Map(state.undoHolds).set(submissionId, releasesAt) }));
+      const key = undoHoldKey(client, submissionId, accountId);
+      if (!Number.isFinite(releasesAt) || get().undoHolds.has(key)) return;
+      set((state) => ({ undoHolds: new Map(state.undoHolds).set(key, releasesAt) }));
       // A refresh may have counted it already: count again without it.
       void get().refreshScheduledMetadata(client, { skipPrune: true });
       const forget = () => set((state) => {
-        if (!state.undoHolds.has(submissionId)) return {};
+        if (!state.undoHolds.has(key)) return {};
         const next = new Map(state.undoHolds);
-        next.delete(submissionId);
+        next.delete(key);
         return { undoHolds: next };
       });
       // Nothing reports the release: ask again a moment after it, and again
       // while the server still lists it as waiting.
       const ask = async (attempt: number) => {
         await get().refreshScheduledMetadata(client);
-        const stillListed = get().lastScheduledSubmissionIds.has(submissionId);
+        const stillListed = get().lastScheduledSubmissionIds.has(key);
         if (!stillListed || attempt >= UNDO_HOLD_RECHECK_MS.length - 1) {
           forget();
           if (stillListed) void get().refreshScheduledMetadata(client);
@@ -107,8 +125,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     clearPendingUndoSend: () => set({ pendingUndoSend: null }),
 
     fetchScheduledEmails: async (client) => {
-      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(get, client)) return;
+      // Scheduled is the active login's, whichever login's folder is open.
+      if (!isClientOnScreen(get, client, null)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       set({ isLoadingScheduled: true, error: null, listError: null });
@@ -116,7 +134,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const emailsPerPage = useSettingsStore.getState().emailsPerPage;
         const result = await client.getScheduledEmails(emailsPerPage, 0, { batch: true });
         result.emails = await prepareScheduledRows(result.emails);
-        const listed = withoutUndoHolds(get().undoHolds, result.emails, result.total, result.totalByAccount ?? {}, client.getAccountId());
+        const listed = withoutUndoHolds(get().undoHolds, result.emails, result.total, result.totalByAccount ?? {}, client);
         const scheduledSubmissionByEmailId = scheduledSubmissionMap(client, listed.emails);
         const pendingUndoSend = get().pendingUndoSend;
         setHere({
@@ -129,7 +147,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           scheduledNextPosition: result.nextPosition,
           isLoadingScheduled: false,
           listError: null,
-          pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, result.emails) ? null : pendingUndoSend,
+          pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, result.emails, client) ? null : pendingUndoSend,
         });
       } catch (error) {
         console.error('Failed to fetch scheduled emails:', error);
@@ -148,8 +166,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     loadMoreScheduledEmails: async (client) => {
-      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(get, client)) return;
+      // Scheduled is the active login's, whichever login's folder is open.
+      if (!isClientOnScreen(get, client, null)) return;
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const { isLoadingScheduled, scheduledHasMore, scheduledEmails, scheduledNextPosition } = get();
@@ -165,7 +183,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const counted = undoHolds.size > 0
           ? { total: scheduledTotal, byAccount: scheduledTotalByAccount }
           : { total: result.total, byAccount: result.totalByAccount ?? {} };
-        const listed = withoutUndoHolds(undoHolds, result.emails, counted.total, counted.byAccount, client.getAccountId());
+        const listed = withoutUndoHolds(undoHolds, result.emails, counted.total, counted.byAccount, client);
         const merged = [...scheduledEmails, ...listed.emails.filter(email => !scheduledEmails.some(existing => isSameScheduledSend(existing, email)))];
         const pendingUndoSend = get().pendingUndoSend;
         setHere({
@@ -176,7 +194,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           scheduledHasMore: result.hasMore,
           scheduledNextPosition: result.nextPosition,
           isLoadingScheduled: false,
-          pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, merged) ? null : pendingUndoSend,
+          pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, merged, client) ? null : pendingUndoSend,
         });
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to load scheduled emails', isLoadingScheduled: false });
@@ -184,8 +202,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     refreshScheduledMetadata: (client, options) => {
-      // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-      if (!isClientOnScreen(get, client)) return Promise.resolve();
+      // Scheduled is the active login's, whichever login's folder is open.
+      if (!isClientOnScreen(get, client, null)) return Promise.resolve();
       // This runs at startup, after scheduled sends and undo, and whenever
       // EmailSubmission state changes - the moments submission records pile up
       // or turn prunable. Skip on initial mail mount so cold start doesn't
@@ -193,7 +211,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // submission pushes still prune.
       if (!options?.skipPrune) void client.pruneEmailSubmissions();
       return coalesceRefresh(client, 'scheduledMetadata', async () => {
-        if (!isClientOnScreen(get, client)) return;
+        if (!isClientOnScreen(get, client, null)) return;
         // The answer is about this login: after an account switch it touches nothing.
         const setHere = setForThisLogin(set);
         try {
@@ -212,10 +230,10 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           position = page.nextPosition;
         }
         const pendingUndoSend = get().pendingUndoSend;
-        const listed = withoutUndoHolds(get().undoHolds, allEmails, total, totalByAccount, client.getAccountId());
+        const listed = withoutUndoHolds(get().undoHolds, allEmails, total, totalByAccount, client);
         const scheduledSubmissionByEmailId = scheduledSubmissionMap(client, listed.emails);
         setHere({
-          lastScheduledSubmissionIds: new Set(allEmails.map(email => email.emailSubmissionId)),
+          lastScheduledSubmissionIds: new Set(allEmails.map(email => undoHoldKey(client, email.emailSubmissionId, email.scheduledAccountId))),
           scheduledEmails: get().isScheduledView ? listed.emails : get().scheduledEmails,
           scheduledSubmissionByEmailId,
           // Re-annotate the visible list: this refresh runs concurrently with
@@ -226,7 +244,7 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           scheduledTotalByAccount: listed.totalByAccount,
           scheduledHasMore: false,
           scheduledNextPosition: position,
-          pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, allEmails) ? null : pendingUndoSend,
+          pendingUndoSend: shouldClearPendingUndoSend(pendingUndoSend, allEmails, client) ? null : pendingUndoSend,
         });
       } catch (error) {
         console.error('Failed to refresh scheduled metadata:', error);
@@ -236,9 +254,13 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
 
     cancelScheduledEmailForEdit: async (client, email) => {
       if (!email.emailSubmissionId) return null;
-      await cancel(client, email.emailSubmissionId, email.scheduledAccountId, email.id);
+      if (email.sourceAccountId && email.scheduledAccountId && email.sourceAccountId !== email.scheduledAccountId) {
+        throw new Error('Scheduled submission does not belong to this message');
+      }
+      const accountId = email.scheduledAccountId ?? email.sourceAccountId;
+      await cancel(client, email.emailSubmissionId, accountId, email.id);
       try {
-        return await recoverCopy(client, email.id, email.scheduledAccountId, !!email.isSmimeScheduled);
+        return await recoverCopy(client, email.id, accountId, !!email.isSmimeScheduled);
       } finally {
         await get().fetchScheduledEmails(client);
       }
@@ -251,16 +273,17 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       const inAccount = (candidate: string | undefined) => !accountId || !candidate || candidate === accountId;
       const owner = get().scheduledEmails.find(email => email.emailSubmissionId === submissionId && inAccount(email.scheduledAccountId));
       const send = { submissionId, submissionAccountId: accountId ?? owner?.scheduledAccountId };
+      const pending = pendingFor(client, submissionId, send.submissionAccountId);
+      const isPending = () => !!pending && get().pendingUndoSend === pending;
       pauseHeldSend(client, send, true);
       try {
         result = await client.rescheduleEmailSubmission(submissionId, emailId, identityId, delayedUntil, accountId ?? owner?.scheduledAccountId);
         replaceHeldSend(client, send, result.emailSubmissionId || submissionId, result.sendAt || delayedUntil, true);
-        const pendingUndoSend = get().pendingUndoSend;
         // The send in its Undo time outlives an account switch: Undo must cancel
         // the submission that exists now, also after one.
-        if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
+        if (pending && isPending()) {
           set({ pendingUndoSend: {
-            ...pendingUndoSend, scheduledByUser: true, countsBefore: undefined,
+            ...pending, scheduledByUser: true, countsBefore: undefined,
             submissionId: result.emailSubmissionId || submissionId, sendAt: result.sendAt || delayedUntil,
           } });
         }
@@ -268,17 +291,15 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       } catch (error) {
         // The original was put back under a new id; Undo has to cancel that one.
         if (error instanceof RescheduleRestoredError) {
-          const pendingUndoSend = get().pendingUndoSend;
-          replaceHeldSend(client, send, error.restoredSubmissionId, error.restoredSendAt || pendingUndoSend?.sendAt || delayedUntil);
-          if (pendingUndoSend?.submissionId === submissionId && inAccount(pendingUndoSend.submissionAccountId)) {
-            set({ pendingUndoSend: { ...pendingUndoSend, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pendingUndoSend.sendAt } });
+          replaceHeldSend(client, send, error.restoredSubmissionId, error.restoredSendAt || pending?.sendAt || delayedUntil);
+          if (pending && isPending()) {
+            set({ pendingUndoSend: { ...pending, submissionId: error.restoredSubmissionId, sendAt: error.restoredSendAt || pending.sendAt } });
           }
         } else if (error instanceof SendUnconfirmedError || error instanceof RescheduleDroppedError) {
           // Nothing is held any more, or nobody knows what is: no flag, archive
           // or "sent" notice may follow.
           takeHeldSend(client, send);
-          const pending = get().pendingUndoSend;
-          if (pending?.submissionId === submissionId && inAccount(pending.submissionAccountId)) set({ pendingUndoSend: null });
+          if (isPending()) set({ pendingUndoSend: null });
         } else {
           pauseHeldSend(client, send, false);
         }
@@ -286,17 +307,27 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       } finally {
         await get().fetchScheduledEmails(client);
         if (result && get().selectedEmail?.id === emailId) {
-          const refreshed = get().scheduledEmails.find(email => email.id === emailId && inAccount(email.scheduledAccountId));
-          setHere(state => ({
-            selectedEmail: refreshed || (state.selectedEmail ? {
-              ...state.selectedEmail,
-              emailSubmissionId: result?.emailSubmissionId || submissionId,
-              scheduledSendAt: result?.sendAt || delayedUntil,
-              scheduledIdentityId: identityId,
-              scheduledUndoStatus: 'pending' as const,
-              isScheduled: true,
-            } : state.selectedEmail),
-          }));
+          const primary = client.getAccountId?.();
+          const targetAccount = send.submissionAccountId ?? primary;
+          const matchesSelected = (selected: Email) => {
+            if (selected.id !== emailId) return false;
+            const selectedAccount = selected.scheduledAccountId ?? selected.sourceAccountId ?? primary;
+            if (targetAccount && selectedAccount) return selectedAccount === targetAccount;
+            return inAccount(selected.scheduledAccountId ?? selected.sourceAccountId);
+          };
+          if (matchesSelected(get().selectedEmail!)) {
+            const refreshed = get().scheduledEmails.find(email => email.id === emailId && inAccount(email.scheduledAccountId));
+            setHere(state => (state.selectedEmail && matchesSelected(state.selectedEmail) ? {
+              selectedEmail: refreshed || {
+                ...state.selectedEmail,
+                emailSubmissionId: result?.emailSubmissionId || submissionId,
+                scheduledSendAt: result?.sendAt || delayedUntil,
+                scheduledIdentityId: identityId,
+                scheduledUndoStatus: 'pending' as const,
+                isScheduled: true,
+              },
+            } : state));
+          }
         }
       }
     },
@@ -311,7 +342,8 @@ export function createScheduledSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       try {
         return pending.emailId ? await recoverCopy(client, pending.emailId, accountId, pending.isSmime) : null;
       } finally {
-        await get().refreshScheduledMetadata(client);
+        // The scheduled mail on screen is the active login's, whichever login sent this one.
+        await get().refreshScheduledMetadata(useAuthStore.getState().client ?? client);
       }
     },
   };

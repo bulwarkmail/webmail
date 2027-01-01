@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setStoreBackend, type StoreBackend } from '@/lib/store/client/api';
-import { useOfflineStore } from '@/lib/offline/state';
+import { useOfflineStore, writeEnabled } from '@/lib/offline/state';
 import { useAuthStore } from '@/stores/auth-store';
 import { OutboxList } from '../outbox-list';
 import { OfflineBanner } from '../offline-banner';
@@ -21,12 +21,14 @@ beforeEach(() => {
   area = vi.fn(async (_account: string, name: string) => (name === 'outbox.read' ? { patches: 0, entries: [], conflicts: [] } : undefined));
   setStoreBackend({ supported: () => true, area } as unknown as StoreBackend);
   useAuthStore.setState({ activeAccountId: 'acc' });
-  useOfflineStore.setState({ enabled: ['acc'], outbox: [], pendingChanges: 0, conflicts: [], browserOffline: false, downServers: [], startedOffline: false });
+  writeEnabled(['acc']);
+  useOfflineStore.setState({ outbox: [], pendingChanges: 0, conflicts: [], browserOffline: false, downServers: [], startedOffline: false });
 });
 
 afterEach(() => {
   setStoreBackend(null);
-  useOfflineStore.setState({ enabled: [], conflicts: [] });
+  writeEnabled([]);
+  useOfflineStore.setState({ conflicts: [] });
 });
 
 describe('changes that did not go through', () => {

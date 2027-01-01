@@ -3,11 +3,11 @@ import { clearSignInStamp, writeSignInStamp } from '@/lib/auth/session-age';
 import { decryptSession } from '@/lib/auth/crypto';
 import { asideSessionCookieName, sessionCookieName, stalwartAuthContextCookieName } from '@/lib/auth/session-cookie';
 import { activeImpersonationGrant } from '@/lib/impersonation/restore';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { clearIdToken, storeIdToken } from '@/lib/oauth/end-session';
 import { accessTokenCookieName, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
-import { clearStalwartAuthContextInStore } from '@/lib/stalwart/auth-context';
+import { clearStalwartAuthContextInStore, makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
@@ -39,7 +39,7 @@ export function clearSlotSignIn(cookieStore: CookieStore, slot: number): string 
   const session = cookieStore.get(sessionCookieName(slot))?.value;
   if (!session) return null;
   cookieStore.set(asideSessionCookieName(slot), session, rememberedOptions(session));
-  cookieStore.delete(sessionCookieName(slot));
+  deleteCookie(cookieStore, sessionCookieName(slot));
   return session;
 }
 
@@ -67,19 +67,19 @@ export function takeBackSession(cookieStore: CookieStore, slot: number): string 
 }
 
 export function dropAsideSession(cookieStore: CookieStore, slot: number): void {
-  if (cookieStore.get(asideSessionCookieName(slot))) cookieStore.delete(asideSessionCookieName(slot));
+  if (cookieStore.get(asideSessionCookieName(slot))) deleteCookie(cookieStore, asideSessionCookieName(slot));
 }
 
 /** The new sign-in is up: the slot's remembered session is an earlier account's, wherever it is. */
 export function dropEarlierSession(cookieStore: CookieStore, slot: number): void {
   dropAsideSession(cookieStore, slot);
   if (holdsSupportSession(cookieStore, slot)) return;
-  if (cookieStore.get(sessionCookieName(slot))) cookieStore.delete(sessionCookieName(slot));
+  if (cookieStore.get(sessionCookieName(slot))) deleteCookie(cookieStore, sessionCookieName(slot));
 }
 
 function clearSlotTokenCookies(cookieStore: CookieStore, slot: number): void {
   for (const name of [refreshTokenCookieName(slot), refreshTokenServerCookieName(slot), accessTokenCookieName(slot)]) {
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
   }
   clearSignInStamp(cookieStore, slot);
   clearCustomUpstream(cookieStore, slot);
@@ -123,7 +123,8 @@ export function writeProviderSignInCookies(
   if (serverId) {
     cookieStore.set(serverCookieName, serverId, getCookieOptions());
   } else {
-    cookieStore.delete(serverCookieName);
+    deleteCookie(cookieStore, serverCookieName);
   }
   storeIdToken(cookieStore, slot, idToken, basePath, [refreshToken, serverId, aside], remember);
+  makeRoomForTokens(cookieStore, slot, [refreshToken, serverId, aside]);
 }

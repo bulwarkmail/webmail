@@ -9,6 +9,7 @@ import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { sanitizeFavoriteFolderNames, sanitizeFavoriteFolders } from '@/lib/favorite-folders';
 import { sanitizeCustomFolders } from '@/lib/custom-unified';
 import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
+import { sanitizeDismissedByLogin } from '@/lib/contacts/not-duplicates';
 import {
   DEFAULT_SETTINGS,
   GERMAN_ATTACHMENT_KEYWORDS_1672,
@@ -17,7 +18,8 @@ import {
   isWritingLanguage,
   type SettingsState,
 } from './settings-state';
-import { legacyExplicitSettings, sameSettingValue } from './settings-policy';
+import { sameSettingValue } from './policy-keywords';
+import { legacyExplicitSettings } from './settings-policy';
 import { isRecord } from '@/lib/is-record';
 
 // An old export can contain only keys that a migration renames or drops.
@@ -295,6 +297,7 @@ export function normalizeStoredSettings(state: SettingsState): void {
   state.customUnifiedFolders = sanitizeCustomFolders(state.customUnifiedFolders);
   state.birthdayAddressBooks = sanitizeLoginChoices(state.birthdayAddressBooks);
   state.savedSearches = sanitizeSavedSearches(state.savedSearches);
+  state.dismissedContactDuplicates = sanitizeDismissedByLogin(state.dismissedContactDuplicates);
   if (!isRecord(state.unifiedExcludedSharedAccounts)) {
     state.unifiedExcludedSharedAccounts = {};
   }

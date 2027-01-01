@@ -25,7 +25,7 @@ export function withNextSortOrder<T extends Partial<Calendar>>(client: IJMAPClie
 }
 
 export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
-  'updateCalendar' | 'setCalendarSubscribed' | 'reorderCalendars' | 'setDefaultCalendar' | 'shareCalendar' | 'createCalendar' | 'removeCalendar' | 'clearCalendarEvents'
+  'updateCalendar' | 'setCalendarSubscribed' | 'reorderCalendars' | 'setDefaultCalendar' | 'shareCalendar' | 'createCalendar' | 'removeCalendar' | 'countCalendarEvents' | 'clearCalendarEvents'
 > {
   return {
     updateCalendar: async (client, calendarId, updates) => {
@@ -194,6 +194,8 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
           };
           const localAccountId = get().accountClients?.find((a) => a.client === client)?.localAccountId;
           if (localAccountId) created = prefixCalendarsWithLocalAccount([created], localAccountId)[0];
+        } else if (!created.accountId) {
+          created = { ...created, accountId: client.getCalendarsAccountId?.() };
         }
         // The user's own one is added with its raw id; the next aggregated
         // refetch namespaces it and reconcileSelectedIds() remaps the
@@ -229,6 +231,13 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
         set({ error: 'Failed to delete calendar' });
         throw error;
       }
+    },
+
+    countCalendarEvents: async (client, calendarId) => {
+      const { realId, targetAccountId, client: owner } = resolveCalendar(client, get().calendars, calendarId);
+      // As clearCalendarEvents finds them.
+      const events = await owner.getCalendarEvents(undefined, targetAccountId);
+      return events.filter((event) => event.calendarIds?.[realId]).length;
     },
 
     clearCalendarEvents: async (client, calendarId) => {

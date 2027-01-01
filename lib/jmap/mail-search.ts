@@ -8,6 +8,7 @@ import type { Email } from "./types";
 import type { SearchEmailsResult, SearchRequestOptions } from "./client-interface";
 import { attachSearchSnippets, filterHasSnippetTerms, snippetFilterFor, type SearchSnippetResult } from "@/lib/search-snippet";
 import { textConditions, textFilter } from "./search-utils";
+import { filterForServer } from "./word-starts";
 import { filterHasTextTerms, LocalSearchMerge, mailboxesFitFilter } from "./search-merge";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
@@ -15,6 +16,7 @@ import { type JmapResponse } from "./core/protocol";
 import { answerAt, assertQuerySucceeded } from "./core/calls";
 import { getOfflineHooks } from "./offline-hooks";
 import { EMAIL_LIST_PROPERTIES, applyListAuthenticationResults, computeHasMore, namespaceMailboxIds } from "./email-list";
+import { askerOf, markAnswer } from './core/origin';
 
 export class MailSearchSteps {
   constructor(private readonly c: ClientHost) {}
@@ -38,12 +40,13 @@ export class MailSearchSteps {
    * would be answered on this device anyway, it's the server's answer alone.
    */
   #searchWithLocal(
-    filter: Record<string, unknown>,
+    asked: Record<string, unknown>,
     accountId: string | undefined,
     limit: number,
     position: number,
     options: SearchRequestOptions,
   ): Promise<SearchEmailsResult> {
+    const filter = filterForServer(this.c.api, asked);
     const server = (at: number) => this.#serverSearch(filter, accountId, limit, at, options);
     const hooks = getOfflineHooks();
     const searchLocal = hooks?.searchLocal;
@@ -60,8 +63,10 @@ export class MailSearchSteps {
       local: async (at) => {
         // No snippets here: excerpting every hit is the slow part, and most of
         // them are the server's to show. See localSnippets.
-        const answer = await searchLocal.call(hooks, this.c.api, this.#searchCalls(targetAccountId, filter, limit, at, true));
-        return answer ? this.#searchResultFrom(answer as JmapResponse, accountId, limit, at) : null;
+        const calls = this.#searchCalls(targetAccountId, filter, limit, at, true);
+        const answer = await searchLocal.call(hooks, this.c.api, calls);
+        // Not through the core's request, which says where its messages were read.
+        return answer ? this.#searchResultFrom(markAnswer(askerOf(this.c.api), calls, answer as JmapResponse), accountId, limit, at) : null;
       },
       verify: (rows) => this.#currentSearchRows(rows, filter, accountId),
       localSnippets: async (ids) => {

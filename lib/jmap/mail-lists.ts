@@ -4,8 +4,9 @@
  * full with its cut-short body values refetched, and field queries.
  */
 import { sendBatch, call, type Call } from "./core/batch";
-import type { Attachment, Email, Thread } from "./types";
+import type { Attachment, Email, EmailPlace, Thread } from "./types";
 import { batched } from "./core/request-limits";
+import { scopedKeys } from "./scoped-ids";
 import { KEYWORD_SEEN } from "./patch-pointer";
 import { deferDraftThreads } from "@/lib/reply-drafts";
 import { debug } from "@/lib/debug";
@@ -17,6 +18,7 @@ import { buildEmailSort, compareEmails, hasKeywordLevels, hasTextLevels, type Ke
 import { authenticationResultsOnReceipt, isImportedMessage, parseAuthenticationResults, parseSpamAI, parseSpamLLM, parseSpamScore, spamHeaderOnReceipt } from "@/lib/email-headers";
 import { bodyTextState, hasSeveralBodyParts } from "@/lib/body-parts";
 import { addBodyMediaToAttachments, needsHtmlForPictures } from "./body-media-attachments";
+import { filterForServer } from "./word-starts";
 import { EMAIL_LIST_PROPERTIES, type JMAPEmailHeader, KEYWORD_SORT_PROBE_RETRY_MS, LIST_ATTACHMENT_BODY_PROPERTIES, OPEN_EMAIL_MAX_BODY_BYTES, TRUNCATED_BODY_REFETCH_MAX_BYTES, applyListAuthenticationResults, computeHasMore, draftThreadCalls, draftThreadsFrom, namespaceMailboxIds, threadCountsFrom } from "./email-list";
 
 /**
@@ -287,7 +289,7 @@ export class MailListSteps {
           operator: "AND",
           conditions: [
             ...(Object.keys(simple).length > 0 ? [simple] : []),
-            extraFilter,
+            filterForServer(this.c.api, extraFilter),
           ],
         }
       : simple;
@@ -659,6 +661,46 @@ export class MailListSteps {
       list.push(...(result.list || []));
     }
     return list;
+  }
+  /**
+   * The folders each message is in right now, in the order asked: as `mailboxIds` names them, each
+   * of `folderIds` with its role (null: it has none, or is gone); null for a message that is gone.
+   * Only the server is asked, never the copy on the device. Throws unless all of it was answered:
+   * every message, and every one of `folderIds`. Those are named, as a list of all folders can be
+   * cut short.
+   */
+  async getEmailPlaces(emailIds: string[], folderIds: string[], accountId?: string): Promise<Array<EmailPlace | null>> {
+    const target = accountId || this.c.accountId;
+    const folders = [...new Set(folderIds.map((id) => (id.startsWith(`${target}:`) ? id.slice(target.length + 1) : id)))];
+    const size = this.c.api.getMaxObjectsInGet();
+    const calls = [
+      ...batched(emailIds, size).map((ids) => ['Email/get', { accountId: target, ids, properties: ['id', 'mailboxIds'] }] as const),
+      ...batched(folders, size).map((ids) => ['Mailbox/get', { accountId: target, ids, properties: ['id', 'role'] }] as const),
+    ];
+    const places = new Map<string, Record<string, boolean> | null>();
+    const roles = new Map<string, string | null>();
+    for (const part of batched(calls, this.c.api.getMaxCallsInRequest())) {
+      const response = await this.c.api.requestNetworkOnly(part.map(([method, args], index) => call(method, args, String(index))));
+      part.forEach(([method], index) => {
+        const { list, notFound } = requireResult(response, method, 'Failed to read the message\'s folders', index);
+        for (const { id, mailboxIds, role } of (list ?? []) as Array<{ id: string; mailboxIds?: Record<string, boolean>; role?: string | null }>) {
+          if (method === 'Mailbox/get') roles.set(id, role ?? null);
+          else if (mailboxIds) places.set(id, mailboxIds);
+        }
+        for (const id of (notFound ?? []) as string[]) (method === 'Mailbox/get' ? roles : places).set(id, null);
+      });
+    }
+    if (!emailIds.every((id) => places.has(id)) || !folders.every((id) => roles.has(id))) throw new Error('The answer does not say where the messages are');
+    return emailIds.map((id) => {
+      const mailboxIds = places.get(id);
+      if (!mailboxIds) return null;
+      const place = Object.fromEntries(Object.keys(mailboxIds).filter((folder) => mailboxIds[folder]).map((folder) => [folder, roles.get(folder) ?? null]));
+      return target === this.c.accountId ? place : scopedKeys(place, target);
+    });
+  }
+  /** getEmailPlaces for one message. */
+  async getEmailPlace(emailId: string, folderIds: string[], accountId?: string): Promise<EmailPlace | null> {
+    return (await this.getEmailPlaces([emailId], folderIds, accountId))[0];
   }
   async queryEmailFields(
     filter: Record<string, unknown>,

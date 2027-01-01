@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { signedInAs } from '@/lib/offline/__tests__/helpers/store-owner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfig } from '@/lib/__tests__/fixtures/config';
 
@@ -41,9 +42,9 @@ function answer(status: number, body: unknown = {}): Response {
 }
 
 function tokenAnswers(next: () => Response): void {
-  vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+  vi.stubGlobal('fetch', vi.fn(async (input: unknown, init?: RequestInit) => {
     if (String(input).includes('/api/config')) return answer(200, createConfig());
-    return String(input).includes('/api/auth/token') ? next() : answer(200);
+    return String(input).includes('/api/auth/token') && init?.method !== 'DELETE' ? next() : answer(200);
   }));
 }
 
@@ -117,17 +118,27 @@ describe('an automatic sign-out of the active account', () => {
 
   it('knows afterwards whose data waits, so someone new under the address gets none of it', async () => {
     const BOB = 'bob@mail.example.test';
-    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
+    await state.checkStoreOwner(ALICE, signedInAs('a'), 'https://mail.example.test');
     // Signed in here once, with nothing kept.
-    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    await state.checkStoreOwner(BOB, signedInAs('b'), 'https://mail.example.test');
     tokenAnswers(() => answer(401, { error: 'invalid_grant' }));
     start();
     await refresh();
     await vi.waitFor(() => expect(useAccountStore.getState().getAccountById(ALICE)?.awaitingSignIn).toBe(true));
     expect(Object.keys(state.readStoreOwners())).toEqual([ALICE]);
-    await state.checkStoreOwner(ALICE, 'someone-new', 'https://mail.example.test');
+    await state.checkStoreOwner(ALICE, signedInAs('someone-new'), 'https://mail.example.test');
     expect(state.useOfflineStore.getState().enabled).toEqual([]);
-    expect(purge.files).toBeGreaterThan(0);
+    expect((await queue.readQueue(ALICE)).outbox).toEqual([]);
+  });
+
+  it('keeps what was set aside when everyone signs out', async () => {
+    await state.checkStoreOwner(ALICE, signedInAs('a'), 'https://mail.example.test');
+    state.markEvicted(ALICE);
+    await state.checkStoreOwner(ALICE, signedInAs('someone-new'), 'https://mail.example.test');
+    start();
+    await useAuthStore.getState().logout();
+    expect(purge.files).toBe(0);
+    expect(Object.keys(state.readSetAside())).toHaveLength(1);
   });
 });
 
@@ -172,8 +183,8 @@ describe('a sign-out of one account beside another', () => {
     const BOB = 'bob@mail.example.test';
     state.writeEnabled(enabled);
     useAccountStore.setState({ accounts: [entry(ALICE, 0), entry(BOB, 1)] } as never);
-    await state.checkStoreOwner(ALICE, 'a', 'https://mail.example.test');
-    await state.checkStoreOwner(BOB, 'b', 'https://mail.example.test');
+    await state.checkStoreOwner(ALICE, signedInAs('a'), 'https://mail.example.test');
+    await state.checkStoreOwner(BOB, signedInAs('b'), 'https://mail.example.test');
     start();
     useAccountStore.getState().removeAccount(ALICE);
     await vi.waitFor(() => expect(Object.keys(state.readStoreOwners())).toEqual([BOB]));

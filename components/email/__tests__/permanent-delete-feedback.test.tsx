@@ -4,6 +4,7 @@ import { act, render, screen, fireEvent, waitFor, within } from '@testing-librar
 import { clearAllStores } from '@/lib/account-state-manager';
 import { JMAPClient } from '@/lib/jmap/client';
 import { useEmailStore } from '@/stores/email-store';
+import { answerPlaces } from '@/lib/__tests__/helpers/places';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
@@ -26,7 +27,10 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe('https://delete.example.invalid/jmap');
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer synthetic');
-    const [[method, args]] = JSON.parse(String(init.body)).methodCalls;
+    const { methodCalls } = JSON.parse(String(init.body));
+    const places = answerPlaces(methodCalls);
+    if (places) return new Response(JSON.stringify(places));
+    const [[method, args]] = methodCalls;
     if (method === 'Mailbox/get') return new Response(JSON.stringify({ methodResponses: [[method, { list: [] }, '0']] }));
     expect(method).toBe('Email/set'); expect(args.accountId).toBe('c'); calls.push(args.destroy);
     return new Response(JSON.stringify({ methodResponses: [['Email/set', await result, '0']] }));
@@ -76,7 +80,7 @@ for (const surface of ['mountain', 'default', 'context']) describe(surface + ' p
     expect(calls).toEqual([['ok', 'no']]);
     expect(toast[kind === 'success' ? 'error' : 'success']).not.toHaveBeenCalled();
     expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(kind === 'success' ? [] : kind === 'partial' ? ['no'] : ['ok', 'no']);
-    if (kind === 'partial') expect(toast.error).toHaveBeenCalledWith('notifications.error_deleting', expect.stringContaining('Synthetic refusal'));
+    if (kind === 'partial') expect(toast.error).toHaveBeenCalledWith('notifications.some_not_deleted', expect.stringMatching(/^notifications.emails_deleted\. .*Synthetic refusal/));
   });
 
   it('keeps a plugin veto silent without sending a delete', async () => {
@@ -119,7 +123,33 @@ for (const surface of ['mountain', 'default', 'context']) describe(surface + ' p
       expect(current.emails).toBe(expected.emails); expect(current.selectedEmailKeys).toBe(expected.selectedEmailKeys);
       expect(current.selectedEmail).toBe(expected.selectedEmail); expect(current.selectedMailbox).toBe(expected.selectedMailbox);
       expect(current.isLoading).toBe(expected.isLoading); expect(current.error).toBe(expected.error);
-      expect(toast.error).not.toHaveBeenCalled();
+      // Signed out or switched since: nothing of that login is on screen any more.
+      if (kind === 'reset') expect(toast.error).not.toHaveBeenCalled();
+      else expect(toast.error).toHaveBeenCalledWith('notifications.error_deleting', expect.stringContaining('Old delete failed'));
     }
   });
+});
+
+// The next folder is opened while the delete is on its way, and fails to load.
+it.each([
+  ['part of them stayed', { destroyed: ['ok'], notDestroyed: { no: { type: 'forbidden', description: 'Synthetic refusal' } } }, 'error'],
+  ['all are gone', { destroyed: ['ok', 'no'] }, 'success'],
+] as const)('says once what became of the messages, with an unrelated error in the folder opened since: %s', async (_what, answer, type) => {
+  let respond!: (answer: object) => void;
+  result = new Promise<object>((resolve) => { respond = resolve; });
+  // The counts can't be read again afterwards either.
+  vi.spyOn(useAuthStore.getState().client!, 'getMailboxes').mockRejectedValue(new Error('No counts'));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await clickDelete('default');
+  await waitFor(() => expect(calls).toHaveLength(1));
+  await act(async () => {
+    useEmailStore.getState().selectMailbox('new-folder');
+    useEmailStore.setState({ emails: [], error: 'New folder failed to load' });
+    respond(answer);
+  });
+  await waitFor(() => expect(toast.error.mock.calls.length + toast.success.mock.calls.length).toBeGreaterThan(0));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  expect([toast.error.mock.calls.length, toast.success.mock.calls.length]).toEqual(type === 'error' ? [1, 0] : [0, 1]);
+  if (type === 'error') expect(toast.error.mock.calls[0][0]).toBe('notifications.some_not_deleted');
+  expect(useEmailStore.getState().error).toBe('New folder failed to load');
 });

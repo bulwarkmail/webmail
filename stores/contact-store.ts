@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { persist } from 'zustand/middleware';
 import type { ContactCard, AddressBook, AddressBookRights, ContactMedia } from '@/lib/jmap/types';
+import { foldCase } from '@/lib/lower-case-same-length';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { loadScopedPrincipalDirectory } from '@/lib/directory-scope';
 import { generateUUID } from '@/lib/uuid';
@@ -77,9 +78,28 @@ export interface ContactAccountClient {
 // answer is dropped.
 let contactsLoadSeq = 0;
 let addressBooksLoadSeq = 0;
+// Monotonic order between interrupted imports and contact loads (no clock ties).
+let contactOrderSeq = 0;
+
+type CardsLoadResult =
+  | { ok: true; contacts: ContactCard[]; startedAt: number }
+  | { ok: false; error: unknown; startedAt: number };
+
+/** Whether the last `loadCards` for each client came from the device's offline copy rather than the server. */
+const cardsFromDevice = new WeakMap<IJMAPClient, boolean>();
 
 /** Every contact of a login. With photos that is hundreds of MB, so nobody asks for it beside a load that is running. */
-const loadCards = sharedLoad((client: IJMAPClient, options: { background?: boolean }) => client.getAllContacts({ ...options, batch: true }));
+const loadCards = sharedLoad(async (client: IJMAPClient, options: { background?: boolean }): Promise<CardsLoadResult> => {
+  const startedAt = ++contactOrderSeq;
+  const offlineBefore = Boolean(client.isOfflineOnly?.() || isLoginOffline(client));
+  try {
+    const contacts = await client.getAllContacts({ ...options, batch: true });
+    cardsFromDevice.set(client, offlineBefore || Boolean(client.isOfflineOnly?.() || client.answeredFromDevice?.() || isLoginOffline(client)));
+    return { ok: true, contacts, startedAt };
+  } catch (error) {
+    return { ok: false, error, startedAt };
+  }
+});
 
 /** How long the contacts count as just loaded for a page that opens. */
 const JUST_LOADED_MS = 60_000;
@@ -145,6 +165,14 @@ export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
   if (!client) return false;
   const open = openAccounts(client);
   return !open.has(EVERY) && !open.has('');
+}
+
+/** Whether every contact account of `client` answered from the server in full in this epoch (no failed account, no offline copy). */
+export function hasAllServerContacts(client: IJMAPClient | null): boolean {
+  if (!client || client.isOfflineOnly?.() || isLoginOffline(client)) return false;
+  if (client.supportsContacts && !client.supportsContacts()) return false;
+  if (cardsFromDevice.get(client) !== false) return false;
+  return openAccounts(client).size === 0;
 }
 
 /** The server of this login can't be reached; another login's may be. */
@@ -862,21 +890,14 @@ export const useContactStore = create<ContactStore>()(
         if (unlessJustLoaded && get().contactsLoaded && listed.alone === client && isJustLoaded(client)) return;
         const epoch = currentStoreEpoch();
         const seq = ++contactsLoadSeq;
-        const anewSince = changed ? Date.now() : null;
         set({ isLoading: true, error: null });
-        try {
-          const contacts = await loadCards(client, request, { changed: changed ? 'after' : undefined });
-          if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
-          noteCardsLoaded(client);
-          noteAnswers(client, anewSince);
-          noteListed(client, [client]);
-          set({ contacts, isLoading: false, contactsLoaded: true });
-        } catch (error) {
-          if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
-          console.error('Failed to fetch contacts:', error);
+        const result = await loadCards(client, request, { changed: changed ? 'after' : undefined });
+        if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
+        if (!result.ok) {
+          console.error('Failed to fetch contacts:', result.error);
           // An account that couldn't answer keeps its cards; the others are fresh.
-          const partial = partialAccounts<ContactCard>(error);
-          noteAnswers(client, anewSince, error);
+          const partial = partialAccounts<ContactCard>(result.error);
+          noteAnswers(client, result.startedAt, result.error);
           if (partial) noteListed(client, [client]);
           set((state) => ({
             error: LOAD_FAILED,
@@ -884,7 +905,12 @@ export const useContactStore = create<ContactStore>()(
             contactsLoaded: true,
             contacts: partial ? withFailedAccountsKept(partial, state.contacts) : state.contacts,
           }));
+          return;
         }
+        noteCardsLoaded(client);
+        noteAnswers(client, result.startedAt);
+        noteListed(client, [client]);
+        set({ contacts: result.contacts, isLoading: false, contactsLoaded: true });
       },
 
       fetchDirectory: async (client, options) => {
@@ -965,38 +991,37 @@ export const useContactStore = create<ContactStore>()(
           return [...contacts.filter((contact) => contact.localAccountId === localAccountId), ...prefixContactsWithLocalAccount(plain, localAccountId)];
         };
         const isHeld = ({ client }: ContactAccountClient) => !!unlessJustLoaded && get().contactsLoaded && isJustLoaded(client);
-        const loaded: IJMAPClient[] = [];
-        const failures = new Map<IJMAPClient, unknown>();
-        const anewSince = changed ? Date.now() : null;
+        const loaded: Array<{ client: IJMAPClient; startedAt: number }> = [];
+        const failures = new Map<IJMAPClient, { error: unknown; startedAt: number }>();
         const held = new Set(accounts.filter(isHeld).map((account) => account.localAccountId));
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
         const results = await Promise.all(
           accounts.map(async ({ client, localAccountId }) => {
             if (held.has(localAccountId)) return null;
-            try {
-              const list = await loadCards(client, {}, { changed: changed ? 'after' : undefined });
-              loaded.push(client);
-              return prefixContactsWithLocalAccount(list, localAccountId);
-            } catch (error) {
+            const result = await loadCards(client, {}, { changed: changed ? 'after' : undefined });
+            if (!result.ok) {
+              const error = result.error;
               debug.error(`Failed to fetch contacts for account ${localAccountId}:`, error);
-              failures.set(client, error);
+              failures.set(client, { error, startedAt: result.startedAt });
               // Keep what this login's cards were: it just couldn't answer.
-              const held = cardsHeld(client, localAccountId);
+              const heldCards = cardsHeld(client, localAccountId);
               const partial = partialAccounts<ContactCard>(error);
-              if (!partial) return held;
+              if (!partial) return heldCards;
               const fresh = prefixContactsWithLocalAccount(partial.items, localAccountId);
-              return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), held);
+              return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), heldCards);
             }
+            loaded.push({ client, startedAt: result.startedAt });
+            return prefixContactsWithLocalAccount(result.contacts, localAccountId);
           }),
         );
         if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
         const contacts = results.flatMap((list, i) => list ?? cardsHeld(accounts[i].client, accounts[i].localAccountId));
-        loaded.forEach((client) => {
+        loaded.forEach(({ client, startedAt }) => {
           noteCardsLoaded(client);
-          noteAnswers(client, anewSince);
+          noteAnswers(client, startedAt);
         });
-        failures.forEach((error, client) => noteAnswers(client, anewSince, error));
+        failures.forEach(({ error, startedAt }, client) => noteAnswers(client, startedAt, error));
         noteListed(null, accounts.map((account) => account.client));
         set({ contacts, isLoading: false, contactsLoaded: true });
       },
@@ -1203,7 +1228,7 @@ export const useContactStore = create<ContactStore>()(
         const { contacts, addressBooks } = get();
         if (!query || query.length < 1) return [];
 
-        const lower = query.toLowerCase();
+        const lower = foldCase(query);
         const results: RecipientSuggestion[] = [];
         // Every match is collected and ranked: a word that starts with the
         // query ("an": Anna, an@x) before one that only contains it
@@ -1268,7 +1293,7 @@ export const useContactStore = create<ContactStore>()(
               }
               continue;
             }
-            const rank = matchRank(lower, p.name, addr, p.description);
+            const rank = matchRank(lower, p.name, p.email, p.description);
             if (rank >= 0) {
               const displayName = p.description || p.name;
               const name = displayName !== p.email ? displayName : '';
@@ -1297,7 +1322,7 @@ export const useContactStore = create<ContactStore>()(
           for (const rec of [...collected, ...recentRecipients, ...shared]) {
             const addr = rec.email.toLowerCase();
             if (seenRecent.has(addr)) continue;
-            const rank = matchRank(lower, addr, rec.name);
+            const rank = matchRank(lower, rec.email, rec.name);
             if (rank >= 0) {
               add({ name: rec.name, email: rec.email }, rank);
               seenRecent.add(addr);
@@ -2237,7 +2262,7 @@ export const useContactStore = create<ContactStore>()(
         }
         if (interrupted && client) {
           const login = resolveAccountClient(client, target?.localAccountId);
-          uncertain.set(login, new Map(uncertain.get(login)).set(target?.sharedAccountId ?? '', Date.now()));
+          uncertain.set(login, new Map(uncertain.get(login)).set(target?.sharedAccountId ?? '', ++contactOrderSeq));
         }
         if (imported < contacts.length) {
           onNotImported?.({ count: contacts.length - imported, ...(interrupted ? {} : { reason: errorMessage(refusal) }) });

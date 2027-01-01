@@ -1,3 +1,4 @@
+import { draftMethods } from '@/lib/__tests__/helpers/draft-methods';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,13 +105,15 @@ const original = {
 const submit = vi.fn(() => { throw new Error('Mail submission is forbidden'); });
 let client: ReturnType<typeof makeClient>;
 function makeClient() {
+  const deleteEmail = vi.fn().mockResolvedValue(undefined);
   return {
+    ...draftMethods(deleteEmail),
     getAccountId: () => 'acc', getUsername: () => 'a@example.org',
     getSieveAccountId: () => null, hasDelayedSend: () => false, getSession: () => null,
     getMaxDelayedSend: () => 0,
-    deleteEmail: vi.fn().mockResolvedValue(undefined),
+    deleteEmail,
     createDraft: vi.fn(async (...args: Parameters<IJMAPClient['createDraft']>) => `saved-${args[1]}`),
-    getEmail: vi.fn().mockResolvedValue(null),
+    getEmail: vi.fn(async (id: string) => (id === synthetic.draft?.id ? synthetic.draft : null)),
     uploadBlob: vi.fn().mockResolvedValue({ blobId: 'completed-B-blob', size: 12, type: 'text/plain', accountId: 'acc' }),
     sendEmail: submit, sendRawEmail: submit,
   };
@@ -187,7 +190,7 @@ beforeEach(() => {
   useIdentityStore.setState({ identities: [{ id: 'me', email: 'a@example.org', name: 'A', mayDelete: false }] });
   useUIStore.getState().setDeviceType(false, false, true);
   useProTabStore.setState({ tabs: [], activeTabId: '' });
-  synthetic.draft = { id: 'draft-B', sourceAccountId: 'acc', sourceClientAccountId: 'login-a', subject: 'B subject',
+  synthetic.draft = { id: 'draft-B', blobId: 'blob-B', sourceAccountId: 'acc', sourceClientAccountId: 'login-a', subject: 'B subject',
     from: [{ email: 'a@example.org' }], to: [{ email: 'b@example.test' }], cc: [], bcc: [],
     keywords: { $draft: true }, mailboxIds: { drafts: true }, textBody: [{ partId: 'body', type: 'text/plain' }],
     bodyValues: { body: { value: 'B body' } }, attachments: [] } as unknown as Email;

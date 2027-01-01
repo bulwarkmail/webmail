@@ -9,9 +9,11 @@ import type { FileNode, FileNodeRights } from '@/lib/jmap/types';
 import { fileNodeKind } from '@/lib/jmap/filenode-kind';
 import { migrateLegacyFlatNodes } from '@/lib/files-legacy-migration';
 import { fileNodeDepth } from '@/lib/jmap/filenode-depth';
-import { jmapError } from '@/lib/jmap/core/errors';
+import { jmapError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { splitScopedId } from '@/lib/jmap/scoped-ids';
+import { withTypeFromName } from '@/lib/media-type';
 import { aboutItem, folderDepthError } from '@/lib/file-errors';
+import { composedName } from '@/lib/file-name-rules';
 import { imageBlobUrl } from '@/lib/file-preview';
 import { fileHooks } from '@/lib/plugin-hooks';
 import { fileToView } from '@/lib/plugin-projection';
@@ -246,6 +248,8 @@ interface FileState {
    * AbortError when canceled.
    */
   downloadToFolder: (ids: string[], folder: FolderHandle, options?: { signal?: AbortSignal; onProgress?: (p: ZipProgress) => void }) => Promise<FolderSaveResult | null>;
+  /** The content of any file of the drive, listed or not. */
+  readResource: (resource: FileResource) => Promise<{ blob: Blob; contentType: string }>;
   getImageUrl: (name: string) => Promise<string>;
   getFileContent: (name: string) => Promise<{ blob: Blob; contentType: string }>;
   /**
@@ -525,7 +529,7 @@ export function resourceServerRef(
   return { accountId: owner, id: resource.id };
 }
 
-function nodeToResource(node: FileNode): FileResource {
+export function nodeToResource(node: FileNode): FileResource {
   const kind = fileNodeKind(node);
   return {
     id: node.id,
@@ -590,7 +594,7 @@ async function askUploadConflicts(
 /** A file whose content an upload replaced, as plugins see it (onAfterFileUpload). */
 function replacedView(id: string, file: File, type: string | undefined, folderPath: string): FileResourceView {
   return {
-    id, name: file.name, type: 'file', size: file.size, mimeType: type || file.type || 'application/octet-stream',
+    id, name: file.name, type: 'file', size: file.size, mimeType: type || withTypeFromName(file).type || 'application/octet-stream',
     path: folderPath, modified: new Date().toISOString(),
   };
 }
@@ -599,7 +603,7 @@ function replacedView(id: string, file: File, type: string | undefined, folderPa
 async function uploadsPluginsAllow(files: File[], pathOf: (file: File) => string): Promise<File[]> {
   const allowed: File[] = [];
   for (const file of files) {
-    if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: file.type, path: pathOf(file) })) {
+    if (await fileHooks.onBeforeFileUpload.intercept({ name: file.name, size: file.size, type: withTypeFromName(file).type, path: pathOf(file) })) {
       allowed.push(file);
     }
   }
@@ -620,7 +624,7 @@ async function uploadBlobShowingProgress(
   show: (progress: UploadProgress) => void,
 ): Promise<BlobUpload> {
   show({ ...at, loaded: 0, total: file.size });
-  const upload = await client.uploadBlob(file, {
+  const upload = await client.uploadBlob(withTypeFromName(file), {
     signal,
     onProgress: (loaded, total) => show({ ...at, loaded, total }),
   });
@@ -647,7 +651,7 @@ async function fileUploadedBlob(
     void fileHooks.onAfterFileUpload.emit(replacedView(replaceId, file, upload.type, path));
     return;
   }
-  const node = await client.createFileNode(name, upload.blobId, upload.type || file.type || 'application/octet-stream', file.size, parentId);
+  const node = await client.createFileNode(name, upload.blobId, upload.type || withTypeFromName(file).type || 'application/octet-stream', file.size, parentId);
   void fileHooks.onAfterFileUpload.emit(fileToView(node, path));
 }
 
@@ -696,7 +700,7 @@ class UploadFolders {
     private readonly client: IJMAPClient,
     private readonly target: string | null,
     private readonly targetPath: string,
-    /** Nodes in the target to replace, by "folder:<name>" or "file:<name>". */
+    /** Nodes in the target to replace, by "folder:<name>" or "file:<name>", names in NFC. */
     private readonly replacing: Map<string, string>,
   ) {
     this.ids = new Map([['', target]]);
@@ -711,7 +715,7 @@ class UploadFolders {
 
   private async childNamed(parentId: string | null, name: string, kind: 'file' | 'directory'): Promise<string | undefined> {
     this.tree ??= await this.listNodes();
-    return this.tree.find(n => (n.parentId ?? null) === parentId && n.name === name && fileNodeKind(n) === kind)?.id;
+    return this.tree.find(n => (n.parentId ?? null) === parentId && composedName(n.name) === composedName(name) && fileNodeKind(n) === kind)?.id;
   }
 
   // Stalwart 1.0 refuses nodes deeper than maxFileNodeDepth (64). Find out
@@ -747,7 +751,7 @@ class UploadFolders {
       }
       try {
         const existingId = parentPath === ''
-          ? this.replacing.get(`folder:${dirName}`)
+          ? this.replacing.get(`folder:${composedName(dirName)}`)
           : this.merged.has(parentPath) ? await this.childNamed(parentId, dirName, 'directory') : undefined;
         if (existingId) {
           this.ids.set(dir, existingId);
@@ -774,7 +778,7 @@ class UploadFolders {
   /** The file a new one of that name replaces in folder `dirPath`, if any. */
   async fileToReplace(dirPath: string, name: string, parentId: string | null): Promise<string | undefined> {
     return dirPath === ''
-      ? this.replacing.get(`file:${name}`)
+      ? this.replacing.get(`file:${composedName(name)}`)
       : this.merged.has(dirPath) ? this.childNamed(parentId, name, 'file') : undefined;
   }
 }
@@ -789,6 +793,30 @@ function withUniqueNames(resources: FileResource[]): FileResource[] {
     used.add(name);
     return name === r.name ? r : { ...r, name };
   });
+}
+
+/**
+ * Destroys what is in the trash item by item: Stalwart 1.4 refuses the whole
+ * folder as long as anything in it has a role, which another program may have
+ * given it. The trash is read again for it, so that an item somebody restored
+ * in the meantime stays. Returns the refusal of the first item that is still
+ * there, with its name.
+ */
+async function destroyTrashedItems(client: IJMAPClient): Promise<unknown> {
+  const nodes = await client.listAllFileNodes();
+  const items = trashedItems(nodes, findTrashFolder(nodes));
+  let refusal: unknown = null;
+  try {
+    await client.destroyFileNodes(items.map(({ node }) => node.id));
+  } catch (error) {
+    if (!jmapErrorType(error)) throw error;
+    refusal = error;
+  }
+  const left = await client.listAllFileNodes();
+  const emptied = [...new Set(items.map(({ batchId }) => batchId))].filter((id): id is string => !!id && !left.some(n => n.parentId === id));
+  if (emptied.length > 0) await client.destroyFileNodes(emptied);
+  const stayed = items.find(({ node }) => left.some(n => n.id === node.id && n.parentId === node.parentId));
+  return stayed ? aboutItem(refusal, stayed.node.name) : null;
 }
 
 // Display path of a folder ("/A/B") from the folder list, or null if unknown.
@@ -1393,22 +1421,23 @@ export const useFileStore = create<FileState>((set, get) => ({
         return report;
       }
       const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
-      const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [r.serverName ?? r.name, r.id]));
+      const replaceIds = new Map(resources.filter(r => !r.isDirectory && !r.isSymlink).map(r => [composedName(r.serverName ?? r.name), r.id]));
       const kept = files.filter(f => choices.get(f.name) !== 'skip');
       if (kept.length < files.length) report.skipped = files.length - kept.length;
       if (kept.length === 0) return report;
 
       const progress = showUpload();
-      const existingNames = new Set(resources.map(r => r.name));
+      const existingNames = new Set(resources.map(r => composedName(r.name)));
 
       for (let i = 0; i < kept.length; i++) {
         if (progress.signal.aborted) break;
         const file = kept[i];
+        const name = composedName(file.name);
         // New content for the node that is there: same id, same shares.
-        const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(file.name) : undefined;
+        const replaceId = choices.get(file.name) === 'replace' ? replaceIds.get(name) : undefined;
         // Replaced once: another picked file of the same name is added beside it.
-        if (replaceId) replaceIds.delete(file.name);
-        const freeName = replaceId ? file.name : uniqueName(file.name, (taken) => existingNames.has(taken));
+        if (replaceId) replaceIds.delete(name);
+        const freeName = replaceId ? name : uniqueName(name, (taken) => existingNames.has(taken));
         existingNames.add(freeName);
         try {
           const upload = await uploadBlobShowingProgress(client, file, { name: file.name, current: i + 1, totalFiles: kept.length },
@@ -1461,9 +1490,10 @@ export const useFileStore = create<FileState>((set, get) => ({
       if (kept.length < files.length) report.skipped = files.length - kept.length;
       if (kept.length === 0) return report;
       const resources = choices.size > 0 ? await existingNow(client, currentParentId, existing) : existing;
+      const toReplace = new Set([...choices].filter(([, choice]) => choice === 'replace').map(([name]) => composedName(name)));
       const replacing = new Map(resources
-        .filter(r => !r.isSymlink && choices.get(r.serverName ?? r.name) === 'replace')
-        .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${r.serverName ?? r.name}`, r.id]));
+        .filter(r => !r.isSymlink && toReplace.has(composedName(r.serverName ?? r.name)))
+        .map(r => [`${r.isDirectory ? 'folder' : 'file'}:${composedName(r.serverName ?? r.name)}`, r.id]));
 
       const progress = showUpload();
       const folders = new UploadFolders(client, currentParentId, currentPath, replacing);
@@ -1636,6 +1666,16 @@ export const useFileStore = create<FileState>((set, get) => ({
     );
   },
 
+  readResource: async (resource: FileResource) => {
+    const { client } = get();
+    if (!client) throw new Error('No client');
+    if (!resource.blobId) throw new Error('No blob');
+
+    // Through the client: the demo has no download URL to fetch.
+    const blob = await client.fetchBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId);
+    return { blob, contentType: resource.contentType || 'application/octet-stream' };
+  },
+
   getImageUrl: async (name: string) => {
     const { client, resources } = get();
     if (!client) throw new Error('No client');
@@ -1647,15 +1687,9 @@ export const useFileStore = create<FileState>((set, get) => ({
   },
 
   getFileContent: async (name: string) => {
-    const { client, resources } = get();
-    if (!client) throw new Error('No client');
-
-    const resource = resources.find(r => r.name === name);
-    if (!resource?.blobId) throw new Error('No blob');
-
-    // Through the client, like getImageUrl: the demo has no download URL to fetch.
-    const blob = await client.fetchBlob(resource.blobId, resource.name, resource.contentType, resource.ownerAccountId);
-    return { blob, contentType: resource.contentType || 'application/octet-stream' };
+    const resource = get().resources.find(r => r.name === name);
+    if (!resource) throw new Error('No blob');
+    return get().readResource(resource);
   },
 
   createFile: async (name: string, template?: Blob, into?: string | null) => {
@@ -2115,9 +2149,17 @@ export const useFileStore = create<FileState>((set, get) => ({
     const { client, refresh } = get();
     if (!client) return;
     const trash = findTrashFolder(await client.listAllFileNodes());
-    // The folder goes with everything in it; the next delete makes a new one.
-    if (trash) await client.destroyFileNodes([trash.id]);
-    await refresh();
+    let kept: unknown = null;
+    try {
+      // The folder goes with everything in it; the next delete makes a new one.
+      if (trash) await client.destroyFileNodes([trash.id]);
+    } catch (error) {
+      if (jmapErrorType(error) !== 'forbidden') throw error;
+      kept = await destroyTrashedItems(client);
+    } finally {
+      await refresh();
+    }
+    if (kept) throw kept;
   },
 
   downloadNode: async (id: string) => {

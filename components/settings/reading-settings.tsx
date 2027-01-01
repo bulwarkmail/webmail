@@ -16,9 +16,10 @@ import { usePolicyStore } from '@/stores/policy-store';
 import { useReturnToListChoice } from '@/hooks/use-return-to-list';
 import { chooseReturnToList, type ReturnToListChoice } from '@/lib/return-to-list';
 import { usePopoutsAvailable } from '@/hooks/use-popouts-available';
+import { useUIStore } from '@/stores/ui-store';
 import { hasDesktopWindows } from '@/lib/popout/support';
 import { useIsDesktopApp } from '@/hooks/use-is-desktop-app';
-import { ALL_ATTACHMENT_ACTIONS, type AttachmentAction, type MessageDoubleClick } from '@/stores/settings-state';
+import { ALL_ATTACHMENT_ACTIONS, type AttachmentAction, type AttachmentPreviewIn, type MessageDoubleClick } from '@/stores/settings-state';
 
 /**
  * The Reading page: the open message. Opening it, how its body is drawn,
@@ -32,9 +33,12 @@ export function ReadingSettings() {
   const returnToList = useReturnToListChoice();
   const { isSettingLocked, isSettingHidden, isFeatureEnabled } = usePolicyStore();
   const attachmentActionsLocked = isSettingLocked('attachmentActions');
+  const phone = useUIStore((state) => state.isMobile);
+  // On a phone a preview always takes the whole screen.
+  const offerPreviewIn = !phone && !isSettingHidden('attachmentPreviewIn');
   // With each of its rows hidden by the admin, the section has nothing to show.
   const attachmentRowsHidden = isSettingHidden('mailAttachmentAction') && isSettingHidden('attachmentImagePreviewsEnabled') &&
-    isSettingHidden('hideInlineImageAttachments') && isSettingHidden('attachmentActions');
+    isSettingHidden('hideInlineImageAttachments') && isSettingHidden('attachmentActions') && !offerPreviewIn;
   // Save to Files only with the Files app, Copy as file only in the desktop app.
   const desktopApp = useIsDesktopApp();
   const offeredAttachmentActions = ALL_ATTACHMENT_ACTIONS.filter((action) =>
@@ -43,12 +47,15 @@ export function ReadingSettings() {
   // has its own switch under its window settings (#1814).
   const messagePopouts = usePopoutsAvailable('message');
   const offerDoubleClick = messagePopouts && !hasDesktopWindows() && !isSettingHidden('messageDoubleClick');
+  // A phone has no Ctrl or Shift to click with.
+  const offerDesktopClicks = !phone && !isSettingHidden('desktopClicks');
 
   const {
     markAsReadDelay,
     markReadOnReply,
     messageDoubleClick,
     mailAttachmentAction,
+    attachmentPreviewIn,
     hideInlineImageAttachments,
     attachmentImagePreviewsEnabled,
     attachmentActions,
@@ -56,6 +63,7 @@ export function ReadingSettings() {
     emailAlwaysLightMode,
     alwaysCollapseQuotes,
     showConversationInReader,
+    desktopClicks,
     stalwartSpamHeaders,
     updateSetting,
   } = useSettingsStore();
@@ -121,6 +129,16 @@ export function ReadingSettings() {
             checked={showConversationInReader}
             onChange={(checked) => updateSetting('showConversationInReader', checked)}
             testId="settings-show-conversation"
+          />
+        </SettingItem>
+        )}
+
+        {offerDesktopClicks && (
+        <SettingItem label={t('desktop_clicks.label')} description={t('desktop_clicks.description')} locked={isSettingLocked('desktopClicks')}>
+          <ToggleSwitch
+            checked={desktopClicks}
+            onChange={(checked) => updateSetting('desktopClicks', checked)}
+            testId="settings-desktop-clicks"
           />
         </SettingItem>
         )}
@@ -195,6 +213,19 @@ export function ReadingSettings() {
             options={[
               { value: 'preview', label: t('attachment_click_action.preview') },
               { value: 'download', label: t('attachment_click_action.download') },
+            ]}
+          />
+        </SettingItem>
+        )}
+
+        {offerPreviewIn && (
+        <SettingItem label={t('attachment_preview_in.label')} locked={isSettingLocked('attachmentPreviewIn')}>
+          <Select
+            value={attachmentPreviewIn}
+            onChange={(value) => updateSetting('attachmentPreviewIn', value as AttachmentPreviewIn)}
+            options={[
+              { value: 'window', label: t('attachment_preview_in.window') },
+              { value: 'mail-area', label: t('attachment_preview_in.mail_area') },
             ]}
           />
         </SettingItem>

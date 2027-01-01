@@ -66,6 +66,25 @@ describe('JMAP client extensions', () => {
   const setup = (accountCapabilities: Record<string, unknown> = {}, core: Record<string, unknown> = {}) =>
     signIn(makeSession(accountCapabilities, core));
 
+  describe('beginnings of words', () => {
+    const typed = { text: 'invo' };
+    const starts = { operator: 'OR', conditions: [typed, { text: 'invo*' }] };
+
+    it.each([
+      ['Stalwart', { 'urn:stalwart:jmap': {}, 'urn:ietf:params:jmap:principals:owner': {} }, starts],
+      ['another server', {}, typed],
+    ])('sends a search to %s in the form it understands', async (_name, capabilities, expected) => {
+      await setup(capabilities);
+      answer(() => ({ methodResponses: [['Email/query', { ids: [], total: 0 }, '0'], ['Email/get', { list: [] }, '1']] }));
+      await client.searchEmails('invo');
+      await client.advancedSearchEmails(starts);
+      await client.getEmails('inbox', undefined, 50, 0, undefined, false, starts);
+      const filters = requests.flatMap((r) => r.methodCalls).filter(([name]) => name === 'Email/query').map(([, args]) => args.filter)
+        .filter((filter) => JSON.stringify(filter).includes('invo'));
+      expect(filters).toEqual([expected, expected, { operator: 'AND', conditions: [{ inMailbox: 'inbox' }, expected] }]);
+    });
+  });
+
   describe('delta sync', () => {
     it('maps Email/changes and passes sinceState / maxChanges', async () => {
       await setup();

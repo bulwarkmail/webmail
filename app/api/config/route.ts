@@ -14,6 +14,7 @@ import { browserErrorSettings } from '@/lib/error-reporting/settings';
 import { parseTrustedAuthservIds } from '@/lib/trusted-authserv';
 import { isVersionSatisfied } from '@/lib/version-compare';
 import { envConfiguredFaviconUpstream } from '@/lib/favicon-upstream';
+import { envFlag } from '@/lib/env-flag';
 
 /**
  * The first Stalwart that refuses a free/busy lookup the user may not make
@@ -21,6 +22,9 @@ import { envConfiguredFaviconUpstream } from '@/lib/favicon-upstream';
  */
 const REFUSES_HIDDEN_FREE_BUSY_SINCE = '1.3.2';
 const STABLE_VERSION = /^v?\d+\.\d+(?:\.\d+)?$/i;
+
+/** The browser refuses the whole config for one value of the wrong type. */
+const stringOrEmpty = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /**
  * Runtime configuration endpoint
@@ -67,7 +71,7 @@ export async function GET(request: NextRequest) {
   // Calendar.shareFreeBusy is enabled (a shared group calendar still yields
   // an empty list when sharing is off). Require both on a single server.
   const stalwartVersion = process.env.STALWART_VERSION?.trim() ?? '';
-  const stalwartFreeBusySharing = /^(true|1|yes)$/i.test(process.env.STALWART_FREE_BUSY_SHARING?.trim() ?? '');
+  const stalwartFreeBusySharing = envFlag('STALWART_FREE_BUSY_SHARING') === true;
   const singleServer = !allowCustomJmapEndpoint && !boundServer && jmapServers.length === 0;
   const refusesHiddenFreeBusy = singleServer
     && stalwartFreeBusySharing
@@ -103,6 +107,8 @@ export async function GET(request: NextRequest) {
       loginWebsiteUrl: branded<string>('loginWebsiteUrl', ''),
       loginUsernamePlaceholder: branded<string>('loginUsernamePlaceholder', ''),
       loginForgotPasswordUrl: httpUrlOrEmpty(branded<string>('loginForgotPasswordUrl', '')),
+      loginWelcomeTitle: stringOrEmpty(branded<unknown>('loginWelcomeTitle', '')),
+      loginWelcomeText: stringOrEmpty(branded<unknown>('loginWelcomeText', '')),
       loginLogoMaxHeight: configManager.get<string>('loginLogoMaxHeight', ''),
       loginLogoMaxWidth: configManager.get<string>('loginLogoMaxWidth', ''),
       loginShowHeading: configManager.get<boolean>('loginShowHeading', true),

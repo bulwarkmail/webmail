@@ -153,7 +153,7 @@ type LazyDomainInstances = {
 };
 
 const SUBMISSION_METHODS: readonly (keyof AsyncMethods<SubmissionSteps> & string)[] = [
-  'createDraft', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
+  'createDraft', 'draftBlobIdOf', 'isDraftVersion', 'removeDraftVersion', 'sendEmail', 'sendReadReceipt', 'resolveSendAccountId',
   'copyEmailAcrossAccounts', 'importRawEmail', 'importUploadedEmails',
   'submitEmail', 'sendRawEmail', 'submitRawEmail', 'getScheduledEmails',
   'cancelEmailSubmission', 'rescheduleEmailSubmission', 'restoreEmailToDraft',
@@ -174,7 +174,8 @@ const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] 
   'createCalendarEvent', 'batchCreateCalendarEvents', 'updateCalendarEvent',
   'parseCalendarEvents', 'takeOverInvitation', 'takeOverGuestAnswer', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
   'getCalendarTasks', 'getCalendarTask', 'createCalendarTask', 'updateCalendarTask',
-  'deleteCalendarTask',
+  'batchSetTaskSortOrder', 'deleteCalendarTask',
+  'getCalendarObjectFull', 'findCalendarObjectIdsByUid', 'createCalendarObjectRaw', 'destroyCalendarObjectRaw',
 ];
 const PRINCIPAL_METHODS: readonly (keyof AsyncMethods<PrincipalSteps> & string)[] = [
   'listPrincipals', 'getPrincipals', 'mayGetAvailability', 'getPrincipalTypes',
@@ -195,7 +196,7 @@ const FILE_METHODS: readonly (keyof AsyncMethods<FileSteps> & string)[] = [
   'listAllFileNodesAcrossAccounts', 'listAllFileNodesWithCoverage',
   'setFileNodeShare', 'createFileDirectory', 'copyBlobs', 'createFileNode',
   'updateFileNode', 'replaceFileNodeBlob', 'updateFileNodes', 'destroyFileNodes',
-  'copyFileNode',
+  'copyFileNode', 'searchFileContents',
 ];
 const ARCHIVED_METHODS: readonly (keyof AsyncMethods<ArchivedItemSteps> & string)[] = [
   'queryArchivedItemIds', 'listArchivedEmails', 'hasArchivedEmail', 'restoreArchivedItems',
@@ -337,8 +338,8 @@ export class JMAPClient extends JmapCore {
    * runs as a document (toInertBlob); image/svg+xml and text/html come back
    * as application/octet-stream.
    */
-  async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string): Promise<string> {
-    const blob = await this.fetchBlob(blobId, name, type, accountId);
+  async fetchBlobAsObjectUrl(blobId: string, name?: string, type?: string, accountId?: string, options?: BlobFetchOptions): Promise<string> {
+    const blob = await this.fetchBlob(blobId, name, type, accountId, options);
     return URL.createObjectURL(toInertBlob(blob));
   }
 

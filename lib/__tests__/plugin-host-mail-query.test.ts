@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IJMAPClient } from '../jmap/client-interface';
 import type { Mailbox } from '../jmap/types';
+import { wordStarts } from '../jmap/word-starts';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 
@@ -59,7 +60,7 @@ afterEach(() => {
 describe('api.email.query', () => {
   it('answers a page with the total, where it starts and whether more follow', async () => {
     const out = await query({ from: 'ada', limit: 2, position: 50 });
-    expect(asked()).toMatchObject({ mailboxId: undefined, accountId: undefined, limit: 2, position: 50, filter: { from: 'ada' } });
+    expect(asked()).toMatchObject({ mailboxId: undefined, accountId: undefined, limit: 2, position: 50, filter: wordStarts('ada', 'from') });
     expect(out).toMatchObject({ total: 137, position: 50, hasMore: true });
     expect(out.emails.map((m) => m.id)).toEqual(['m1', 'm2']);
     // Read state travels with each row.
@@ -100,7 +101,7 @@ describe('api.email.query', () => {
 
   it('filters by sender, recipient, subject, body and words', async () => {
     await query({ from: 'ada@example.org', to: 'bo', subject: 'offer', body: 'price', text: 'steel' });
-    expect(asked().filter).toEqual({ operator: 'AND', conditions: [{ text: 'steel' }, { from: 'ada@example.org' }, { to: 'bo' }, { subject: 'offer' }, { body: 'price' }] });
+    expect(asked().filter).toEqual({ operator: 'AND', conditions: [wordStarts('steel', 'text'), { from: 'ada@example.org' }, { to: 'bo' }, wordStarts('offer', 'subject'), wordStarts('price', 'body')] });
   });
 
   it('finds a recipient in To, Cc or Bcc', async () => {
@@ -115,6 +116,25 @@ describe('api.email.query', () => {
     await query({ after: '2026-01-01', before: '2026-12-31T23:00:00Z' });
     expect(asked().filter).toEqual({ operator: 'AND', conditions: [{ after: '2026-01-01T00:00:00.000Z' }, { before: '2026-12-31T23:00:00.000Z' }] });
     await expect(query({ after: 'last week' })).rejects.toThrow(/after must be a date/);
+  });
+
+  it('filters by relative olderThan and refuses bad values or mixing with after/before', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-03-31T12:00:00Z'));
+      const { useSettingsStore } = await import('@/stores/settings-store');
+      useSettingsStore.setState({ timeZone: 'UTC' } as never);
+      await query({ olderThan: { value: 1, unit: 'months' } });
+      expect(asked().filter).toEqual({ before: '2026-02-28T00:00:00.000Z' });
+      await expect(query({ olderThan: { value: 3, unit: 'months' }, before: '2026-01-01' }))
+        .rejects.toThrow(/olderThan cannot be combined with after or before/);
+      await expect(query({ olderThan: { value: 0, unit: 'months' } }))
+        .rejects.toThrow(/olderThan\.value/);
+      await expect(query({ olderThan: { value: 3, unit: 'centuries' } }))
+        .rejects.toThrow(/olderThan\.unit/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('filters by a tag or another keyword', async () => {

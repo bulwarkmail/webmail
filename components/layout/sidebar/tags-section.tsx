@@ -6,6 +6,7 @@ import { BellRinging, ChevronDown, ChevronUp, CursorText, Eye, EyeOff, Palette, 
 import { ContextMenu, ContextMenuCheckItem, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu } from "@/components/ui/context-menu";
 import { PromptDialog } from "@/components/ui/prompt-dialog";
 import { useConnectionState } from "@/hooks/use-connection-state";
+import { useOwnTags } from "@/hooks/use-account-tags";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { cn } from "@/lib/cn";
 import {
@@ -19,7 +20,8 @@ import { personalTagId, saveTagEdit } from "@/lib/rename-tag";
 import { useAuthStore } from "@/stores/auth-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { getKeywordVisibility, KEYWORD_PALETTE, KEYWORD_PALETTE_ROWS, type KeywordDefinition, type KeywordVisibility } from "@/stores/settings-keywords";
-import { useSettingsStore } from "@/stores/settings-store";
+import { tagPolicy } from "@/stores/tag-policy";
+import { updateOwnTag } from "@/stores/own-tags";
 import { toast } from "@/stores/toast-store";
 import { SidebarSectionHeader } from "@/components/layout/sidebar/section-header";
 import { ShowAllTagsRow, TagItem, type TagRenameHandlers } from "@/components/layout/sidebar/tags";
@@ -63,19 +65,19 @@ export function SidebarTagsSection({
   const tMailbox = useTranslations("mailbox_context_menu");
   // A tag's id, or null for the heading.
   const menu = useContextMenu<string | null>();
-  const locked = usePolicyStore((s) => s.isSettingLocked("emailKeywords"));
+  const locked = !usePolicyStore((policy) => tagPolicy(null, policy).allowed);
   const { offline } = useConnectionState();
   const client = useAuthStore((s) => s.client);
-  const emailKeywords = useSettingsStore((s) => s.emailKeywords);
-  const tag = emailKeywords.find((keyword) => keyword.id === menu.contextMenu.data);
-  const tagHasChildren = !!tag && hasChildKeywords(tag.id, emailKeywords);
+  const ownTags = useOwnTags();
+  const tag = ownTags.find((keyword) => keyword.id === menu.contextMenu.data);
+  const tagHasChildren = !!tag && hasChildKeywords(tag.id, ownTags);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const renamingTag = renamingId ? emailKeywords.find((keyword) => keyword.id === renamingId) ?? null : null;
+  const renamingTag = renamingId ? ownTags.find((keyword) => keyword.id === renamingId) ?? null : null;
 
   const validateRename = (target: KeywordDefinition, name: string): string | null => {
     const parentId = getParentKeywordId(target.id);
-    if (isKeywordNameTaken(emailKeywords, parentId, name, target.id)) return tKeywords("name_exists");
-    const nextId = personalTagId(client, parentId, name, emailKeywords.map((k) => k.id), target);
+    if (isKeywordNameTaken(ownTags, parentId, name, target.id)) return tKeywords("name_exists");
+    const nextId = personalTagId(client, parentId, name, ownTags.map((k) => k.id), target);
     if (nextId.length > MAX_KEYWORD_ID_LENGTH && nextId !== target.id) {
       return tKeywords("too_long", { max: MAX_KEYWORD_ID_LENGTH });
     }
@@ -84,10 +86,10 @@ export function SidebarTagsSection({
 
   const commitRename = async (target: KeywordDefinition, name: string): Promise<{ error: string | null; nextId: string }> => {
     const parentId = getParentKeywordId(target.id);
-    const nextId = personalTagId(client, parentId, name, emailKeywords.map((k) => k.id), target);
+    const nextId = personalTagId(client, parentId, name, ownTags.map((k) => k.id), target);
     const next: KeywordDefinition = { ...target, id: nextId, label: name };
     const result = await saveTagEdit(client, target.id, next);
-    if (result.migrationFailed) return { error: tKeywords("migration_error"), nextId: target.id };
+    if (!result.ok) return { error: tKeywords(result.migrationFailed ? "migration_error" : "too_many"), nextId: target.id };
     if (result.partialMigration || result.sweepFailed) toast.warning(tKeywords("migration_error"));
     if (result.filtersFailed) toast.warning(tKeywords("filters_migration_error"));
     return { error: null, nextId };
@@ -127,7 +129,7 @@ export function SidebarTagsSection({
             >
               <div className="p-2 space-y-1.5" role="group" aria-label={tKeywords("color_field")}>
                 {KEYWORD_PALETTE_ROWS.map((row, rowIndex) => (
-                  <div key={rowIndex} className="flex gap-1">
+                  <div key={rowIndex} data-menu-icon-row="" className="flex gap-1">
                     {row.map((colorKey) => (
                       <button
                         key={colorKey}
@@ -136,9 +138,9 @@ export function SidebarTagsSection({
                         aria-checked={tag.color === colorKey}
                         aria-label={colorKey}
                         data-testid={`tag-color-${colorKey}`}
-                        onClick={pick(() => useSettingsStore.getState().updateKeyword(tag.id, { color: colorKey }))}
+                        onClick={pick(() => updateOwnTag(tag.id, { color: colorKey }))}
                         className={cn(
-                          "w-5 h-5 rounded-full transition-transform hover:scale-110 focus-visible:outline-hidden",
+                          "w-5 h-5 rounded-full transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           KEYWORD_PALETTE[colorKey].dot,
                           tag.color === colorKey && "ring-2 ring-offset-1 ring-offset-background ring-foreground",
                         )}
@@ -157,7 +159,7 @@ export function SidebarTagsSection({
                 label={tKeywords(`visibility.${value}`)}
                 checked={getKeywordVisibility(tag) === value}
                 disabled={locked}
-                onClick={pick(() => useSettingsStore.getState().updateKeyword(tag.id, { visibility: value }))}
+                onClick={pick(() => updateOwnTag(tag.id, { visibility: value }))}
                 testId={`tag-visibility-${value}`}
               />
             ))}

@@ -4,14 +4,14 @@ import { findServerById, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { idTokenCookieName, storeIdToken } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import {
-  buildOAuthParams,
+  buildOAuthRequest,
   defaultClientOptions,
   getRequiredConfig,
-  getTokenEndpoint,
+  getTokenMetadata,
   DEFAULT_CLIENT_ID,
 } from '@/lib/oauth/token-exchange';
 import {
@@ -21,10 +21,13 @@ import {
   refreshTokenServerCookieName,
 } from '@/lib/oauth/tokens';
 import { customUpstreamCookieName, readCustomUpstream, writeCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
-import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { loggableError, readRefusal, type Refusal } from '@/lib/oauth/answer-summary';
+import type { OAuthRequest } from '@/lib/oauth/client-auth';
+import type { OAuthMetadata } from '@/lib/oauth/discovery';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
-import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
 /**
  * Renewing a slot's access token with the refresh token in its cookie. The
@@ -44,8 +47,8 @@ export interface IssuedTokens {
 export type Redemption =
   /** Discovery or the token endpoint out of reach: an outage, not a sign-out. */
   | { kind: 'unreachable'; message: string }
-  /** The token endpoint answered with an error: its OAuth `error` code, never the body. */
-  | { kind: 'refused'; status: number; error: string | null }
+  /** The token endpoint answered with an error. */
+  | { kind: 'refused'; refusal: Refusal }
   | { kind: 'issued'; tokens: IssuedTokens };
 
 /**
@@ -69,7 +72,7 @@ export function cacheAccessToken(
   const value = encodeCachedAccessToken(accessToken, expiresIn);
   if (!value || !fitsSetCookieBudget([...otherCookieValues, value])) {
     // Drop any stale entry rather than leaving a mismatch.
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
     return null;
   }
   // The value carries its own expiry, so a session cookie needs no maxAge.
@@ -156,26 +159,29 @@ async function redeem(refreshToken: string, serverId: string | null, upstream: C
   // which works without a configured OAuth client by falling back to the
   // default client id - refreshing must fall back the same way (#873).
   let response: Response;
+  let request: OAuthRequest;
+  let metadata: OAuthMetadata;
   try {
     const options = upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID };
-    const tokenEndpoint = await getTokenEndpoint(serverId, options);
+    metadata = await getTokenMetadata(serverId, options);
     const { discoveryUrl } = getRequiredConfig(serverId, options);
-    const params = buildOAuthParams({
+    request = buildOAuthRequest({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
-    }, serverId, await defaultClientOptions(serverId, upstream));
-    response = await observeUpstream('oauth', () => fetchProviderEndpoint(tokenEndpoint, {
+    }, metadata, serverId, await defaultClientOptions(serverId, upstream));
+    const { headers, body } = request;
+    response = await observeUpstream('oauth', () => fetchProviderEndpoint(metadata.token_endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
-      // Never follow a redirect with the refresh token in the body: the
+      headers,
+      body,
+      // Never follow a redirect with the refresh token and client secret: the
       // endpoint was validated, its redirect target was not.
       redirect: 'error',
     }, { discoveryUrl, upstream }));
   } catch (error) {
     return { kind: 'unreachable', message: loggableError(error) };
   }
-  if (!response.ok) return { kind: 'refused', status: response.status, error: oauthErrorCode(await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => '')) };
+  if (!response.ok) return { kind: 'refused', refusal: await readRefusal(response, request) };
   const answer = await readJsonCapped<IssuedTokens>(response, OAUTH_ANSWER_MAX_BYTES)
     .then((tokens) => ({ tokens }), (error: unknown) => ({ error }));
   if ('tokens' in answer) return { kind: 'issued', tokens: answer.tokens };
@@ -300,7 +306,7 @@ export function storeRenewedTokens(
     // Written again with the token's lifetime, so neither runs out before it.
     const serverCookie = refreshTokenServerCookieName(slot);
     if (server.serverId) cookieStore.set(serverCookie, server.serverId, options);
-    else if (cookieStore.get(serverCookie)) cookieStore.delete(serverCookie);
+    else if (cookieStore.get(serverCookie)) deleteCookie(cookieStore, serverCookie);
     if (server.upstream) writeCustomUpstream(cookieStore, slot, server.upstream, remember);
   }
 
@@ -311,5 +317,6 @@ export function storeRenewedTokens(
   if (typeof tokens.id_token === 'string' && cookieStore.get(idTokenCookieName(slot))) {
     storeIdToken(cookieStore, slot, tokens.id_token, basePath, [tokens.refresh_token, cachedAccessToken], remember);
   }
+  makeRoomForTokens(cookieStore, slot, [tokens.refresh_token, cachedAccessToken]);
   return { accessToken: tokens.access_token, expiresIn };
 }

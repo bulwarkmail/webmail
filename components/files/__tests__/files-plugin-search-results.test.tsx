@@ -39,6 +39,7 @@ const onOpenRecent = vi.fn();
 function renderBrowser() {
   const client = {
     listAllFileNodesAcrossAccounts: vi.fn(async () => []),
+    searchFileContents: async () => ({ ids: [], hasMore: false, supported: true, failed: false }),
     getFilesAccountId: () => 'acc-1',
     getSharedAccounts: () => [
       { id: 'acc-1', name: 'me', isPrimary: true, capabilities: { ...NONE, mail: true, filenode: true } },

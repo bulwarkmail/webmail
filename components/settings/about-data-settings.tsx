@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { ownTags } from '@/stores/own-tags';
+import { restoreImportedTags } from '@/stores/own-tags-sync';
 import { useSettingsStore } from '@/stores/settings-store';
 import { downloadBlob } from '@/lib/download-blob';
 import { useConfig } from '@/hooks/use-config';
@@ -161,7 +163,8 @@ export function AboutDataSettings() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { isFeatureEnabled, isSettingLocked, isSettingHidden } = usePolicyStore();
   const handleExport = () => {
-    const settingsJson = exportSettings();
+    // The tags as they show now: the account's, when it keeps them.
+    const settingsJson = JSON.stringify({ ...JSON.parse(exportSettings()), emailKeywords: ownTags() }, null, 2);
     downloadBlob(new Blob([settingsJson], { type: 'application/json' }), `webmail-settings-${new Date().toISOString().split('T')[0]}.json`);
   };
 
@@ -178,6 +181,7 @@ export function AboutDataSettings() {
       const json = event.target?.result as string;
       const success = importSettings(json);
       if (success) {
+        restoreImportedTags();
         toast.success(tSettings('import_success'));
       } else {
         toast.error(tSettings('import_error'));

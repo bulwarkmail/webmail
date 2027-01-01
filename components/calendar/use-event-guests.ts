@@ -16,6 +16,7 @@ import { eventAttachments } from "@/lib/calendar-attachments";
 import { attachmentAccount, useEventAttachmentDownload, type PendingAttachment } from "./event-attachments";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import type { useEventCalendar } from "@/components/calendar/use-event-fields";
+import { calendarAddressKey } from "@/lib/calendar-address";
 
 export function useEventPermissions(
   { event, calendars, currentUserEmails, isSubscriptionCalendar }: ReturnType<typeof editorProps>,
@@ -97,9 +98,9 @@ export function useEventGuests(
     // A copy is the user's own event: everyone else is invited, its old
     // organizer too, and the user isn't a guest of it.
     if (!event) {
-      const mine = new Set(currentUserEmails.map((e) => e.toLowerCase()));
+      const mine = new Set(currentUserEmails.map(calendarAddressKey));
       return existingParticipants.reduce<EditorAttendee[]>((acc, p) => {
-        const key = p.email.trim().toLowerCase();
+        const key = calendarAddressKey(p.email);
         if (!key || mine.has(key)) return acc;
         mine.add(key);
         const kind = seed.participants?.[p.id]?.kind;
@@ -117,12 +118,12 @@ export function useEventGuests(
     const excluded = new Set<string>();
     const organizerAddress = (event && eventOrganizer(event)?.email) || (userIsOrganizer ? currentUserEmails[0] : '');
     if (organizerAddress) {
-      excluded.add(organizerAddress.toLowerCase());
+      excluded.add(calendarAddressKey(organizerAddress));
     }
     return existingParticipants
       .filter(p => !p.isOrganizer)
       .reduce<EditorAttendee[]>((acc, p) => {
-        const key = p.email.trim().toLowerCase();
+        const key = calendarAddressKey(p.email);
         if (!key || excluded.has(key)) return acc;
         excluded.add(key);
         const kind = seed.participants?.[p.id]?.kind;
@@ -143,7 +144,7 @@ export function useEventGuests(
   const calendarOwner = useAccountOwner(authClient, targetShared ? targetCalendar?.accountId ?? null : null, targetCalendar?.accountName);
   const ownerOrganizer = useMemo<OrganizerOnBehalf | null>(() => {
     if (!targetShared || !calendarOwner) return null;
-    const mine = new Set(currentUserEmails.map((e) => e.trim().toLowerCase()));
+    const mine = new Set(currentUserEmails.map(calendarAddressKey));
     // A person's own calendar seen through a share of their own: nothing to choose.
     if (!calendarOwner.isGroup && calendarOwner.emails.some((e) => mine.has(e))) return null;
     const delegate = currentUserEmails[0]?.trim();
@@ -166,7 +167,7 @@ export function useEventGuests(
   const organizerOnBehalf = useMemo<OrganizerOnBehalf | undefined>(() => {
     if (!ownerOrganizer) return undefined;
     if (!eventHasOrganizer) return ownerOrganizer;
-    const current = eventOrganizer(event!)?.email.trim().toLowerCase();
+    const current = calendarAddressKey(eventOrganizer(event!)?.email);
     return current && calendarOwner?.emails.includes(current) ? { ...ownerOrganizer, email: eventOrganizer(event!)!.email } : undefined;
   }, [ownerOrganizer, eventHasOrganizer, event, calendarOwner]);
   const participantInputRef = useRef<ParticipantInputHandle>(null);

@@ -16,6 +16,7 @@ const NEWSLETTER: FilterRule = {
 const FORWARD = { enabled: true, to: 'me@example.org', keepCopy: true };
 
 const script = generateScript([NEWSLETTER], undefined, { includeVacation: true, vacationForward: FORWARD });
+const unmarked = (content: string) => content.replace('"externalRulesChecked":true,', '');
 const REDIRECT = 'redirect :copy "other@example.net";';
 
 /** The rows a script has beside Bulwark's own, as they are written back. */
@@ -52,13 +53,15 @@ describe('blocks under the metadata', () => {
 
   it('shows a rule block that does something else than its rule', () => {
     const changed = script.replace('addflag "\\\\Seen";', `addflag "\\\\Seen";\n    ${REDIRECT}`);
-    expect(otherBlocks(changed)).toHaveLength(1);
-    expect(savedAgain(changed)).toContain(REDIRECT);
+    expect(parseScript(changed).isOpaque).toBe(true);
+    expect(otherBlocks(unmarked(changed))).toHaveLength(1);
+    expect(savedAgain(unmarked(changed))).toContain(REDIRECT);
   });
 
   it('shows a rule block that tests something else than its rule', () => {
     const changed = script.replace('header :contains "From" "news@"', 'true');
-    expect(otherBlocks(changed)).toHaveLength(1);
+    expect(parseScript(changed).isOpaque).toBe(true);
+    expect(otherBlocks(unmarked(changed))).toHaveLength(1);
   });
 
   it.each([
@@ -68,7 +71,8 @@ describe('blocks under the metadata', () => {
     const own = generateScript([{ ...NEWSLETTER, actions: [{ ...action }] }], undefined, { extensions: ['mailboxid'] });
     const changed = own.replace(/\{\n[^}]*\n\}/, `{\n    ${body}\n}`);
     expect(changed).not.toBe(own);
-    expect(otherBlocks(changed)).toHaveLength(1);
+    expect(parseScript(changed).isOpaque).toBe(true);
+    expect(otherBlocks(unmarked(changed))).toHaveLength(1);
   });
 
   it('shows a test that was widened inside "any of"', () => {
@@ -78,12 +82,14 @@ describe('blocks under the metadata', () => {
     ] }]);
     const changed = own.replace(':contains "From" "billing, true"', ':contains "From" "billing", true');
     expect(changed).not.toBe(own);
-    expect(otherBlocks(changed)).toHaveLength(1);
+    expect(parseScript(changed).isOpaque).toBe(true);
+    expect(otherBlocks(unmarked(changed))).toHaveLength(1);
   });
 
   it('shows the spam test added to "any of", which widens the rule', () => {
     const changed = script.replace('header :contains "From" "news@"', 'anyof(header :contains "From" "news@", not spamtest :percent :value "ge" :comparator "i;ascii-numeric" "50")');
-    expect(otherBlocks(changed)).toHaveLength(1);
+    expect(parseScript(changed).isOpaque).toBe(true);
+    expect(otherBlocks(unmarked(changed))).toHaveLength(1);
   });
 
   it.each([
@@ -91,13 +97,16 @@ describe('blocks under the metadata', () => {
   ])('shows %s than the rule has', (_what, written, changed) => {
     const own = generateScript([{ ...NEWSLETTER, conditions: [{ field: 'from', comparator: 'matches', value: '\\*@acme' }] }]);
     expect(own).toContain(written);
-    expect(otherBlocks(own.replace(written, changed))).toHaveLength(1);
+    const edited = own.replace(written, changed);
+    expect(parseScript(edited).isOpaque).toBe(true);
+    expect(otherBlocks(unmarked(edited))).toHaveLength(1);
   });
 
   it('reads "starts with" as 1.22.4 and 1.25.2 wrote it', () => {
-    const own = generateScript([{ ...NEWSLETTER, conditions: [{ field: 'subject', comparator: 'starts_with', value: '[x]?' }] }]);
+    const own = unmarked(generateScript([{ ...NEWSLETTER, conditions: [{ field: 'subject', comparator: 'starts_with', value: '[x]?' }] }]));
     const old = own.replace('"[x]\\\\?*"', '"[x]?*"');
     expect(old).not.toBe(own);
+    expect(parseScript(old).isOpaque).toBe(false);
     expect(otherBlocks(old)).toEqual([]);
   });
 

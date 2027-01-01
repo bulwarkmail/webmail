@@ -38,6 +38,27 @@ describe('a new server row', () => {
   });
 });
 
+describe('a stored client secret', () => {
+  it('has to be entered again once the client or its provider is another', () => {
+    const onChange = vi.fn();
+    const saved: JmapServerEntry[] = [{ id: 'own', label: 'Own', url: 'https://mail.example.org', oauth: { clientId: 'webmail', hasClientSecret: true } }];
+    render(<JmapServersSection value={saved} onChange={onChange} onRevert={vi.fn()} />);
+    const again = () => screen.queryByText(/enter the secret again/i);
+    const issuer = screen.getByLabelText('OAuth Issuer URL');
+    expect(again()).toBeNull();
+    fireEvent.change(issuer, { target: { value: 'https://login.example' } });
+    expect(again()).toBeInTheDocument();
+    expect(screen.getByLabelText('OAuth Client Secret')).toHaveAccessibleDescription(/enter the secret again/i);
+    // Back to the client it was saved with.
+    fireEvent.change(issuer, { target: { value: '' } });
+    expect(again()).toBeNull();
+    fireEvent.change(issuer, { target: { value: 'https://login.example' } });
+    fireEvent.change(screen.getByLabelText('OAuth Client Secret'), { target: { value: 'new' } });
+    expect(again()).toBeNull();
+    expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ oauth: { clientId: 'webmail', issuerUrl: 'https://login.example', clientSecret: 'new' } })]);
+  });
+});
+
 describe('the admin access switch in the server list', () => {
   const servers: JmapServerEntry[] = [
     { id: 'own', label: 'Own', url: 'https://mail.example.org', adminAccess: true },

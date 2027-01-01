@@ -65,6 +65,28 @@ describe('api.calendar.respond', () => {
     expect(store.rsvpEvent).toHaveBeenCalledWith(client, 'e-new', 'p2', 'accepted', { imip: 'mailto:alice@example.org' });
   });
 
+  it('ignores the copy and default calendar of another login before and after import', async () => {
+    Object.assign(client, { takeOverInvitation: async () => null });
+    const other = { ...parsed, id: 'other::e1', localAccountId: 'other' };
+    const mine = { ...parsed, id: 'mine::e1', localAccountId: 'mine' };
+    useAuthStore.setState({ activeAccountId: 'mine' });
+    const importEvents = vi.fn(async () => {
+      useCalendarStore.setState({ events: [other, mine] } as never);
+      return 1;
+    });
+    useCalendarStore.setState({
+      calendars: [{ id: 'other::cal', localAccountId: 'other', isDefault: true }, { id: 'mine::cal', localAccountId: 'mine' }],
+      events: [other], importEvents,
+    } as never);
+    try {
+      await call(makePlugin('calendar-accounts', ['calendar:respond']), 'calendar.respond', 'inv', 'accepted');
+      expect(importEvents).toHaveBeenCalledWith(client, [parsed], 'mine::cal', { throwIfNoneImported: true });
+      expect(store.rsvpEvent).toHaveBeenCalledWith(client, 'mine::e1', 'p2', 'accepted', { imip: 'mailto:alice@example.org' });
+    } finally {
+      useAuthStore.setState({ activeAccountId: null });
+    }
+  });
+
   it('refuses an event the user organises, a message that asks no answer, and while invitations are off', async () => {
     // The user's own invitation, sent from their own address.
     vi.mocked(client.getEmail).mockResolvedValueOnce({ ...invitation, from: [{ email: 'bob@example.org', name: 'Bob' }] } as never);

@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { ExternalLink, FitWidth, Printer, Search, ZoomIn, ZoomOut } from "@/components/icons";
+import { Download, ExternalLink, FitWidth, Printer, Search, ZoomIn, ZoomOut } from "@/components/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { PreviewShell, useBackdropClose, type PreviewAction, type PreviewLayer, type PreviewNeighbours } from "@/components/files/preview-shell";
 import { PdfController } from "@/components/files/pdf-controller";
@@ -234,7 +234,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
   // Back closes the preview instead of leaving Files.
   useCloseOnBack({ onBack: onClose, active: layer !== "pane" || nested === true });
-  const closeFromBackdrop = useBackdropClose(layer === "pane" ? noClose : onClose);
+  const closeFromBackdrop = useBackdropClose(layer === "pane" || layer === "area" ? noClose : onClose);
 
   const fileType = resolvedFileType;
   // The browser's own tab for it has no watermark, prints, and has its links on.
@@ -434,6 +434,14 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
   };
 
   const loaded = !loading && !error;
+  // Download is offered once: here in the note, else in the header.
+  const noPreview = loaded && fileType === "unsupported";
+  const showNoPreview = () => {
+    setResolvedFileType("unsupported");
+    setObjectUrl(null);
+    setNewTabBlob(null);
+    setImageBlob(null);
+  };
   const showsPdf = loaded && fileType === "pdf" && !!pdfBlob;
   const pdfReady = showsPdf && pdfState.status === "ready";
   // A PDF that waits for its password prints as an empty page.
@@ -457,7 +465,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
     { id: "zoom-in", label: t("zoom_in"), icon: ZoomIn, onClick: () => pdf.zoom(1) },
     { id: "search", label: tCommon("search"), icon: Search, onClick: () => pdf.openSearch(), apart: true },
   ] : [];
-  const inPane = layer === "pane";
+  const inPane = layer === "pane" || layer === "area";
   // In a tab the file has the whole of it; over the page it is a sheet on the dimmed page.
   const sheet = inPane ? "h-full w-full overflow-auto bg-background p-6" : "max-h-full w-full max-w-4xl overflow-auto rounded-lg bg-background p-6";
   const note = inPane ? "w-full max-w-lg p-8" : "w-full max-w-lg rounded-lg bg-background p-8";
@@ -466,7 +474,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
     <PreviewShell
       name={emlSubject ?? name}
       onClose={onClose}
-      onDownload={downloadsOff ? undefined : download}
+      onDownload={downloadsOff || noPreview ? undefined : download}
       neighbours={neighbours}
       source={source}
       layer={layer}
@@ -509,10 +517,16 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
           </pre>
         )}
 
-        {!loading && !error && fileType === "unsupported" && (
+        {noPreview && (
           <div className={cn(note, "text-center")} onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-medium break-all" dir="auto">{name}</p>
             <p className="mt-3 text-sm text-muted-foreground">{tUx("no_preview")}</p>
+            {!downloadsOff && (
+              <Button size="sm" className="mt-4 gap-1.5" onClick={download}>
+                <Download className="w-4 h-4" />
+                {t("download")}
+              </Button>
+            )}
           </div>
         )}
 
@@ -531,7 +545,7 @@ export function FilePreviewModal({ name, onClose, onDownload, getFileContent, fi
 
         {!loading && !error && fileType === "image" && objectUrl && (
           <div className="absolute inset-0" {...noMediaSavingProps(downloadsOff)}>
-            <ZoomableImage src={objectUrl} alt={name} onBackgroundClick={closeFromBackdrop} />
+            <ZoomableImage src={objectUrl} alt={name} onBackgroundClick={closeFromBackdrop} onBroken={showNoPreview} />
           </div>
         )}
 

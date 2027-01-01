@@ -6,11 +6,12 @@ import {
   refreshTokenCookieName,
   refreshTokenServerCookieName,
   accessTokenCookieName,
+  cachedAccessTokenExpiry,
   decodeCachedAccessToken,
 } from '@/lib/oauth/tokens';
 import {
   exchangeCodeForTokens,
-  buildOAuthParams,
+  buildOAuthRequest,
   getMetadata,
   getRequiredConfig,
   defaultClientOptions,
@@ -21,14 +22,17 @@ import { pickRequestHost } from '@/lib/admin/domain-branding';
 import { loginServerOfHost } from '@/lib/admin/login-server';
 import { hasSingleSignInServer, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { callbackIssuerAccepted, type OAuthMetadata } from '@/lib/oauth/discovery';
-import { answerFields, loggableError } from '@/lib/oauth/answer-summary';
+import { answerFields, loggableError, readRefusal } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deletionsThatFit } from '@/lib/oauth/set-cookie-budget';
 import {
   buildEndSessionUrl,
   clearIdToken,
   getPostLogoutRedirectUri,
+  ID_TOKEN_COOKIE,
   idTokenCookieName,
+  idTokenCookiePath,
   isEndSessionEnabled,
   isRevokeOnSignOutEnabled,
   storeIdToken,
@@ -46,11 +50,12 @@ import {
   maxSessionHoursFor,
   readIdTokenStamp,
   readSignInStamp,
+  signInStampCookieName,
   SESSION_TOO_OLD,
   tokenSignedInAt,
   writeSignInStamp,
 } from '@/lib/auth/session-age';
-import { clearStalwartAuthContextInStore, readStalwartAuthContextFromStore, wopiSignInOf } from '@/lib/stalwart/auth-context';
+import { clearStalwartAuthContextInStore, makeRoomForTokens, readStalwartAuthContextFromStore, wopiSignInOf } from '@/lib/stalwart/auth-context';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
@@ -58,6 +63,7 @@ import { revokeWopiTokens } from '@/lib/wopi/revocation';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import {
   clearCustomUpstream,
+  customUpstreamCookieName,
   readCustomUpstream,
   resolveCustomUpstream,
   writeCustomUpstream,
@@ -83,27 +89,30 @@ function getSlot(request: NextRequest): number {
 // not hold it up for long.
 const REVOCATION_TIMEOUT_MS = 3000;
 
+/** What a provider answers to a renewal when waiting doesn't help: the grant is gone, or the user has to sign in there again (OpenID Connect Core section 3.1.2.6). */
+const NEEDS_NEW_SIGN_IN: ReadonlySet<string> = new Set(['invalid_grant', 'interaction_required', 'login_required', 'consent_required']);
+
 async function revokeRefreshToken(token: string, serverId: string | null, metadata: OAuthMetadata | null, upstream: CustomUpstream | null): Promise<void> {
   const revocationEndpoint = metadata?.revocation_endpoint;
   if (!revocationEndpoint) return;
-  const params = buildOAuthParams({
+  const request = buildOAuthRequest({
     token,
     token_type_hint: 'refresh_token',
-  }, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
+  }, metadata, serverId, await defaultClientOptions(serverId, upstream).catch(() => ({ fallbackClientId: DEFAULT_CLIENT_ID })));
 
   try {
     const { discoveryUrl } = getRequiredConfig(serverId, upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID });
-    // Never follow a redirect with the refresh token and client secret in
-    // the body: the endpoint was validated, its redirect target was not.
+    // Never follow a redirect with the refresh token and client secret: the
+    // endpoint was validated, its redirect target was not.
     const revocationResponse = await observeUpstream('oauth', () => fetchProviderEndpoint(revocationEndpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
+      headers: request.headers,
+      body: request.body,
       signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
       redirect: 'error',
     }, { discoveryUrl, upstream }));
     if (!revocationResponse.ok) {
-      logger.warn('Token revocation returned error', { status: revocationResponse.status });
+      logger.warn('Token revocation returned error', { ...await readRefusal(revocationResponse, request) });
     }
   } catch (err) {
     logger.error('Token revocation network error', { error: loggableError(err) });
@@ -229,9 +238,10 @@ export const POST = noStore(async function POST(request: NextRequest) {
     if (serverId) {
       cookieStore.set(serverCookieName, serverId, getCookieOptions());
     } else if (cookieStore.get(serverCookieName)) {
-      cookieStore.delete(serverCookieName);
+      deleteCookie(cookieStore, serverCookieName);
     }
     if (customUpstream) writeCustomUpstream(cookieStore, slot, customUpstream, remember);
+    makeRoomForTokens(cookieStore, slot, [tokens.refresh_token, cachedAccessToken, serverId, aside]);
 
     return response;
   } catch (error) {
@@ -254,7 +264,7 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     const remember = request.nextUrl.searchParams.get('remember') !== 'false';
 
     if (!refreshToken) {
-      cookieStore.delete(accessTokenCookieName(slot));
+      deleteCookie(cookieStore, accessTokenCookieName(slot));
       return NextResponse.json({ error: 'No refresh token' }, { status: 401 });
     }
 
@@ -358,16 +368,19 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
     }
 
     if (redemption.kind === 'refused') {
-      const { status, error } = redemption;
-      // The OAuth error code only: the body can repeat what was sent.
-      logger.error('Token refresh failed', { status, ...(error ? { error } : {}) });
+      const { status, error } = redemption.refusal;
+      logger.error('Token refresh failed', { ...redemption.refusal });
       // Drop the refresh token only when the server definitively rejected it
       // (invalid/expired/revoked grant). A 5xx or 429 is an outage - keeping
-      // the cookie lets the session resume once the server is back.
-      if (status === 400 || status === 401 || status === 403) {
-        cookieStore.delete(cookieName);
-        cookieStore.delete(refreshTokenServerCookieName(slot));
-        cookieStore.delete(accessTokenCookieName(slot));
+      // the cookie lets the session resume once the server is back. So does
+      // any refusal that doesn't ask for a new sign-in while the last access
+      // token hasn't expired: a provider that takes no early renewal (#552)
+      // takes a later one.
+      const early = !NEEDS_NEW_SIGN_IN.has(error ?? '') && cachedAccessTokenExpiry(cookieStore.get(accessTokenCookieName(slot))?.value) * 1000 > Date.now();
+      if (!early && (status === 400 || status === 401 || status === 403)) {
+        deleteCookie(cookieStore, cookieName);
+        deleteCookie(cookieStore, refreshTokenServerCookieName(slot));
+        deleteCookie(cookieStore, accessTokenCookieName(slot));
         clearCustomUpstream(cookieStore, slot);
         clearIdToken(cookieStore, slot, request.nextUrl.basePath);
         // Only invalid_grant says the login itself is over. invalid_client, or
@@ -469,7 +482,7 @@ async function signOutSlot(
   // cookies can't say which one that was, nothing is sent anywhere and the
   // cookies are just cleared.
   const idToken = cookieStore.get(idTokenCookieName(slot))?.value;
-  const withoutRefreshToken = refreshToken ? null : await endSessionServer(cookieStore, slot, idToken);
+  const withoutRefreshToken = refreshToken || !endSession ? null : await endSessionServer(cookieStore, slot, idToken);
   const bound = refreshToken ? await refreshTokenServer(cookieStore, slot, refreshToken) : withoutRefreshToken;
   const serverId = bound?.serverId ?? null;
   const upstream = bound?.upstream ?? null;
@@ -492,7 +505,7 @@ async function signOutSlot(
   // cleared - signing out of every slot would otherwise answer with a
   // Set-Cookie header per slot and cookie, too large for some proxies.
   for (const name of [cookieName, refreshTokenServerCookieName(slot), accessTokenCookieName(slot)]) {
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
   }
   clearSignInStamp(cookieStore, slot);
   clearCustomUpstream(cookieStore, slot);
@@ -517,11 +530,23 @@ export const DELETE = noStore(async function DELETE(request: NextRequest) {
       // caller names the slot whose provider should be signed out, if any.
       const endSessionSlot = parseSlot(params.get('end_session_slot'));
       const slots = Array.from({ length: MAX_ACCOUNT_SLOTS }, (_, i) => i);
+      // One answer holds only so many deletions. The refresh tokens go first,
+      // each revoked in the request that deletes it; the rest is left as it
+      // is for the request `more` asks the page for.
+      const { names, more } = deletionsThatFit(
+        cookieStore,
+        [refreshTokenCookieName, accessTokenCookieName, idTokenCookieName, refreshTokenServerCookieName, customUpstreamCookieName, signInStampCookieName],
+        { pathOf: (name) => (name.startsWith(ID_TOKEN_COOKIE) ? idTokenCookiePath(basePath) : '/') },
+      );
+      const part = {
+        get: (name: string) => cookieStore.get(name),
+        set: (name: string, value: string, options?: object) => { if (names.has(name)) cookieStore.set(name, value, options); },
+      } as unknown as CookieStore;
       const urls = await Promise.all(
-        slots.map((i) => signOutSlot(cookieStore, i, basePath, i === endSessionSlot, boundHost)),
+        slots.map((i) => signOutSlot(part, i, basePath, i === endSessionSlot, boundHost, names.has(refreshTokenCookieName(i)))),
       );
       const endSessionUrl = endSessionSlot === null ? null : urls[endSessionSlot];
-      return NextResponse.json({ ok: true, ...(endSessionUrl && { end_session_url: endSessionUrl }) });
+      return NextResponse.json({ ok: true, ...(more && { more }), ...(endSessionUrl && { end_session_url: endSessionUrl }) });
     }
 
     const endSessionUrl = await signOutSlot(cookieStore, getSlot(request), basePath, params.get('end_session') === 'true', boundHost, params.get('revoke') !== 'false');

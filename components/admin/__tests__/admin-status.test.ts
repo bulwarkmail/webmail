@@ -222,6 +222,13 @@ describe('what needs the admin', () => {
     expect(adminAttention(status({ unsafeNode: null }), t)).toEqual([]);
   });
 
+  it('says on Updates that an update left the old compiled code in place', () => {
+    const [notice] = adminAttention(status({ mixedBuild: { running: '1.25.2', installed: '1.26.2' } }), t);
+    expect(notice.page).toBe('version');
+    expect(notice.body).toContain('still runs 1.25.2');
+    expect(notice.body).toContain('files of 1.26.2');
+  });
+
   it('puts a licence problem on the Licence page', () => {
     expect(adminAttention(status({ licence: { ...state({ over: 13 }), invalid: false } }), t))
       .toEqual([{ page: 'license', body: 'Licence: 13 users more than licensed. Nothing is switched off.' }]);

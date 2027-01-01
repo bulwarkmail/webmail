@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ZoomIn, ZoomOut, RotateCw, Maximize2 } from "@/components/icons";
+import { useIsTabInFront, useOwnsKeyboard } from "@/hooks/use-pane-context";
 import { cn } from "@/lib/cn";
 
 const MAX_SCALE = 10;
@@ -24,13 +25,15 @@ interface ZoomableImageProps {
   alt: string;
   /** A click or tap that lands outside the image, e.g. to close the viewer. */
   onBackgroundClick?: () => void;
+  /** The browser can't show this picture (a TIFF outside Safari, a broken file). */
+  onBroken?: () => void;
 }
 
 /**
  * An image that fits its box and can be zoomed (wheel, pinch, double-click,
  * buttons, + / - / 0), panned by dragging while zoomed, and rotated (r).
  */
-export function ZoomableImage({ src, alt, onBackgroundClick }: ZoomableImageProps) {
+export function ZoomableImage({ src, alt, onBackgroundClick, onBroken }: ZoomableImageProps) {
   const t = useTranslations("files");
   const boxRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -222,8 +225,14 @@ export function ZoomableImage({ src, alt, onBackgroundClick }: ZoomableImageProp
     setView(FIT);
   }, []);
 
+  const ownsKeyboard = useOwnsKeyboard();
+  const inFront = useIsTabInFront();
+  const keysHere = ownsKeyboard && inFront;
   useEffect(() => {
+    if (!keysHere) return;
     const onKey = (e: KeyboardEvent) => {
+      const frame = boxRef.current?.closest('[role="dialog"], [data-preview-area]');
+      if (frame && e.target instanceof Element && e.target !== document.body && !frame.contains(e.target)) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -245,7 +254,7 @@ export function ZoomableImage({ src, alt, onBackgroundClick }: ZoomableImageProp
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [zoomBy, resetView, rotate]);
+  }, [keysHere, zoomBy, resetView, rotate]);
 
   // Keep the view inside the box when the window or rotation changes.
   useEffect(() => {
@@ -276,6 +285,7 @@ export function ZoomableImage({ src, alt, onBackgroundClick }: ZoomableImageProp
         src={src}
         alt={alt}
         draggable={false}
+        onError={onBroken}
         onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
         className={cn(
           "absolute left-1/2 top-1/2 max-w-none",

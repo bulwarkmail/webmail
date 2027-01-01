@@ -11,8 +11,9 @@ import { call, sendBatch } from './batch';
 import { BlobTransfers } from './blobs';
 import type { JmapTransport, RequestOptions } from './transport';
 import { answerAt, resultOf } from './calls';
-import { CredentialsRefusedError, RateLimitError } from './errors';
+import { CredentialsRefusedError, LoginTurnedAwayError, RateLimitError } from './errors';
 import { isNetworkFailure, OfflineUnavailableError } from './interceptor';
+import { askerOf, markAnswer } from './origin';
 import { CONCURRENT_REQUEST_RETRY_DELAYS_MS, isConcurrentRequestRefusal } from './server-quirks';
 import { isUnsupportedStalwart, STALWART_TOO_OLD } from './server-floor';
 import { PushConnection } from './push';
@@ -192,7 +193,8 @@ export class JmapCore extends PushConnection {
         }
         const explained = await this.hooks.sessionError?.(sessionResponse);
         if (explained) throw explained;
-        throw new Error(`Failed to get session: ${sessionResponse.status}`);
+        const failed = `Failed to get session: ${sessionResponse.status}`;
+        throw this.accessRefused ? new LoginTurnedAwayError(failed) : new Error(failed);
       }
 
       const session = await sessionResponse.json();
@@ -360,8 +362,10 @@ export class JmapCore extends PushConnection {
     const interceptor = this.hooks.interceptor?.() ?? null;
     const prepared = interceptor?.prepare?.(this, methodCalls) ?? { calls: methodCalls };
     const plan = prepared instanceof Promise ? await prepared : prepared;
+    const asked = methodCalls;
+    const asker = askerOf(this);
     methodCalls = plan.calls;
-    const asAsked = (response: JmapResponse) => (plan.restore ? plan.restore(response) : response);
+    const asAsked = (response: JmapResponse) => markAnswer(asker, asked, plan.restore ? plan.restore(response) : response);
     if (this.offlineOnly || opts?.deviceOnly || plan.localOnly || interceptor?.bypassNetwork(this)) {
       const local = interceptor && !opts?.networkOnly ? await interceptor.answer(this, methodCalls, { networkFailed: false }) : null;
       if (local) {
@@ -446,7 +450,8 @@ export class JmapCore extends PushConnection {
         this.hooks.log?.('error', 'Request failed:', response.status, responseText);
         // The status only: the answer may quote what was sent.
         if (!UNREPORTED_STATUSES.has(response.status)) this.hooks.reportFailure?.({ status: response.status });
-        const failure = new Error(`Request failed: ${response.status} - ${responseText.substring(0, 200)}`);
+        const failure = new Error(`Request failed: ${response.status} - ${responseText.substring(0, 200)}`) as Error & { httpStatus?: number };
+        failure.httpStatus = response.status;
         // A proxy in front of a server that's down: to the app, the same as no network.
         if (GATEWAY_STATUSES.has(response.status)) failure.name = 'GatewayError';
         throw failure;

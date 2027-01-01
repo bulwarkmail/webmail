@@ -8,6 +8,7 @@ import {
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { IS_LITE } from '@/lib/lite';
 import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
@@ -17,11 +18,11 @@ import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { broadcastSignOut, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
-import { forgetLoginLeftovers, forgetSignedOutTemplates } from '@/lib/login-leftovers';
+import { forgetLoginLeftovers, forgetSignedOutCopies } from '@/lib/login-leftovers';
 import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { authHooks } from '@/lib/plugin-hooks';
-import { forgetStoreOwners, readEvicted, useOfflineStore } from '@/lib/offline/state';
+import { forgetStoreOwners, readEnabled, readEvicted, storeHasWaiting } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet, LogoutOptions, LogoutReason } from './types';
 import { closingSlots, clearReleasedSlots, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
 import { clients } from './connected-clients';
@@ -94,10 +95,10 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   }
   // A dropped account's data outlives anyone else's sign-out. The account that
   // signed out takes its own along when it leaves the registry.
-  purgeSignedOutData({ keepLocalStore: options.keepLocalStore || Object.keys(readEvicted()).length > 0 });
-  // An address with nothing kept for it has no reason to stay.
-  const { enabled } = useOfflineStore.getState();
-  forgetStoreOwners((account) => !enabled.includes(account));
+  purgeSignedOutData({ keepLocalStore: options.keepLocalStore || storeHasWaiting() });
+  // An address with nothing kept for it, and not listed for a sign-in, has no reason to stay.
+  const enabled = readEnabled();
+  forgetStoreOwners((account) => !enabled.includes(account) && !useAccountStore.getState().getAccountById(account));
   if (keptCalendarView) setCalendarViewAside(keptCalendarView);
   // Other tabs still hold the accounts' mail in memory.
   broadcastSignOut();
@@ -157,7 +158,7 @@ function letGoOfActiveLogin(
   if (!demo) clearPluginStorageForAccount(accountId, { keepSettings: keepLocalData });
   if (!keepLocalData) {
     forgetLoginLeftovers(accountId);
-    forgetSignedOutTemplates(accountId);
+    forgetSignedOutCopies(accountId);
   }
 }
 
@@ -289,15 +290,17 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       // once signed out, the pages' auth guards head for the login page and
       // would cut the cleanup short. Awaiting it also means the provider's
       // logout URL is known before navigating, and nothing is left to
-      // resume the session when the browser comes back. Nor may another
-      // tab's sign-in that this list doesn't know of: every tab signs out.
+      // resume the session when the browser comes back. With nobody left
+      // signed in, that is every slot the browser has cookies for, also one
+      // this list doesn't know of: every tab signs out.
       const endingSlot = released[0] ?? slot;
-      const otherSlots = new Set([slot, ...released, ...droppedAccounts.map((dropped) => dropped.cookieSlot), ...recordedSlots()]);
-      otherSlots.delete(endingSlot);
-      const [endSessionUrl] = wasDemoMode ? [null] : await Promise.all([
-        clearSlotCredentials(endingSlot, { endSession: endProviderSession && state.authMode === 'oauth' }),
-        ...[...otherSlots].map((other) => clearSlotCredentials(other)),
-      ]);
+      let endSessionUrl: string | null = null;
+      if (IS_LITE && !wasDemoMode) {
+        const slots = new Set([slot, ...released, ...droppedAccounts.map((dropped) => dropped.cookieSlot), ...recordedSlots()]);
+        await Promise.all([...slots].map((each) => clearSlotCredentials(each)));
+      } else if (!wasDemoMode) {
+        endSessionUrl = await clearAllCredentials(endProviderSession && state.authMode === 'oauth' ? endingSlot : null);
+      }
 
       performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
 
@@ -339,7 +342,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       clearPluginStorageForAccount(accountId, { keepSettings: reason === 'evicted' && !account.impersonated });
       if (reason !== 'evicted') {
         forgetLoginLeftovers(accountId);
-        forgetSignedOutTemplates(accountId);
+        forgetSignedOutCopies(accountId);
       }
     },
 

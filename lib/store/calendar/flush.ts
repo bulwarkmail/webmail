@@ -16,12 +16,13 @@
 
 import { jmapError } from '@/lib/jmap/core/errors';
 import { exceedsLimit, notToldReasons, tellingReason, type TellingReason } from '@/lib/jmap/not-told';
+import { refusesSentBy, withBareSentBy } from '@/lib/jmap/sent-by';
 import type { CalendarEvent } from '@/lib/jmap/types';
 import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/recurrence-instances';
 import type { SyncContext } from '../area';
 import { JmapMethodError, responseFor, TransportError } from '../engine/transport';
 import { holdsPatch, patchForServer } from './patches';
-import { calendarUsing, EVENT_PROPERTIES, eventRow, type CalendarObject } from './records';
+import { calendarUsing, EVENT_PROPERTIES, eventRow, hydrateTaskSortOrders, type CalendarObject } from './records';
 import { adoptStandIn, finishWrite, markSent, noteWaiting, pendingBySeq, recordConflict, type PendingRow } from './writes';
 
 export interface FlushTally {
@@ -85,6 +86,8 @@ async function sendSet(ctx: SyncContext, row: PendingRow, args: Record<string, u
     ...args,
   }, 's']], calendarUsing(ctx.session));
   const result = responseFor(response, 's')[1] as SetResult;
+  const bare = refusesSentBy(result) ? withBareSentBy(args) : null;
+  if (bare) return sendSet(ctx, row, bare);
   const reasons = notToldReasons(result);
   if (reasons.length > 0) ctx.emit({ type: 'notTold', account: ctx.account, reasons });
   return result;
@@ -104,7 +107,9 @@ async function findByUid(ctx: SyncContext, jmap: string, uid: string | null): Pr
 
 async function fetchEvent(ctx: SyncContext, jmap: string, id: string): Promise<CalendarObject | null> {
   const response = await ctx.transport.request([['CalendarEvent/get', { accountId: jmap, ids: [id], properties: EVENT_PROPERTIES }, 'g']], calendarUsing(ctx.session));
-  return (responseFor(response, 'g')[1].list as CalendarObject[])[0] ?? null;
+  const event = (responseFor(response, 'g')[1].list as CalendarObject[])[0] ?? null;
+  if (event) await hydrateTaskSortOrders(ctx, jmap, [event]);
+  return event;
 }
 
 function conflict(ctx: SyncContext, row: PendingRow, reason: 'refused' | 'destroyedOnServer', error: SetError): Outcome {
@@ -124,9 +129,10 @@ async function sendCreate(ctx: SyncContext, row: PendingRow): Promise<Outcome> {
     realId = result.created?.c?.id ?? null;
     const refusal = result.notCreated?.c;
     if (!realId) {
-      // Both Stalwarts refuse a second event with one uid. Nothing of ours went
-      // in then, so what the server holds is compared as a whole.
-      if (refusal?.type === 'invalidProperties' && refusal.properties?.includes('uid')) {
+      // Stalwart refuses a second event with one uid, from 1.4 on as
+      // alreadyExists. Nothing of ours went in then, so what the server holds
+      // is compared as a whole.
+      if (refusal?.type === 'alreadyExists' || (refusal?.type === 'invalidProperties' && refusal.properties?.includes('uid'))) {
         ctx.db.transaction(() => ctx.db.run('UPDATE calendar_pending SET sent = NULL WHERE seq = ?', [row.seq]));
         realId = await findByUid(ctx, row.jmap, row.uid);
       }

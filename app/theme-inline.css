@@ -3,6 +3,17 @@
    Tailwind colours, so both generate the same utilities. */
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Tailwind's hover: asks for (hover: hover), the primary pointer alone. Chrome
+   on Android keeps the touch screen as the primary one with a mouse attached
+   (Samsung DeX), so no hover style applied there. any-hover asks whether any
+   pointer can hover; a phone with only its touch screen still says no. */
+@custom-variant hover {
+  @media (any-hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 /* Settings > Accessibility > Large targets: on a touch screen (System), or
    everywhere when it is On. TOUCH_HIT_AREA (components/ui/button.tsx) uses it.
    Plugin frames (app/(sandbox)/plugin-kit.css) get data-large-targets from

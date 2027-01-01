@@ -3,7 +3,7 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { UnifiedAccountClient } from '@/lib/unified-mailbox';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
-import { resolveEmailActionContext } from '@/stores/email/routing';
+import { resolveEmailActionContext, sourceElsewhere } from '@/stores/email/routing';
 import { useIdentityStore } from '@/stores/identity-store';
 import { cachedIdentitiesForAccount, cachedRemoteIdentities } from '@/hooks/use-pro-multi-account-identities';
 import { extractListId, headerValue, isSpamBypassedStatus, unfoldHeader } from './quick-rules';
@@ -68,6 +68,7 @@ export function resolveQuickRuleTarget(get: StoreGet, email: Email): QuickRuleTa
     ? context.accountId
     : sharedFolder?.accountId ?? ownAccountId;
   const clientAccountId = email.sourceClientAccountId
+    ?? sourceElsewhere(get(), email)?.login
     ?? get().viewingAccountId
     ?? auth.activeAccountId
     ?? null;
@@ -126,19 +127,17 @@ export interface MailboxRuleTarget {
 }
 
 /**
- * The account a folder of the sidebar belongs to, for running rules on it.
- * Resolved like the other folder actions (the viewed account). A folder of a
- * shared or group account runs that account's rules, from its own script.
+ * The account a folder of the folder list or of Settings belongs to, for
+ * running rules on it: the active login's, whichever login's folder is open.
+ * A folder of a shared or group account runs that account's rules, from its
+ * own script.
  */
 export function resolveMailboxRuleTarget(get: StoreGet, mailbox: Mailbox): MailboxRuleTarget | null {
-  const auth = useAuthStore.getState();
-  if (!auth.client) return null;
-  const context = resolveEmailActionContext(get, {}, auth.client);
-  const client = context.client;
-  const clientAccountId = get().viewingAccountId ?? auth.activeAccountId ?? null;
+  const { client, activeAccountId } = useAuthStore.getState();
+  if (!client) return null;
   const accountId = mailbox.isShared ? mailbox.accountId : client.getAccountId();
   if (!accountId) return null;
-  const target = ruleTarget(client, clientAccountId, accountId, context.mailboxes, !!mailbox.isShared);
+  const target = ruleTarget(client, activeAccountId ?? null, accountId, get().mailboxes, !!mailbox.isShared);
   const id = mailbox.isShared ? mailbox.originalId || mailbox.id : mailbox.id;
   const folder = target.mailboxes.find(m => m.id === id);
   return folder ? { target, mailbox: folder } : null;
