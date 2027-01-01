@@ -26,10 +26,12 @@ import { TaskContextMenu, type TaskDueChoice } from "./task-context-menu";
 import { nestTasks, type NestedTaskRow } from "@/lib/task-subtasks";
 import { announce } from "@/lib/announce";
 import {
-  computeTaskOrderUpdates,
+  computeTaskOrderUpdatesForAnchor,
+  edgeScrollStep,
   groupNestedTasksByList,
   isTaskReorderable,
   primaryTaskCalendarId,
+  type TaskOrderDropAnchor,
   type TaskSortOrderUpdate,
 } from "@/lib/task-order";
 
@@ -257,6 +259,7 @@ interface DragState {
   overIndex: number | null;
   active: boolean;
   startY: number;
+  lastClientY: number;
   pointerId: number;
 }
 
@@ -310,8 +313,27 @@ export function TaskListView({
     };
   }, [rows, calendars, taskSortOrder]);
 
-  // Build sibling groups (same task list, same parent, same completion bucket)
-  // and track each task's descendant block so subtasks visually move with it.
+  // Full unfiltered task set in manual order so reordering in "Due date" view
+  // or under a filter (Pending / Overdue / Completed) never discards an
+  // existing manual order or renumbers visible tasks past hidden siblings.
+  const { allGroups, canonicalGroupById } = useMemo(() => {
+    const allManual = filterTasksForList(tasks, [], "all", taskTimeZone, "manual");
+    const allNested = nestTasks(allManual);
+    const groupsMap = new Map<string, CalendarTask[]>();
+    const keyById = new Map<string, string>();
+    for (const row of allNested) {
+      const key = siblingGroupKey(row);
+      keyById.set(row.task.id, key);
+      const list = groupsMap.get(key);
+      if (list) list.push(row.task);
+      else groupsMap.set(key, [row.task]);
+    }
+    return { allGroups: groupsMap, canonicalGroupById: keyById };
+  }, [tasks, taskTimeZone]);
+
+  // Build visible sibling groups (same task list, same real parent, same
+  // completion bucket) and track each task's descendant block so subtasks
+  // visually move with their parent.
   const { groups, rowInfo, blockEndById, descendantsById } = useMemo(() => {
     const groupsMap = new Map<string, NestedTaskRow[]>();
     const infoMap = new Map<string, { groupKey: string; index: number }>();
@@ -321,7 +343,7 @@ export function TaskListView({
     for (const section of sections) {
       for (let i = 0; i < section.rows.length; i++) {
         const row = section.rows[i];
-        const key = siblingGroupKey(row);
+        const key = canonicalGroupById.get(row.task.id) ?? siblingGroupKey(row);
         const list = groupsMap.get(key) ?? [];
         const idx = list.length;
         list.push(row);
@@ -340,7 +362,7 @@ export function TaskListView({
       }
     }
     return { groups: groupsMap, rowInfo: infoMap, blockEndById: blockEnd, descendantsById: descendants };
-  }, [sections]);
+  }, [sections, canonicalGroupById]);
 
   const canReorderTask = useCallback((task: CalendarTask): boolean => {
     if (!onReorderTasks) return false;
@@ -371,9 +393,27 @@ export function TaskListView({
     const movedRow = siblings[info.index];
     if (!isTaskReorderable(movedRow.task, calendarsById, isSubscriptionCalendar)) return;
 
-    const rawSiblings = siblings.map((r) => rawById.get(r.task.id) ?? r.task);
-    const updates = computeTaskOrderUpdates(rawSiblings, taskId, toIndex);
-    if (updates.length === 0) return;
+    // Anchor on the task the user dropped behind (or before, when dropped at
+    // the top of the visible list) and place the moved task there inside ALL
+    // siblings in manual order.
+    const visibleAfter = [...siblings];
+    const [spliced] = visibleAfter.splice(info.index, 1);
+    visibleAfter.splice(toIndex, 0, spliced);
+    const anchor: TaskOrderDropAnchor = toIndex > 0
+      ? { afterId: visibleAfter[toIndex - 1].task.id }
+      : { beforeId: visibleAfter[1].task.id };
+
+    const manualSiblings = (allGroups.get(info.groupKey) ?? siblings.map((r) => r.task))
+      .map((item) => rawById.get(item.id) ?? item);
+    const updates = computeTaskOrderUpdatesForAnchor(manualSiblings, taskId, anchor);
+
+    if (updates.length === 0) {
+      // Already in that spot in manual order; still switch from Due date view.
+      if (taskSortOrder !== "manual") {
+        useSettingsStore.getState().updateSetting("taskSortOrder", "manual");
+      }
+      return;
+    }
 
     onReorderTasks(updates);
     announce(
@@ -387,7 +427,7 @@ export function TaskListView({
     if (keepFocus) {
       requestAnimationFrame(() => focusTaskButton(taskId));
     }
-  }, [onReorderTasks, rowInfo, groups, calendarsById, isSubscriptionCalendar, rawById, t, focusTaskButton]);
+  }, [onReorderTasks, rowInfo, groups, allGroups, calendarsById, isSubscriptionCalendar, rawById, taskSortOrder, t, focusTaskButton]);
 
   const orderControlFor = useCallback((task: CalendarTask): TaskMenuOrderControl | null => {
     if (!canReorderTask(task)) return null;
@@ -485,6 +525,7 @@ export function TaskListView({
       overIndex: null,
       active: e.pointerType !== "mouse",
       startY: e.clientY,
+      lastClientY: e.clientY,
       pointerId: e.pointerId,
     };
     dragRef.current = next;
@@ -494,6 +535,7 @@ export function TaskListView({
   const handleDragPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const current = dragRef.current;
     if (!current || current.pointerId !== e.pointerId) return;
+    current.lastClientY = e.clientY;
     const active = current.active || Math.abs(e.clientY - current.startY) >= 4;
     if (!active) return;
     const overIndex = resolveDropIndex(current.groupKey, e.clientY);
@@ -502,6 +544,37 @@ export function TaskListView({
     dragRef.current = next;
     setDragState(next);
   };
+
+  // Auto-scroll the task list when dragging near the top or bottom edge.
+  useEffect(() => {
+    if (!dragState?.active) return;
+    let frameId = 0;
+    let lastTime = performance.now();
+    const tick = (now: number) => {
+      const current = dragRef.current;
+      const scroller = listRef.current;
+      if (!current?.active || !scroller) return;
+      const dt = now - lastTime;
+      lastTime = now;
+      const rect = scroller.getBoundingClientRect();
+      const delta = edgeScrollStep(current.lastClientY, rect.top, rect.bottom, dt);
+      if (delta !== 0) {
+        const prevTop = scroller.scrollTop;
+        scroller.scrollTop = prevTop + delta;
+        if (scroller.scrollTop !== prevTop) {
+          const overIndex = resolveDropIndex(current.groupKey, current.lastClientY);
+          if (overIndex !== current.overIndex) {
+            const next: DragState = { ...current, overIndex };
+            dragRef.current = next;
+            setDragState(next);
+          }
+        }
+      }
+      frameId = requestAnimationFrame(tick);
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [dragState?.active, resolveDropIndex]);
 
   const handleDragPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const current = dragRef.current;

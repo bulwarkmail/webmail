@@ -9,6 +9,7 @@ import { useTaskStore } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { CalendarTask } from "@/lib/jmap/types";
 import { taskSortOrderPatch, type TaskSortOrderUpdate } from "@/lib/task-order";
+import { isPartialTaskUpdateError } from "@/lib/jmap/calendars";
 import { executeTaskScopeAction, isRecurringTask, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { debug } from "@/lib/debug";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
@@ -152,6 +153,7 @@ export function useCalendarTaskActions(
 
     void taskStore.reorderTasks(client, entries).then(() => {
       toast.success(t("notifications.task_reordered"), {
+        group: "task-order",
         action: {
           label: t("notifications.undo"),
           onClick: () => {
@@ -166,14 +168,17 @@ export function useCalendarTaskActions(
             if (switchedSort) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
             if (undoEntries.length === 0) return;
             void taskStore.reorderTasks(client, undoEntries).catch((error: unknown) => {
-              toast.error(describeError(error, t("notifications.task_order_error")));
+              toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
+              if (isPartialTaskUpdateError(error)) void taskStore.fetchTasks(client);
             });
           },
         },
       });
     }).catch((error: unknown) => {
-      if (switchedSort) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
-      toast.error(describeError(error, t("notifications.task_order_error")));
+      const partial = isPartialTaskUpdateError(error);
+      if (switchedSort && !partial) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
+      toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
+      if (partial) void taskStore.fetchTasks(client);
     });
   }, [client, taskStore, describeError, t]);
 

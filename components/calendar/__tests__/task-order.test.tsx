@@ -1,10 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useTaskStore } from '@/stores/task-store';
+import { useToastStore } from '@/stores/toast-store';
 import { LIVE_REGION_IDS, resetAnnouncerForTests } from '@/lib/announce';
+import { markPartialTaskUpdateError } from '@/lib/jmap/calendars';
+import { useCalendarTaskActions } from '../use-calendar-task-actions';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
@@ -82,6 +85,7 @@ describe('TaskListView custom order', () => {
     vi.useRealTimers();
     useSettingsStore.setState({ taskSortOrder: 'default' });
     useTaskStore.setState({ tasks: [] });
+    useToastStore.getState().clearToasts();
   });
 
   it('shows drag handles on writable lists and hides them on read-only shared lists', () => {
@@ -263,5 +267,146 @@ describe('TaskListView custom order', () => {
     expect(updates).toHaveLength(1);
     expect(updates[0].task.id).toBe('p2');
     expect(updates[0].afterOrder).toBe(50);
+  });
+
+  it('keeps an existing manual order intact when moving one task in Due date view', () => {
+    // Manual order: A(100000), B(200000), C(300000), D(400000).
+    // Due date order contradicts it: D, B, A, C.
+    useSettingsStore.setState({ taskSortOrder: 'default' });
+    const cal = makeCalendar('cal1', 'Personal', true);
+    const tasks = [
+      makeTask('a', 'Alpha', 'cal1', 100_000, { due: '2026-12-20' }),
+      makeTask('b', 'Bravo', 'cal1', 200_000, { due: '2026-12-10' }),
+      makeTask('c', 'Charlie', 'cal1', 300_000, { due: '2026-12-30' }),
+      makeTask('d', 'Delta', 'cal1', 400_000, { due: '2026-12-01' }),
+    ];
+    const onReorderTasks = vi.fn();
+
+    render(
+      <TaskListView
+        tasks={tasks}
+        calendars={[cal]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={onReorderTasks}
+      />,
+    );
+
+    // Verify Due date order on screen is D, B, A, C.
+    const rowIds = Array.from(document.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'));
+    expect(rowIds).toEqual(['d', 'b', 'a', 'c']);
+
+    // Move D down 1 step (behind B): only D is written (250000), leaving A/B/C untouched.
+    const dBtn = document.querySelector<HTMLButtonElement>('[data-task-focus="d"]')!;
+    fireEvent.keyDown(dBtn, { key: 'ArrowDown', altKey: true });
+
+    expect(onReorderTasks).toHaveBeenCalledTimes(1);
+    const updates = onReorderTasks.mock.calls[0][0];
+    expect(updates).toHaveLength(1);
+    expect(updates[0].task.id).toBe('d');
+    expect(updates[0].afterOrder).toBe(250_000);
+  });
+
+  it('includes hidden tasks when renumbering under an overdue filter', () => {
+    const cal = makeCalendar('cal1', 'Personal', true);
+    // A(0) and C(2) are overdue; B(1) is far in the future (hidden by filter="overdue").
+    const tasks = [
+      makeTask('a', 'Overdue A', 'cal1', 0, { due: '2020-01-01' }),
+      makeTask('b', 'Future B', 'cal1', 1, { due: '2099-01-01' }),
+      makeTask('c', 'Overdue C', 'cal1', 2, { due: '2020-01-02' }),
+    ];
+    const onReorderTasks = vi.fn();
+
+    render(
+      <TaskListView
+        tasks={tasks}
+        calendars={[cal]}
+        filter="overdue"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={onReorderTasks}
+      />,
+    );
+
+    const visibleIds = Array.from(document.querySelectorAll('[data-task-id]')).map((el) => el.getAttribute('data-task-id'));
+    expect(visibleIds).toEqual(['a', 'c']);
+
+    // Move C up (before A): no room before 0, so C, A and hidden B all renumber together.
+    const cBtn = document.querySelector<HTMLButtonElement>('[data-task-focus="c"]')!;
+    fireEvent.keyDown(cBtn, { key: 'ArrowUp', altKey: true });
+
+    expect(onReorderTasks).toHaveBeenCalledTimes(1);
+    const updates = onReorderTasks.mock.calls[0][0];
+    expect(updates.map((u: { task: CalendarTask; afterOrder: number }) => [u.task.id, u.afterOrder])).toEqual([
+      ['c', 65_536],
+      ['a', 131_072],
+      ['b', 196_608],
+    ]);
+  });
+
+  it('replaces the previous reorder toast on a second move and refreshes tasks on partial server failure', async () => {
+    vi.useRealTimers();
+    const t1 = makeTask('t1', 'First', 'cal1', 100);
+    const t2 = makeTask('t2', 'Second', 'cal1', 200);
+    const t3 = makeTask('t3', 'Third', 'cal1', 300);
+    useTaskStore.setState({ tasks: [t1, t2, t3] });
+
+    const batchUpdateCalendarTasks = vi.fn().mockResolvedValue(undefined);
+    const getCalendarTasks = vi.fn().mockResolvedValue([
+      makeTask('t1', 'First', 'cal1', 65_536),
+      makeTask('t2', 'Second', 'cal1', 200),
+      makeTask('t3', 'Third', 'cal1', 300),
+    ]);
+    const client = { batchUpdateCalendarTasks, getCalendarTasks } as unknown as IJMAPClient;
+
+    const { result } = renderHook(() => useCalendarTaskActions(
+      { t: (k: string) => k, describeError: (_e: unknown, fb: string) => fb, client } as never,
+      { taskStore: useTaskStore.getState(), toggleTaskCompleteFn: vi.fn() } as never,
+      { setPendingScopeAction: vi.fn(), setShowTaskModal: vi.fn(), editTask: null, setEditTask: vi.fn(), setDeleteAsk: vi.fn() } as never,
+      { openEditTaskModal: vi.fn() } as never,
+    ));
+
+    // Two moves in a row -> only one toast shown, Undo reverts the second move.
+    await act(async () => {
+      result.current.handleReorderTasks([{
+        task: t2, beforeOrder: 200, afterOrder: 50, beforeICalendar: t2.iCalendar,
+        patch: taskSortOrderPatch(t2, 50),
+      }]);
+      await Promise.resolve();
+      result.current.handleReorderTasks([{
+        task: t3, beforeOrder: 300, afterOrder: 150, beforeICalendar: t3.iCalendar,
+        patch: taskSortOrderPatch(t3, 150),
+      }]);
+      await Promise.resolve();
+    });
+
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].group).toBe('task-order');
+
+    // Undo reverts only the last move (t3 back to 300; t2 stays 50).
+    await act(async () => {
+      toasts[0].action?.onClick();
+      await Promise.resolve();
+    });
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't3')!)).toBe(300);
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't2')!)).toBe(50);
+
+    // Partial failure: error toast appears, tasks are NOT rolled back to stale numbers,
+    // and fetchTasks re-reads the server's actual state.
+    batchUpdateCalendarTasks.mockRejectedValueOnce(markPartialTaskUpdateError(new Error('partial')));
+    await act(async () => {
+      result.current.handleReorderTasks([{
+        task: t1, beforeOrder: 100, afterOrder: 65_536, beforeICalendar: t1.iCalendar,
+        patch: taskSortOrderPatch(t1, 65_536),
+      }]);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+
+    expect(getCalendarTasks).toHaveBeenCalledTimes(1);
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    expect(useToastStore.getState().toasts[0].type).toBe('error');
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't1')!)).toBe(65_536);
   });
 });

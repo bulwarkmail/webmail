@@ -11,6 +11,7 @@ import { buildCrossAccountIdPrefix, loginKeys, resolveAccountClient, splitLoginI
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
 import type { JmapTaskICalendar } from '@/lib/jmap/types';
+import { isPartialTaskUpdateError, markPartialTaskUpdateError } from '@/lib/jmap/calendars';
 
 export interface TaskReorderEntry {
   id: string;
@@ -350,14 +351,17 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       byLogin.set(target.localAccountId, list);
     }
 
+    let anySucceeded = false;
     try {
       for (const [localAccountId, batch] of byLogin) {
         const targetClient = resolveAccountClient(client, localAccountId);
         if (typeof targetClient.batchUpdateCalendarTasks === 'function') {
           await targetClient.batchUpdateCalendarTasks(batch.map((b) => ({ id: b.rawId, updates: b.updates })));
+          anySucceeded = true;
         } else {
           for (const item of batch) {
             await targetClient.updateCalendarTask(item.rawId, item.updates);
+            anySucceeded = true;
           }
         }
       }
@@ -367,6 +371,12 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
         if (task) void taskHooks.onTaskUpdate.emit(taskToView(task));
       }
     } catch (error) {
+      // When the server already accepted some updates (within a batch or an
+      // earlier batch), do not put stale numbers back: callers re-read from
+      // the server after showing the notice so the list matches server state.
+      if (isPartialTaskUpdateError(error) || anySucceeded) {
+        throw markPartialTaskUpdateError(error);
+      }
       // Revert only the `iCalendar` field of the tasks in this move so any
       // concurrent edits on other fields or other tasks stay intact.
       set({

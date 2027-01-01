@@ -1,14 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
 import { filterTasksForList } from '@/lib/calendar-tasks';
 import { nestTasks } from '@/lib/task-subtasks';
+import { CalendarSteps, isPartialTaskUpdateError } from '@/lib/jmap/calendars';
+import type { ClientHost } from '@/lib/jmap/client-host';
 import {
   TASK_ORDER_STEP,
   MAX_TASK_SORT_ORDER,
   getTaskSortOrder,
   taskSortOrderPatch,
   computeTaskOrderUpdates,
+  computeTaskOrderUpdatesForAnchor,
+  edgeScrollStep,
   groupNestedTasksByList,
   isTaskReorderable,
 } from '@/lib/task-order';
@@ -172,18 +176,124 @@ describe('computeTaskOrderUpdates', () => {
     ]);
   });
 
-  it('renumbers to match visible order when dragging from due-date sort over mismatched existing numbers', () => {
-    // Visible due-date order is [a, b, c], but old manual numbers were a=300, b=100, c=200.
-    const a = withOrder(makeTask('a'), 300);
-    const b = withOrder(makeTask('b'), 100);
-    const c = withOrder(makeTask('c'), 200);
+  it('preserves an existing manual order when dragging in due-date view, with one write', () => {
+    // Manual order is A(100000), B(200000), C(300000), D(400000), while due dates
+    // contradict it (screen shows D, B, A, C). Dragging D behind B moves only D
+    // inside the manual order, keeping A, B, C untouched.
+    const a = withOrder(makeTask('a', { due: '2026-12-20' }), 100_000);
+    const b = withOrder(makeTask('b', { due: '2026-12-10' }), 200_000);
+    const c = withOrder(makeTask('c', { due: '2026-12-30' }), 300_000);
+    const d = withOrder(makeTask('d', { due: '2026-12-01' }), 400_000);
+    const manualSiblings = filterTasksForList([a, b, c, d], [], 'all', 'UTC', 'manual');
 
-    const updates = computeTaskOrderUpdates([a, b, c], 'c', 0);
+    const updates = computeTaskOrderUpdatesForAnchor(manualSiblings, 'd', { afterId: 'b' });
+    expect(updates).toHaveLength(1);
+    expect(updates[0].task.id).toBe('d');
+    expect(updates[0].afterOrder).toBe(250_000);
+
+    // Relative order of A, B, C is unchanged; D now sits right behind B.
+    const updatedTasks = [a, b, c, d].map((t) =>
+      t.id === 'd' ? (applyPatchObject(t, updates[0].patch) as CalendarTask) : t,
+    );
+    expect(filterTasksForList(updatedTasks, [], 'all', 'UTC', 'manual').map((t) => t.id)).toEqual([
+      'a', 'b', 'd', 'c',
+    ]);
+  });
+
+  it('keeps hidden siblings in place when reordering under a filter, including on tight renumber', () => {
+    // B(1) is hidden by a filter while A(0) and C(2) are visible.
+    // Dragging C to the top (before A) has no room before 0 and renumbers all
+    // three together so B stays behind A instead of jumping ahead of C.
+    const a = withOrder(makeTask('a'), 0);
+    const b = withOrder(makeTask('b'), 1);
+    const c = withOrder(makeTask('c'), 2);
+
+    const updates = computeTaskOrderUpdatesForAnchor([a, b, c], 'c', { beforeId: 'a' });
     expect(updates.map((u) => [u.task.id, u.afterOrder])).toEqual([
       ['c', TASK_ORDER_STEP],
       ['a', TASK_ORDER_STEP * 2],
       ['b', TASK_ORDER_STEP * 3],
     ]);
+  });
+
+  it('computes edgeScrollStep near top and bottom edges and 0 in the middle', () => {
+    expect(edgeScrollStep(110, 100, 500)).toBeLessThan(0);
+    expect(edgeScrollStep(490, 100, 500)).toBeGreaterThan(0);
+    expect(edgeScrollStep(300, 100, 500)).toBe(0);
+  });
+});
+
+describe('batchUpdateCalendarTasks limits and partial failures', () => {
+  function makeSteps(maxObjectsInSet: number, responder: (update: Record<string, unknown>, callIndex: number) => unknown) {
+    let callIndex = 0;
+    const sentUpdates: Array<Record<string, unknown>> = [];
+    const transport = {
+      request: vi.fn(async (calls: Array<[string, { update: Record<string, unknown> }, string]>) => {
+        const update = calls[0][1].update;
+        sentUpdates.push(update);
+        const result = responder(update, callIndex++);
+        return { methodResponses: [['CalendarEvent/set', result, '0']] };
+      }),
+    };
+    const host = {
+      accountId: 'acc1',
+      transport,
+      calendarUsing: () => ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:calendars'],
+      api: { getMaxObjectsInSet: () => maxObjectsInSet },
+    } as unknown as ClientHost;
+    return { steps: new CalendarSteps(host), sentUpdates };
+  }
+
+  it('splits updates across maxObjectsInSet batches', async () => {
+    const { steps, sentUpdates } = makeSteps(2, (update) => ({
+      updated: Object.fromEntries(Object.keys(update).map((id) => [id, null])),
+    }));
+
+    await steps.batchUpdateCalendarTasks(
+      ['t1', 't2', 't3', 't4', 't5'].map((id, i) => ({
+        id,
+        updates: taskSortOrderPatch(makeTask(id), (i + 1) * TASK_ORDER_STEP),
+      })),
+      'acc1',
+    );
+
+    expect(sentUpdates.map((u) => Object.keys(u))).toEqual([
+      ['t1', 't2'],
+      ['t3', 't4'],
+      ['t5'],
+    ]);
+  });
+
+  it('marks an error partial when some tasks were accepted and unmarked when none were', async () => {
+    // 0 accepted in single batch -> NOT partial.
+    const allRefused = makeSteps(10, () => ({
+      updated: {},
+      notUpdated: { t1: { type: 'forbidden', description: 'Read only' } },
+    }));
+    let errAllRefused: unknown;
+    try {
+      await allRefused.steps.batchUpdateCalendarTasks([{ id: 't1', updates: { title: 'x' } }], 'acc1');
+    } catch (e) {
+      errAllRefused = e;
+    }
+    expect(isPartialTaskUpdateError(errAllRefused)).toBe(false);
+
+    // Batch 1 accepted, batch 2 refused -> partial.
+    const secondBatchFailed = makeSteps(2, (update, idx) =>
+      idx === 0
+        ? { updated: Object.fromEntries(Object.keys(update).map((id) => [id, null])) }
+        : { updated: {}, notUpdated: { t3: { type: 'forbidden', description: 'Denied' } } },
+    );
+    let errPartial: unknown;
+    try {
+      await secondBatchFailed.steps.batchUpdateCalendarTasks(
+        ['t1', 't2', 't3'].map((id) => ({ id, updates: { title: id } })),
+        'acc1',
+      );
+    } catch (e) {
+      errPartial = e;
+    }
+    expect(isPartialTaskUpdateError(errPartial)).toBe(true);
   });
 });
 

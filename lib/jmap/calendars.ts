@@ -41,6 +41,21 @@ function taskFlags(tasksOnly: Map<string, boolean>, id: string): Pick<Calendar, 
   return { isTasksOnly: tasksOnly.has(id), ...(tasksOnly.get(id) ? { refusesEvents: true } : {}) };
 }
 
+/**
+ * Marks a batch task-update failure where the server had already accepted one
+ * or more updates (in this batch or an earlier chunk), so callers re-read from
+ * the server instead of rolling every task back locally.
+ */
+export function markPartialTaskUpdateError(error: unknown): Error {
+  const err = error instanceof Error ? error : new Error(String(error));
+  (err as Error & { partialUpdate?: boolean }).partialUpdate = true;
+  return err;
+}
+
+export function isPartialTaskUpdateError(error: unknown): boolean {
+  return error instanceof Error && (error as Error & { partialUpdate?: boolean }).partialUpdate === true;
+}
+
 export class CalendarSteps {
   constructor(private readonly c: ClientHost) {}
 
@@ -1876,39 +1891,53 @@ export class CalendarSteps {
     return taskId;
   }
   /**
-   * Applies several task patches in one CalendarEvent/set per account (for
-   * example, renumbering a list when there is no room between neighbours).
-   * Sends no `ifInState` so concurrent edits in another browser are not blocked.
+   * Applies several task patches in CalendarEvent/set batches per account,
+   * staying within the server's `maxObjectsInSet`. Sends no `ifInState` so
+   * concurrent edits in another browser are not blocked. When the server
+   * accepts some updates before failing, the thrown error is marked partial so
+   * callers refresh from the server instead of reverting every task locally.
    */
   async batchUpdateCalendarTasks(
     entries: Array<{ id: string; updates: Partial<CalendarTask> }>,
     targetAccountId?: string,
   ): Promise<void> {
     if (entries.length === 0) return;
-    const byAccount = new Map<string, Record<string, Record<string, unknown>>>();
+    const byAccount = new Map<string, Array<[string, Record<string, unknown>]>>();
     for (const entry of entries) {
       const source = targetAccountId
         ? { accountId: targetAccountId, id: entry.id }
         : this.#splitCalendarObjectId(entry.id);
       const patch = completeBareTaskDates(entry.updates) as Record<string, unknown>;
-      const map = byAccount.get(source.accountId) ?? {};
-      map[source.id] = patch;
-      byAccount.set(source.accountId, map);
+      const list = byAccount.get(source.accountId) ?? [];
+      list.push([source.id, patch]);
+      byAccount.set(source.accountId, list);
     }
-    for (const [accountId, update] of byAccount) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEvent/set", {
-          accountId,
-          sendSchedulingMessages: false,
-          update,
-        }),
-      ], this.c.calendarUsing());
-      const result = methodResult(response, "0", "CalendarEvent/set");
-      const notUpdated = result.notUpdated as Record<string, { type?: string; description?: string; properties?: string[] }> | undefined;
-      if (notUpdated && Object.keys(notUpdated).length > 0) {
-        const first = Object.values(notUpdated)[0];
-        throw jmapSetError(first?.description || "Failed to update tasks", first);
+    const maxObjects = this.c.api.getMaxObjectsInSet();
+    let updatedCount = 0;
+    try {
+      for (const [accountId, accountEntries] of byAccount) {
+        for (const batch of batched(accountEntries, maxObjects)) {
+          const response = await sendBatch(this.c.transport, [
+            call("CalendarEvent/set", {
+              accountId,
+              sendSchedulingMessages: false,
+              update: Object.fromEntries(batch),
+            }),
+          ], this.c.calendarUsing());
+          const result = methodResult(response, "0", "CalendarEvent/set");
+          if (result.updated && typeof result.updated === "object") {
+            updatedCount += Object.keys(result.updated as Record<string, unknown>).length;
+          }
+          const notUpdated = result.notUpdated as Record<string, { type?: string; description?: string; properties?: string[] }> | undefined;
+          if (notUpdated && Object.keys(notUpdated).length > 0) {
+            const first = Object.values(notUpdated)[0];
+            const err = jmapSetError(first?.description || "Failed to update tasks", first);
+            throw updatedCount > 0 ? markPartialTaskUpdateError(err) : err;
+          }
+        }
       }
+    } catch (error) {
+      throw updatedCount > 0 ? markPartialTaskUpdateError(error) : error;
     }
   }
   // JMAP has no cross-account CalendarEvent move: create the task in the

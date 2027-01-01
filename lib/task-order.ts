@@ -10,6 +10,10 @@ export const MAX_TASK_SORT_ORDER = 2_000_000_000;
 
 export type TaskSortOrder = 'default' | 'manual';
 
+export type TaskOrderDropAnchor =
+  | { afterId: string }
+  | { beforeId: string };
+
 export interface TaskSortOrderUpdate {
   task: CalendarTask;
   beforeOrder: number | null;
@@ -241,6 +245,64 @@ export function computeTaskOrderUpdates(
     }
   }
   return updates;
+}
+
+/**
+ * Computes the minimal `X-APPLE-SORT-ORDER` updates to move `movedTaskId` to
+ * the place named by `anchor` within `manualSiblings` (ALL siblings of the
+ * same task list, parent and completion state, sorted in manual order: numbers
+ * first, the rest behind in default order).
+ *
+ * Anchoring inside `manualSiblings` keeps an existing manual order intact when
+ * dragging in "Due date" view, and keeps hidden siblings in place when dragging
+ * under a filter (such as Pending or Overdue).
+ */
+export function computeTaskOrderUpdatesForAnchor(
+  manualSiblings: CalendarTask[],
+  movedTaskId: string,
+  anchor: TaskOrderDropAnchor,
+): TaskSortOrderUpdate[] {
+  const fromIndex = manualSiblings.findIndex((t) => t.id === movedTaskId);
+  if (fromIndex < 0) return [];
+
+  const others = manualSiblings.filter((t) => t.id !== movedTaskId);
+  let toIndex: number;
+  if ('afterId' in anchor) {
+    const anchorIdx = others.findIndex((t) => t.id === anchor.afterId);
+    if (anchorIdx < 0) return [];
+    toIndex = anchorIdx + 1;
+  } else {
+    const anchorIdx = others.findIndex((t) => t.id === anchor.beforeId);
+    if (anchorIdx < 0) return [];
+    toIndex = anchorIdx;
+  }
+
+  return computeTaskOrderUpdates(manualSiblings, movedTaskId, toIndex);
+}
+
+/**
+ * Scroll delta (px) for one animation frame when dragging near the top or
+ * bottom edge of a scrollable task list. Returns 0 in the middle zone.
+ */
+export function edgeScrollStep(
+  clientY: number,
+  top: number,
+  bottom: number,
+  dtMs = 16,
+): number {
+  const height = bottom - top;
+  if (height <= 0) return 0;
+  const zone = Math.min(56, height / 3);
+  const scale = Math.min(3, Math.max(0.25, dtMs / 16));
+  if (clientY < top + zone) {
+    const intensity = Math.min(1.5, Math.max(0, (top + zone - clientY) / zone));
+    return -Math.max(2, Math.round(intensity * 12 * scale));
+  }
+  if (clientY > bottom - zone) {
+    const intensity = Math.min(1.5, Math.max(0, (clientY - (bottom - zone)) / zone));
+    return Math.max(2, Math.round(intensity * 12 * scale));
+  }
+  return 0;
 }
 
 /**
