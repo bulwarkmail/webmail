@@ -306,6 +306,49 @@ describe('CalDAV component sets for shared accounts', () => {
     expect(byId['b'].refusesTasks).toBeUndefined();
     client.disconnect();
   });
+
+  it('prevents collection id "name:Work" from colliding with display name "Work" and ignores deeper or off-root hrefs', () => {
+    const xml = `<?xml version="1.0"?>
+<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+  <D:response>
+    <D:href>/dav/cal/alice%40example.org/name:Work/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Decoy</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/cal/team%40example.org/default/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Team</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VEVENT"/><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/cal/mallory%40example.org/team%40example.org/default/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Team</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/other/cal/bob%40example.org/default/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Bob</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+</D:multistatus>`;
+    const parsed = webdav.parseCalendarCollectionComponents(xml, '/dav/cal/carol%40example.org/');
+    expect(webdav.davComponentsFor({ id: 'f', name: 'Work' }, parsed, [{ name: 'Work' }], 'alice@example.org')).toBeUndefined();
+    expect(webdav.davComponentsFor({ id: 'name:Work', name: 'Decoy' }, parsed, [{ name: 'Decoy' }], 'alice@example.org')).toEqual(['VTODO']);
+    expect(webdav.davComponentsFor({ id: 'default', name: 'Team' }, parsed, [{ name: 'Team' }], 'team@example.org')).toEqual(['VEVENT', 'VTODO']);
+    expect(webdav.davComponentsFor({ id: 'default', name: 'Bob' }, parsed, [{ name: 'Bob' }], 'bob@example.org')).toBeUndefined();
+  });
 });
 
 describe('two logins with identical JMAP account ids never mix', () => {
