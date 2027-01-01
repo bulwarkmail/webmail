@@ -153,6 +153,8 @@ useAuthStore.subscribe((state, prev) => {
       if (request !== policySubjectRequest) return;
     }
     usePolicyStore.getState().setPolicySubject(subject);
+  }).catch(() => {
+    if (request === policySubjectRequest) usePolicyStore.getState().setPolicySubject(null);
   });
 });
 
