@@ -5,24 +5,39 @@
  * task to a calendar of another JMAP account (a shared calendar on the same
  * server, or another signed-in login on the same or another server) creates
  * it in the destination account and removes the original only after reading
- * the new copy back and verifying that nothing of weight was lost.
+ * the new copy back, verifying every substantive property, and checking that
+ * the original was not modified in the meantime (`ifInState` + fresh re-read).
  *
  * Every network call uses `networkOnly: true`: cross-account moves are never
- * queued in the offline store. When a response is lost in flight, the server
- * is asked by `uid` what actually landed instead of guessing or repeating a
- * write that could create a second copy.
+ * queued in the offline store. When a response is lost in flight:
+ * - On create: query by `uid` AND destination calendar, retry after a pause,
+ *   and treat an object as ours only when it matches what we sent; never
+ *   delete anything that was not proven ours.
+ * - On destroy: once a destroy request has gone out without a clear answer,
+ *   never roll back the destination copy; repeat the destroy with pauses until
+ *   the server confirms "gone" or "not found", or report `delete_uncertain`.
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { Calendar, CalendarEvent, CalendarLink, CalendarRecurrenceRule } from '@/lib/jmap/types';
+import type { Calendar, CalendarEvent, CalendarEventAlert, CalendarLink, CalendarRecurrenceRule } from '@/lib/jmap/types';
 import { cleanRecurrenceRules, completeBareTaskDates, isTaskObject } from '@/lib/jmap/calendar-wire';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
 import { OfflineUnavailableError, isNetworkFailure } from '@/lib/jmap/core/interceptor';
-import { jmapErrorType } from '@/lib/jmap/core/errors';
+import {
+  AccountUnavailableError,
+  CredentialsRefusedError,
+  RateLimitError,
+  RequestNotSentError,
+  RequestTimeoutError,
+  jmapErrorProperties,
+  jmapErrorType,
+  type JmapError,
+} from '@/lib/jmap/core/errors';
 import { normalizeCalendarEventLike, normalizeStalwartPropertyNames } from '@/lib/calendar-event-normalization';
 import { getEventEditability, canCreateEventsIn } from '@/lib/calendar-editability';
 import { eventOrganizer, getParticipantList, hasGuestsWithoutOrganizer, userOrganizes } from '@/lib/calendar-participants';
+import { getCalendarDefaultAlerts } from '@/lib/calendar-alerts';
 import { parseDurationSeconds } from '@/lib/calendar-duration';
 import { sameRecurrenceRules } from '@/lib/recurrence-rule';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
@@ -44,9 +59,13 @@ export type CalendarMoveErrorCode =
   | 'both_exist'
   | 'create_uncertain'
   | 'delete_uncertain'
-  | 'not_found';
+  | 'not_found'
+  | 'changed_elsewhere'
+  | 'custom_timezone'
+  | 'private_in_shared';
 
 export interface CalendarMoveErrorDetails {
+  kind?: 'event' | 'task';
   attachmentName?: string;
   missing?: string[];
   cause?: unknown;
@@ -54,6 +73,7 @@ export interface CalendarMoveErrorDetails {
 
 export class CalendarMoveError extends Error {
   readonly code: CalendarMoveErrorCode;
+  readonly kind: 'event' | 'task';
   readonly attachmentName?: string;
   readonly missing?: string[];
 
@@ -61,6 +81,7 @@ export class CalendarMoveError extends Error {
     super(defaultErrorMessage(code, details));
     this.name = 'CalendarMoveError';
     this.code = code;
+    this.kind = details.kind ?? 'event';
     this.attachmentName = details.attachmentName;
     this.missing = details.missing;
     if (details.cause !== undefined) this.cause = details.cause;
@@ -68,24 +89,28 @@ export class CalendarMoveError extends Error {
 }
 
 function defaultErrorMessage(code: CalendarMoveErrorCode, details: CalendarMoveErrorDetails): string {
+  const what = details.kind === 'task' ? 'task' : 'event';
   switch (code) {
     case 'guests': return 'Events with guests cannot be moved to another account';
     case 'invitation': return 'Invitations cannot be moved to another account';
     case 'occurrence': return 'Only the whole series can be moved to another account';
-    case 'readonly': return 'Cannot move event because the calendar is read-only';
+    case 'readonly': return `Cannot move ${what} because the calendar is read-only`;
     case 'subscription': return 'Events in a subscribed calendar cannot be moved';
     case 'birthday': return 'Birthday events cannot be moved';
-    case 'offline': return 'Moving an event to another account requires a connection';
-    case 'already_exists': return 'The other account already has an event with this UID';
+    case 'offline': return `Moving a ${what} to another account requires a connection`;
+    case 'already_exists': return `The other account already has a ${what} with this UID`;
     case 'attachment_failed': return details.attachmentName
       ? `Could not copy attachment "${details.attachmentName}" to the other account`
       : 'Could not copy an attachment to the other account';
-    case 'verification_failed': return `Moved event did not match the original (${(details.missing ?? []).join(', ') || 'data missing'})`;
-    case 'delete_refused': return 'Could not remove the original event; the move was cancelled';
-    case 'both_exist': return 'The event was copied to the other calendar, but the original could not be removed; it now exists in both calendars';
-    case 'create_uncertain': return 'Lost connection while saving in the other calendar; the original was kept';
-    case 'delete_uncertain': return 'The event was saved in the other calendar, but the connection dropped while removing the original';
-    case 'not_found': return 'The event no longer exists on the server';
+    case 'verification_failed': return `Moved ${what} did not match the original (${(details.missing ?? []).join(', ') || 'data missing'})`;
+    case 'delete_refused': return `Could not remove the original ${what}; the move was cancelled`;
+    case 'both_exist': return `The ${what} was copied to the other calendar, but the original could not be removed; it now exists in both calendars`;
+    case 'create_uncertain': return `Could not confirm whether the ${what} arrived in the other calendar; the original was not touched`;
+    case 'delete_uncertain': return `The ${what} is in the new calendar, and may still be in the old one`;
+    case 'not_found': return `This ${what} no longer exists on the server`;
+    case 'changed_elsewhere': return `This ${what} was just changed elsewhere; the move was cancelled`;
+    case 'custom_timezone': return 'Events with a custom time zone cannot be moved to another account';
+    case 'private_in_shared': return 'This shared calendar does not allow private events';
   }
 }
 
@@ -100,13 +125,63 @@ export function markServerRefusal<E extends Error>(error: E): E {
 export function isServerRefusal(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   if ((error as Record<symbol, boolean>)[SERVER_REFUSED] === true) return true;
-  // A JMAP SetError / MethodError always came from a server response that refused the call.
   return Boolean(jmapErrorType(error));
 }
 
+/**
+ * Whether an error proves that the server definitely did NOT execute this write:
+ * - JMAP method error or SetError (`isServerRefusal`)
+ * - Client-side pre-flight refusal (`RequestNotSentError`, `OfflineUnavailableError`)
+ * - Auth / account / rate-limit errors (401/403/429)
+ * - HTTP 4xx or server-originated 5xx response (excluding 502/504 gateway drops
+ *   where a proxy may have forwarded the request before losing the upstream)
+ */
+export function isDefiniteNonWrite(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  if (isServerRefusal(error)) return true;
+  if (
+    error instanceof CredentialsRefusedError
+    || error instanceof AccountUnavailableError
+    || error instanceof RateLimitError
+    || error instanceof RequestNotSentError
+    || error instanceof OfflineUnavailableError
+  ) {
+    return true;
+  }
+  const name = (error as { name?: string }).name;
+  if (
+    name === 'CredentialsRefusedError'
+    || name === 'AccountUnavailableError'
+    || name === 'RateLimitError'
+    || name === 'RequestNotSentError'
+    || name === 'OfflineUnavailableError'
+  ) {
+    return true;
+  }
+  const status = (error as { httpStatus?: unknown }).httpStatus;
+  if (typeof status === 'number' && status >= 400 && status < 600 && status !== 502 && status !== 504) {
+    return true;
+  }
+  return false;
+}
+
 function isOfflineOrUnreachable(error: unknown): boolean {
-  if (error instanceof OfflineUnavailableError || isNetworkFailure(error)) return true;
-  if (error instanceof Error && (error.name === 'OfflineUnavailableError' || error.name === 'GatewayError' || error.name === 'RequestTimeoutError')) return true;
+  if (error instanceof OfflineUnavailableError || error instanceof RequestTimeoutError || isNetworkFailure(error)) return true;
+  if (error instanceof Error && (error.name === 'OfflineUnavailableError' || error.name === 'GatewayError' || error.name === 'RequestTimeoutError')) {
+    return true;
+  }
+  return false;
+}
+
+function isPrivacyRefusal(error: unknown, original: Record<string, unknown>): boolean {
+  if (!isServerRefusal(error)) return false;
+  const errType = jmapErrorType(error);
+  const props = jmapErrorProperties(error);
+  const desc = ((error as JmapError).jmapDescription || (error instanceof Error ? error.message : '')).toLowerCase();
+  if (errType === 'invalidProperties' && props.includes('privacy')) return true;
+  if ((original.privacy === 'private' || original.privacy === 'secret') && (errType === 'invalidProperties' || errType === 'forbidden')) {
+    if (desc.includes('privacy') || desc.includes('calendar owner')) return true;
+  }
   return false;
 }
 
@@ -151,7 +226,149 @@ const STRIP_ON_OVERRIDE = new Set([
   'progressUpdated',
 ]);
 
-/** Whether an event (including its recurrence overrides) has any guests (participants other than its organizer). */
+// ─── Time zone checks & canonicalization ────────────────────────────────────
+
+const UTC_ALIASES = new Set([
+  'utc', 'etc/utc', 'etc/uct', 'etc/universal', 'etc/zulu',
+  'gmt', 'etc/gmt', 'etc/gmt+0', 'etc/gmt-0', 'etc/gmt0',
+  'uct', 'universal', 'zulu', 'gmt+0', 'gmt-0', 'gmt0',
+]);
+
+/** Whether `tz` is a standard named IANA time zone (not a custom VTIMEZONE rule). */
+export function isNamedIanaTimeZone(tz: string): boolean {
+  const trimmed = tz.trim();
+  if (!trimmed) return false;
+  if (/^custom\//i.test(trimmed)) return false;
+  if (UTC_ALIASES.has(trimmed.toLowerCase())) return true;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Canonicalizes harmless IANA time zone aliases (e.g. `UTC` and `Etc/UTC`). */
+export function canonicalTimeZone(tz: string | null | undefined): string | null {
+  if (typeof tz !== 'string') return null;
+  const trimmed = tz.trim();
+  if (!trimmed) return null;
+  if (UTC_ALIASES.has(trimmed.toLowerCase())) return 'UTC';
+  try {
+    const resolved = new Intl.DateTimeFormat('en-US', { timeZone: trimmed }).resolvedOptions().timeZone;
+    if (resolved && UTC_ALIASES.has(resolved.toLowerCase())) return 'UTC';
+    return resolved || trimmed;
+  } catch {
+    return trimmed;
+  }
+}
+
+function iCalendarHasCustomTzid(ical: unknown): boolean {
+  if (!ical || typeof ical !== 'object') return false;
+  const record = ical as Record<string, unknown>;
+  // Stalwart exposes unmapped / custom DTSTART TZID in `convertedProperties.*.parameters.tzid`.
+  if (record.convertedProperties && typeof record.convertedProperties === 'object') {
+    for (const prop of Object.values(record.convertedProperties as Record<string, unknown>)) {
+      if (!prop || typeof prop !== 'object') continue;
+      const params = (prop as { parameters?: Record<string, unknown> }).parameters;
+      if (params && typeof params === 'object') {
+        for (const [pk, pv] of Object.entries(params)) {
+          if (pk.toLowerCase() === 'tzid' && typeof pv === 'string' && !isNamedIanaTimeZone(pv)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  if (Array.isArray(record.properties)) {
+    for (const entry of record.properties) {
+      if (!Array.isArray(entry)) continue;
+      const params = entry[1];
+      if (params && typeof params === 'object') {
+        for (const [pk, pv] of Object.entries(params as Record<string, unknown>)) {
+          if (pk.toLowerCase() === 'tzid' && typeof pv === 'string' && !isNamedIanaTimeZone(pv)) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  if (Array.isArray(record.components)) {
+    for (const comp of record.components) {
+      if (!Array.isArray(comp) || typeof comp[0] !== 'string') continue;
+      if (comp[0].toLowerCase() === 'vtimezone') return true;
+    }
+  }
+  return false;
+}
+
+function objectHasCustomTimeZone(obj: Record<string, unknown>): boolean {
+  if (obj.timeZones && typeof obj.timeZones === 'object' && Object.keys(obj.timeZones as object).length > 0) {
+    return true;
+  }
+  if (typeof obj.timeZone === 'string' && obj.timeZone.trim() && !isNamedIanaTimeZone(obj.timeZone)) {
+    return true;
+  }
+  if (typeof obj.endTimeZone === 'string' && obj.endTimeZone.trim() && !isNamedIanaTimeZone(obj.endTimeZone)) {
+    return true;
+  }
+  if (iCalendarHasCustomTzid(obj.iCalendar)) return true;
+  return false;
+}
+
+/**
+ * Whether an event (or any of its recurrence overrides) relies on custom
+ * `VTIMEZONE` rules rather than a named IANA time zone.
+ */
+export function hasCustomTimeZone(event: Record<string, unknown> | Partial<CalendarEvent> | null | undefined): boolean {
+  if (!event || typeof event !== 'object') return false;
+  const record = event as Record<string, unknown>;
+  if (objectHasCustomTimeZone(record)) return true;
+  const overrides = record.recurrenceOverrides;
+  if (overrides && typeof overrides === 'object') {
+    for (const ov of Object.values(overrides as Record<string, unknown>)) {
+      if (!ov || typeof ov !== 'object' || (ov as { excluded?: boolean }).excluded) continue;
+      if (objectHasCustomTimeZone(ov as Record<string, unknown>)) return true;
+    }
+  }
+  return false;
+}
+
+// ─── Guests & invitations (including JSON Pointer override patches) ─────────
+
+/**
+ * Extracts normalized participants from a recurrence override entry, handling
+ * both full `participants` objects and JSON Pointer keys (`participants/<id>`
+ * or `participants/<id>/<prop>`).
+ */
+function extractOverrideParticipants(entry: Record<string, unknown>): Record<string, unknown> | null {
+  const combined: Record<string, Record<string, unknown>> = {};
+  if (entry.participants && typeof entry.participants === 'object') {
+    for (const [pid, pval] of Object.entries(entry.participants as Record<string, unknown>)) {
+      if (pval && typeof pval === 'object') combined[pid] = structuredClone(pval as Record<string, unknown>);
+    }
+  }
+  for (const [key, val] of Object.entries(entry)) {
+    if (!key.startsWith('participants/')) continue;
+    const parts = key.split('/');
+    const pid = parts[1];
+    if (!pid) continue;
+    if (parts.length === 2) {
+      if (val && typeof val === 'object') {
+        combined[pid] = structuredClone(val as Record<string, unknown>);
+      } else if (val === null) {
+        delete combined[pid];
+      }
+    } else if (parts.length >= 3) {
+      const existing = combined[pid] ?? {};
+      existing[parts[2]] = val;
+      combined[pid] = existing;
+    }
+  }
+  return Object.keys(combined).length > 0 ? combined : null;
+}
+
+/** Whether an event (including its recurrence overrides and `participants/<id>` patches) has any guests. */
 export function hasEventGuests(event: Partial<CalendarEvent> | Record<string, unknown> | null | undefined): boolean {
   if (!event || typeof event !== 'object') return false;
   const ev = normalizeCalendarEventLike(event as Partial<CalendarEvent>, 'server') as CalendarEvent;
@@ -161,13 +378,13 @@ export function hasEventGuests(event: Partial<CalendarEvent> | Record<string, un
   if (overrides && typeof overrides === 'object') {
     for (const entry of Object.values(overrides)) {
       if (!entry || typeof entry !== 'object' || (entry as { excluded?: boolean }).excluded) continue;
-      const overrideParticipants = (entry as Partial<CalendarEvent>).participants;
-      if (!overrideParticipants || typeof overrideParticipants !== 'object') continue;
-      const pseudo = {
+      const overrideParticipants = extractOverrideParticipants(entry as Record<string, unknown>);
+      if (!overrideParticipants) continue;
+      const pseudo = normalizeCalendarEventLike({
         organizerCalendarAddress: ev.organizerCalendarAddress,
         replyTo: ev.replyTo,
-        participants: overrideParticipants,
-      } as CalendarEvent;
+        participants: overrideParticipants as CalendarEvent['participants'],
+      } as Partial<CalendarEvent>, 'server') as CalendarEvent;
       if (hasGuestsWithoutOrganizer(pseudo) || getParticipantList(pseudo).some((p) => !p.isOrganizer)) {
         return true;
       }
@@ -227,7 +444,6 @@ export function assertEventMovableAcrossAccounts(
     isSubscriptionCalendar: ctx.isSubscriptionCalendar,
   });
   if (sourceEditability !== 'editable') {
-    // An invitee in a calendar where they only have mayRSVP sees rsvp-only.
     if (sourceEditability === 'rsvp-only' || isReceivedInvitation(event, ctx.userEmails)) {
       throw new CalendarMoveError('invitation');
     }
@@ -257,7 +473,12 @@ export function assertEventMovableAcrossAccounts(
   if (ctx.updates?.participants && hasEventGuests({ ...event, participants: ctx.updates.participants })) {
     throw new CalendarMoveError('guests');
   }
+  if (hasCustomTimeZone(event)) {
+    throw new CalendarMoveError('custom_timezone');
+  }
 }
+
+// ─── Blob attachment collection & rewrite (including JSON Pointer overrides) ─
 
 interface BlobRef {
   blobId: string;
@@ -265,54 +486,131 @@ interface BlobRef {
   contentType: string;
 }
 
+function recordBlobLink(link: unknown, out: Map<string, BlobRef>): void {
+  if (!link || typeof link !== 'object') return;
+  const l = link as CalendarLink;
+  if (typeof l.blobId !== 'string' || !l.blobId) return;
+  if (!out.has(l.blobId)) {
+    out.set(l.blobId, {
+      blobId: l.blobId,
+      name: l.title?.trim() || l.blobId,
+      contentType: l.contentType || 'application/octet-stream',
+    });
+  }
+}
+
 function collectBlobRefsFromLinks(links: unknown, out: Map<string, BlobRef>): void {
   if (!links || typeof links !== 'object') return;
   for (const link of Object.values(links as Record<string, CalendarLink | null | undefined>)) {
-    if (!link || typeof link !== 'object' || typeof link.blobId !== 'string' || !link.blobId) continue;
-    if (!out.has(link.blobId)) {
-      out.set(link.blobId, {
-        blobId: link.blobId,
-        name: link.title?.trim() || link.blobId,
-        contentType: link.contentType || 'application/octet-stream',
-      });
+    recordBlobLink(link, out);
+  }
+}
+
+function collectBlobRefsFromLocationMap(locs: unknown, out: Map<string, BlobRef>): void {
+  if (!locs || typeof locs !== 'object') return;
+  for (const loc of Object.values(locs as Record<string, Record<string, unknown> | null>)) {
+    if (loc && typeof loc === 'object') collectBlobRefsFromLinks(loc.links, out);
+  }
+}
+
+function collectBlobRefsFromOverride(ov: Record<string, unknown>, out: Map<string, BlobRef>): void {
+  collectBlobRefsFromLinks(ov.links, out);
+  collectBlobRefsFromLocationMap(ov.locations, out);
+  collectBlobRefsFromLocationMap(ov.virtualLocations, out);
+  // Stalwart stores per-occurrence attachments as JSON Pointer keys (`links/<id>`, `locations/<id>/links/<lid>`, etc.).
+  for (const [key, val] of Object.entries(ov)) {
+    if (key.startsWith('links/')) {
+      const parts = key.split('/');
+      if (parts.length === 2) {
+        recordBlobLink(val, out);
+      } else if (parts.length === 3 && parts[2] === 'blobId' && typeof val === 'string' && val) {
+        if (!out.has(val)) {
+          const title = ov[`links/${parts[1]}/title`];
+          const ct = ov[`links/${parts[1]}/contentType`];
+          out.set(val, {
+            blobId: val,
+            name: typeof title === 'string' && title.trim() ? title.trim() : val,
+            contentType: typeof ct === 'string' && ct ? ct : 'application/octet-stream',
+          });
+        }
+      }
+    } else if (key.startsWith('locations/') || key.startsWith('virtualLocations/')) {
+      const parts = key.split('/');
+      if (parts[2] === 'links') {
+        if (parts.length === 3) collectBlobRefsFromLinks(val, out);
+        else if (parts.length === 4) recordBlobLink(val, out);
+        else if (parts.length === 5 && parts[4] === 'blobId' && typeof val === 'string' && val && !out.has(val)) {
+          out.set(val, { blobId: val, name: val, contentType: 'application/octet-stream' });
+        }
+      } else if (parts.length === 2 && val && typeof val === 'object') {
+        collectBlobRefsFromLinks((val as Record<string, unknown>).links, out);
+      }
     }
   }
 }
 
-/** Collects every unique blob attachment referenced anywhere in the event/task payload. */
+/** Collects every unique blob attachment referenced anywhere in the event/task payload (including override patches). */
 export function collectPayloadBlobs(payload: Record<string, unknown>): BlobRef[] {
   const out = new Map<string, BlobRef>();
   collectBlobRefsFromLinks(payload.links, out);
-  if (payload.locations && typeof payload.locations === 'object') {
-    for (const loc of Object.values(payload.locations as Record<string, Record<string, unknown> | null>)) {
-      if (loc && typeof loc === 'object') collectBlobRefsFromLinks(loc.links, out);
-    }
-  }
-  if (payload.virtualLocations && typeof payload.virtualLocations === 'object') {
-    for (const vloc of Object.values(payload.virtualLocations as Record<string, Record<string, unknown> | null>)) {
-      if (vloc && typeof vloc === 'object') collectBlobRefsFromLinks(vloc.links, out);
-    }
-  }
+  collectBlobRefsFromLocationMap(payload.locations, out);
+  collectBlobRefsFromLocationMap(payload.virtualLocations, out);
   if (payload.recurrenceOverrides && typeof payload.recurrenceOverrides === 'object') {
     for (const ov of Object.values(payload.recurrenceOverrides as Record<string, Record<string, unknown> | null>)) {
-      if (!ov || typeof ov !== 'object') continue;
-      collectBlobRefsFromLinks(ov.links, out);
-      if (ov.locations && typeof ov.locations === 'object') {
-        for (const loc of Object.values(ov.locations as Record<string, Record<string, unknown> | null>)) {
-          if (loc && typeof loc === 'object') collectBlobRefsFromLinks(loc.links, out);
-        }
-      }
+      if (ov && typeof ov === 'object') collectBlobRefsFromOverride(ov, out);
     }
   }
   return Array.from(out.values());
 }
 
+function rewriteSingleLinkBlob(link: unknown, map: Map<string, string>): void {
+  if (!link || typeof link !== 'object') return;
+  const record = link as Record<string, unknown>;
+  if (typeof record.blobId !== 'string') return;
+  const mapped = map.get(record.blobId);
+  if (mapped) record.blobId = mapped;
+}
+
 function rewriteLinksBlobs(links: unknown, map: Map<string, string>): void {
   if (!links || typeof links !== 'object') return;
   for (const link of Object.values(links as Record<string, Record<string, unknown> | null>)) {
-    if (!link || typeof link !== 'object' || typeof link.blobId !== 'string') continue;
-    const mapped = map.get(link.blobId);
-    if (mapped) link.blobId = mapped;
+    rewriteSingleLinkBlob(link, map);
+  }
+}
+
+function rewriteLocationMapBlobs(locs: unknown, map: Map<string, string>): void {
+  if (!locs || typeof locs !== 'object') return;
+  for (const loc of Object.values(locs as Record<string, Record<string, unknown> | null>)) {
+    if (loc && typeof loc === 'object') rewriteLinksBlobs(loc.links, map);
+  }
+}
+
+function rewriteOverrideBlobs(ov: Record<string, unknown>, map: Map<string, string>): void {
+  rewriteLinksBlobs(ov.links, map);
+  rewriteLocationMapBlobs(ov.locations, map);
+  rewriteLocationMapBlobs(ov.virtualLocations, map);
+  for (const [key, val] of Object.entries(ov)) {
+    if (key.startsWith('links/')) {
+      const parts = key.split('/');
+      if (parts.length === 2) {
+        rewriteSingleLinkBlob(val, map);
+      } else if (parts.length === 3 && parts[2] === 'blobId' && typeof val === 'string') {
+        const mapped = map.get(val);
+        if (mapped) ov[key] = mapped;
+      }
+    } else if (key.startsWith('locations/') || key.startsWith('virtualLocations/')) {
+      const parts = key.split('/');
+      if (parts[2] === 'links') {
+        if (parts.length === 3) rewriteLinksBlobs(val, map);
+        else if (parts.length === 4) rewriteSingleLinkBlob(val, map);
+        else if (parts.length === 5 && parts[4] === 'blobId' && typeof val === 'string') {
+          const mapped = map.get(val);
+          if (mapped) ov[key] = mapped;
+        }
+      } else if (parts.length === 2 && val && typeof val === 'object') {
+        rewriteLinksBlobs((val as Record<string, unknown>).links, map);
+      }
+    }
   }
 }
 
@@ -320,25 +618,11 @@ function rewritePayloadBlobs(payload: Record<string, unknown>, map: Map<string, 
   if (map.size === 0) return payload;
   const copy = structuredClone(payload);
   rewriteLinksBlobs(copy.links, map);
-  if (copy.locations && typeof copy.locations === 'object') {
-    for (const loc of Object.values(copy.locations as Record<string, Record<string, unknown> | null>)) {
-      if (loc && typeof loc === 'object') rewriteLinksBlobs(loc.links, map);
-    }
-  }
-  if (copy.virtualLocations && typeof copy.virtualLocations === 'object') {
-    for (const vloc of Object.values(copy.virtualLocations as Record<string, Record<string, unknown> | null>)) {
-      if (vloc && typeof vloc === 'object') rewriteLinksBlobs(vloc.links, map);
-    }
-  }
+  rewriteLocationMapBlobs(copy.locations, map);
+  rewriteLocationMapBlobs(copy.virtualLocations, map);
   if (copy.recurrenceOverrides && typeof copy.recurrenceOverrides === 'object') {
     for (const ov of Object.values(copy.recurrenceOverrides as Record<string, Record<string, unknown> | null>)) {
-      if (!ov || typeof ov !== 'object') continue;
-      rewriteLinksBlobs(ov.links, map);
-      if (ov.locations && typeof ov.locations === 'object') {
-        for (const loc of Object.values(ov.locations as Record<string, Record<string, unknown> | null>)) {
-          if (loc && typeof loc === 'object') rewriteLinksBlobs(loc.links, map);
-        }
-      }
+      if (ov && typeof ov === 'object') rewriteOverrideBlobs(ov, map);
     }
   }
   return copy;
@@ -348,11 +632,11 @@ async function transferBlobs(
   blobs: BlobRef[],
   source: MoveCalendarObjectSource,
   dest: MoveCalendarObjectDestination,
+  kind: 'event' | 'task',
 ): Promise<Map<string, string>> {
   const result = new Map<string, string>();
   if (blobs.length === 0) return result;
 
-  // Same client (same login, different JMAP account on one server): prefer Blob/copy.
   if (source.client === dest.client && source.accountId !== dest.accountId && typeof source.client.copyBlobs === 'function') {
     try {
       const copied = await source.client.copyBlobs(
@@ -364,7 +648,7 @@ async function transferBlobs(
       for (const blob of blobs) {
         const destId = copied[blob.blobId];
         if (!destId) {
-          throw new CalendarMoveError('attachment_failed', { attachmentName: blob.name });
+          throw new CalendarMoveError('attachment_failed', { kind, attachmentName: blob.name });
         }
         result.set(blob.blobId, destId);
       }
@@ -372,19 +656,16 @@ async function transferBlobs(
     } catch (error) {
       if (error instanceof CalendarMoveError) throw error;
       if (isOfflineOrUnreachable(error)) {
-        throw new CalendarMoveError('offline', { cause: error });
+        throw new CalendarMoveError('offline', { kind, cause: error });
       }
-      // Fall back to download + upload only when the server does not support Blob/copy at all.
       const errType = jmapErrorType(error);
       if (errType !== 'unknownMethod' && errType !== 'unsupported') {
-        // Identify which blob failed if we had multiple, otherwise name the first.
         const failed = blobs.length === 1 ? blobs[0] : await findFailingCopyBlob(blobs, source, dest) ?? blobs[0];
-        throw new CalendarMoveError('attachment_failed', { attachmentName: failed.name, cause: error });
+        throw new CalendarMoveError('attachment_failed', { kind, attachmentName: failed.name, cause: error });
       }
     }
   }
 
-  // Different logins (same or different servers) or server without Blob/copy: download and re-upload.
   for (const blob of blobs) {
     try {
       const data = await source.client.fetchBlob(blob.blobId, blob.name, blob.contentType, source.accountId);
@@ -392,15 +673,15 @@ async function transferBlobs(
       const file = new File([bytes], blob.name, { type: blob.contentType || data.type || 'application/octet-stream' });
       const uploaded = await dest.client.uploadBlob(file, { accountId: dest.accountId, noHold: true });
       if (!uploaded?.blobId) {
-        throw new CalendarMoveError('attachment_failed', { attachmentName: blob.name });
+        throw new CalendarMoveError('attachment_failed', { kind, attachmentName: blob.name });
       }
       result.set(blob.blobId, uploaded.blobId);
     } catch (error) {
       if (error instanceof CalendarMoveError) throw error;
       if (isOfflineOrUnreachable(error)) {
-        throw new CalendarMoveError('offline', { cause: error });
+        throw new CalendarMoveError('offline', { kind, cause: error });
       }
-      throw new CalendarMoveError('attachment_failed', { attachmentName: blob.name, cause: error });
+      throw new CalendarMoveError('attachment_failed', { kind, attachmentName: blob.name, cause: error });
     }
   }
   return result;
@@ -421,16 +702,24 @@ async function findFailingCopyBlob(
   return null;
 }
 
+// ─── Payload builder ────────────────────────────────────────────────────────
+
+export type CalendarAlertDefaults = Pick<Calendar, 'defaultAlertsWithTime' | 'defaultAlertsWithoutTime'>;
+
 /**
- * Strips server-set fields, applies an optional patch cleanly (normalizing
- * recurrenceRule/recurrenceRules so patches replace rules rather than leave
- * duplicates), sets the destination calendarId, and keeps all unknown fields
- * and `iCalendar`.
+ * Strips server-set fields, applies an optional task patch, materializes
+ * calendar default reminders when moving into a calendar without defaults,
+ * sets the destination calendarId, and keeps all unknown fields and `iCalendar`.
  */
 export function buildMovedPayload(
   fresh: Record<string, unknown>,
   destCalendarId: string,
-  options: { kind: 'event' | 'task'; patch?: Record<string, unknown> },
+  options: {
+    kind: 'event' | 'task';
+    patch?: Record<string, unknown>;
+    sourceCalendar?: CalendarAlertDefaults | null;
+    destCalendar?: CalendarAlertDefaults | null;
+  },
 ): Record<string, unknown> {
   const base: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(fresh)) {
@@ -438,13 +727,11 @@ export function buildMovedPayload(
     base[key] = structuredClone(value);
   }
 
-  // Normalize singular recurrenceRule -> recurrenceRules before applying app-shaped patches.
   const normalizedBase = normalizeStalwartPropertyNames(base as Partial<CalendarEvent>) as Record<string, unknown>;
   const patched = options.patch
     ? applyPatchObject(normalizedBase, options.patch)
     : normalizedBase;
 
-  // Strip server-managed fields that may have arrived in `patch` or inside overrides.
   for (const key of STRIP_ON_CREATE) delete patched[key];
 
   if (patched.recurrenceOverrides && typeof patched.recurrenceOverrides === 'object') {
@@ -461,16 +748,35 @@ export function buildMovedPayload(
     patched.recurrenceOverrides = cleanedOverrides;
   }
 
-  // Preserve the original uid so it stays the same event/task across accounts.
   if (typeof patched.uid !== 'string' || !patched.uid) {
     patched.uid = generateUUID();
   }
 
   patched.calendarIds = { [destCalendarId]: true };
 
+  // Decision E: an event using its calendar's default reminders keeps doing so
+  // when the new calendar has defaults; when the new calendar has none, it
+  // carries the old calendar's defaults over as its own explicit reminders.
+  if (patched.useDefaultAlerts === true && options.destCalendar) {
+    const allDay = Boolean(patched.showWithoutTime);
+    const destDefaults = getCalendarDefaultAlerts(options.destCalendar as Calendar, allDay);
+    const sourceDefaults = getCalendarDefaultAlerts(options.sourceCalendar as Calendar | null | undefined, allDay);
+    if (!destDefaults && sourceDefaults) {
+      patched.useDefaultAlerts = false;
+      const existingAlerts = (patched.alerts && typeof patched.alerts === 'object')
+        ? structuredClone(patched.alerts as Record<string, CalendarEventAlert>)
+        : {};
+      const mergedAlerts: Record<string, CalendarEventAlert> = { ...existingAlerts };
+      for (const [aid, alert] of Object.entries(sourceDefaults)) {
+        const key = mergedAlerts[aid] ? `src-${aid}` : aid;
+        mergedAlerts[key] = structuredClone(alert);
+      }
+      patched.alerts = mergedAlerts;
+    }
+  }
+
   if (options.kind === 'task') {
     patched['@type'] = 'Task';
-    // Moving an existing task must not invent a default time zone; preserve floating times (#1974).
     const withDates = completeBareTaskDates(patched as Record<string, unknown>);
     withDates.timeZone = withDates.timeZone ?? null;
     cleanRecurrenceRules(withDates);
@@ -478,11 +784,20 @@ export function buildMovedPayload(
   }
 
   patched['@type'] = patched['@type'] || 'Event';
-  // For guestless events, drop any stale lone-owner organizer/participant metadata from the old account.
   if (!hasEventGuests(patched)) {
     delete patched.participants;
     delete patched.organizerCalendarAddress;
     delete patched.replyTo;
+    // Also strip lone-owner participant keys inside overrides so no dangling JSON Pointer remains.
+    if (patched.recurrenceOverrides && typeof patched.recurrenceOverrides === 'object') {
+      for (const ov of Object.values(patched.recurrenceOverrides as Record<string, Record<string, unknown>>)) {
+        if (!ov || typeof ov !== 'object') continue;
+        delete ov.participants;
+        for (const k of Object.keys(ov)) {
+          if (k.startsWith('participants/')) delete ov[k];
+        }
+      }
+    }
   }
   cleanRecurrenceRules(patched);
   return patched;
@@ -490,13 +805,29 @@ export function buildMovedPayload(
 
 // ─── Comparison (Step 3) ────────────────────────────────────────────────────
 
+const TASK_PROGRESS_NORMALIZATION: Record<string, string> = {
+  'needs-action': 'needs-action',
+  needs_action: 'needs-action',
+  'in-process': 'in-process',
+  in_process: 'in-process',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  canceled: 'cancelled',
+};
+
+function normalizeTaskProgress(value: unknown): string {
+  const raw = normStr(value).trim().toLowerCase();
+  if (!raw) return '';
+  return TASK_PROGRESS_NORMALIZATION[raw] ?? raw.replaceAll('_', '-');
+}
+
 function normStr(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
 function normDateTime(value: unknown): string | null {
   if (typeof value !== 'string' || !value) return null;
-  // Normalize bare dates to midnight and drop trailing `.000` fractional seconds.
   const trimmed = value.trim();
   const base = /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? `${trimmed}T00:00:00` : trimmed;
   return base.replace(/\.000(?=(?:$|Z|[+-]\d))/, '');
@@ -524,6 +855,7 @@ function normalizeLocations(locations: unknown): string[] {
       name: normStr(loc.name),
       description: normStr(loc.description),
       coordinates: normStr(loc.coordinates),
+      links: extractLinkSignatures(loc.links),
     }))
     .sort();
 }
@@ -532,7 +864,12 @@ function normalizeVirtualLocations(vlocs: unknown): string[] {
   if (!vlocs || typeof vlocs !== 'object') return [];
   return Object.values(vlocs as Record<string, Record<string, unknown> | null>)
     .filter((v): v is Record<string, unknown> => !!v && typeof v === 'object')
-    .map((v) => stableJson({ uri: normStr(v.uri), name: normStr(v.name) }))
+    .map((v) => stableJson({
+      uri: normStr(v.uri),
+      name: normStr(v.name),
+      description: normStr(v.description),
+      links: extractLinkSignatures(v.links),
+    }))
     .sort();
 }
 
@@ -559,27 +896,55 @@ function normalizeAlerts(alerts: unknown): string[] {
     .sort();
 }
 
-function extractLinkSignatures(links: unknown): { blobs: string[]; hrefs: Set<string> } {
+function extractLinkSignatures(links: unknown): { blobs: string[]; uris: string[] } {
   const blobs: string[] = [];
-  const hrefs = new Set<string>();
-  if (!links || typeof links !== 'object') return { blobs, hrefs };
+  const uris: string[] = [];
+  if (!links || typeof links !== 'object') return { blobs, uris };
   for (const link of Object.values(links as Record<string, CalendarLink | null | undefined>)) {
     if (!link || typeof link !== 'object') continue;
     if (typeof link.blobId === 'string' && link.blobId) {
-      // Stalwart turns ephemeral upload/Blob-copy ids (`e...`) into stored inline
-      // attachment ids (`i...`) when saving an event, so match blob attachments by
-      // presence of a blobId plus their metadata (title, contentType, size).
       blobs.push(stableJson({
         title: normStr(link.title),
         contentType: normStr(link.contentType).toLowerCase(),
         size: typeof link.size === 'number' ? link.size : null,
       }));
     } else if (typeof link.href === 'string' && link.href) {
-      hrefs.add(link.href);
+      uris.push(stableJson({
+        href: link.href,
+        title: normStr(link.title),
+        rel: normStr(link.rel).toLowerCase(),
+        contentType: normStr(link.contentType).toLowerCase(),
+        display: normStr(link.display).toLowerCase(),
+      }));
     }
   }
   blobs.sort();
-  return { blobs, hrefs };
+  uris.sort();
+  return { blobs, uris };
+}
+
+function extractOverrideLinksObject(ov: Record<string, unknown>): Record<string, CalendarLink> {
+  const out: Record<string, CalendarLink> = {};
+  if (ov.links && typeof ov.links === 'object') {
+    for (const [lid, lval] of Object.entries(ov.links as Record<string, unknown>)) {
+      if (lval && typeof lval === 'object') out[lid] = structuredClone(lval as CalendarLink);
+    }
+  }
+  for (const [key, val] of Object.entries(ov)) {
+    if (!key.startsWith('links/')) continue;
+    const parts = key.split('/');
+    const lid = parts[1];
+    if (!lid) continue;
+    if (parts.length === 2) {
+      if (val && typeof val === 'object') out[lid] = structuredClone(val as CalendarLink);
+      else if (val === null) delete out[lid];
+    } else if (parts.length === 3) {
+      const existing = (out[lid] ?? {}) as unknown as Record<string, unknown>;
+      existing[parts[2]] = val;
+      out[lid] = existing as unknown as CalendarLink;
+    }
+  }
+  return out;
 }
 
 function linksMatch(expectedLinks: unknown, actualLinks: unknown): boolean {
@@ -589,13 +954,17 @@ function linksMatch(expectedLinks: unknown, actualLinks: unknown): boolean {
   for (let i = 0; i < exp.blobs.length; i++) {
     if (exp.blobs[i] !== act.blobs[i]) return false;
   }
-  for (const href of exp.hrefs) {
-    if (!act.hrefs.has(href)) return false;
+  if (exp.uris.length !== act.uris.length) return false;
+  for (let i = 0; i < exp.uris.length; i++) {
+    if (exp.uris[i] !== act.uris[i]) return false;
   }
   return true;
 }
 
-function extractXProperties(ical: unknown): Map<string, string[]> {
+/** Server-managed iCalendar properties that legitimately change on create. */
+const VOLATILE_ICAL_PROPS = new Set(['dtstamp', 'created', 'last-modified', 'sequence', 'prodid', 'uid']);
+
+function normalizeICalendarProperties(ical: unknown): Map<string, string[]> {
   const out = new Map<string, string[]>();
   if (!ical || typeof ical !== 'object') return out;
   const props = (ical as { properties?: unknown }).properties;
@@ -603,14 +972,50 @@ function extractXProperties(ical: unknown): Map<string, string[]> {
   for (const entry of props) {
     if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue;
     const name = entry[0].toLowerCase();
-    if (!name.startsWith('x-')) continue;
-    const val = stableJson(entry[3] ?? null);
+    if (VOLATILE_ICAL_PROPS.has(name)) continue;
+    const params = entry[1] && typeof entry[1] === 'object' ? entry[1] : {};
+    const type = typeof entry[2] === 'string' ? entry[2].toLowerCase() : '';
+    const value = entry[3] ?? null;
+    const sig = stableJson({ params, type, value });
     const list = out.get(name) ?? [];
-    list.push(val);
+    list.push(sig);
     out.set(name, list);
   }
   for (const list of out.values()) list.sort();
   return out;
+}
+
+function normalizeICalendarComponents(ical: unknown): string[] {
+  if (!ical || typeof ical !== 'object') return [];
+  const comps = (ical as { components?: unknown }).components;
+  if (!Array.isArray(comps)) return [];
+  return comps.map((c) => stableJson(c)).sort();
+}
+
+function iCalendarMatches(expectedIcal: unknown, actualIcal: unknown): boolean {
+  const expProps = normalizeICalendarProperties(expectedIcal);
+  if (expProps.size > 0) {
+    const actProps = normalizeICalendarProperties(actualIcal);
+    for (const [name, vals] of expProps.entries()) {
+      const got = actProps.get(name);
+      if (!got || stableJson(vals) !== stableJson(got)) return false;
+    }
+  }
+  const expComps = normalizeICalendarComponents(expectedIcal);
+  if (expComps.length > 0) {
+    const actComps = normalizeICalendarComponents(actualIcal);
+    if (stableJson(expComps) !== stableJson(actComps)) return false;
+  }
+  return true;
+}
+
+function normalizeRelatedTo(relatedTo: unknown): string {
+  if (!relatedTo || typeof relatedTo !== 'object') return '';
+  const entries = Object.entries(relatedTo as Record<string, unknown>)
+    .filter(([, v]) => v && typeof v === 'object')
+    .map(([uid, v]) => [uid, activeKeys((v as { relation?: unknown }).relation)] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return entries.length > 0 ? stableJson(entries) : '';
 }
 
 function normalizeOverrideKey(key: string): string {
@@ -623,6 +1028,54 @@ function extractRules(obj: Record<string, unknown>, pluralKey: string, singularK
   if (!val) return null;
   if (Array.isArray(val)) return val.length > 0 ? (val as CalendarRecurrenceRule[]) : null;
   return [val as CalendarRecurrenceRule];
+}
+
+function compareOverrideEntry(expOv: Record<string, unknown>, actOv: Record<string, unknown>): boolean {
+  if (Boolean(expOv.excluded) !== Boolean(actOv.excluded)) return false;
+  if (expOv.excluded) return true;
+
+  if (expOv.title !== undefined && normStr(expOv.title) !== normStr(actOv.title)) return false;
+  if (expOv.start !== undefined && normDateTime(expOv.start) !== normDateTime(actOv.start)) return false;
+  if (expOv.showWithoutTime !== undefined && Boolean(expOv.showWithoutTime) !== Boolean(actOv.showWithoutTime)) return false;
+  if (expOv.duration !== undefined) {
+    const allDay = Boolean(expOv.showWithoutTime);
+    const expDur = normDuration(expOv.duration, allDay);
+    const actDur = normDuration(actOv.duration, Boolean(actOv.showWithoutTime));
+    if (expDur !== null && actDur !== expDur) return false;
+  }
+  if (expOv.timeZone !== undefined && canonicalTimeZone(expOv.timeZone as string | null) !== canonicalTimeZone(actOv.timeZone as string | null)) {
+    return false;
+  }
+  if (expOv.endTimeZone !== undefined && canonicalTimeZone(expOv.endTimeZone as string | null) !== canonicalTimeZone(actOv.endTimeZone as string | null)) {
+    return false;
+  }
+  if (expOv.description !== undefined && normStr(expOv.description) !== normStr(actOv.description)) return false;
+  if (expOv.descriptionContentType !== undefined) {
+    const expCt = normStr(expOv.descriptionContentType).toLowerCase() || 'text/plain';
+    const actCt = normStr(actOv.descriptionContentType).toLowerCase() || 'text/plain';
+    if (expCt !== actCt) return false;
+  }
+  if (expOv.status !== undefined && (normStr(expOv.status) || 'confirmed') !== (normStr(actOv.status) || 'confirmed')) return false;
+  if (expOv.freeBusyStatus !== undefined && (normStr(expOv.freeBusyStatus) || 'busy') !== (normStr(actOv.freeBusyStatus) || 'busy')) return false;
+  if (expOv.privacy !== undefined && (normStr(expOv.privacy) || 'public') !== (normStr(actOv.privacy) || 'public')) return false;
+  if (expOv.color !== undefined && normStr(expOv.color).toLowerCase() !== normStr(actOv.color).toLowerCase()) return false;
+  if (expOv.priority !== undefined && Number(expOv.priority ?? 0) !== Number(actOv.priority ?? 0)) return false;
+  if (expOv.keywords !== undefined && stableJson(activeKeys(expOv.keywords)) !== stableJson(activeKeys(actOv.keywords))) return false;
+  if (expOv.categories !== undefined && stableJson(activeKeys(expOv.categories)) !== stableJson(activeKeys(actOv.categories))) return false;
+  if (expOv.locations !== undefined && stableJson(normalizeLocations(expOv.locations)) !== stableJson(normalizeLocations(actOv.locations))) return false;
+  if (expOv.virtualLocations !== undefined && stableJson(normalizeVirtualLocations(expOv.virtualLocations)) !== stableJson(normalizeVirtualLocations(actOv.virtualLocations))) {
+    return false;
+  }
+  if (expOv.useDefaultAlerts !== undefined && Boolean(expOv.useDefaultAlerts) !== Boolean(actOv.useDefaultAlerts)) return false;
+  if (expOv.alerts !== undefined && stableJson(normalizeAlerts(expOv.alerts)) !== stableJson(normalizeAlerts(actOv.alerts))) return false;
+
+  const expLinks = extractOverrideLinksObject(expOv);
+  if (Object.keys(expLinks).length > 0) {
+    const actLinks = extractOverrideLinksObject(actOv);
+    if (!linksMatch(expLinks, actLinks)) return false;
+  }
+  if (!iCalendarMatches(expOv.iCalendar, actOv.iCalendar)) return false;
+  return true;
 }
 
 /**
@@ -646,6 +1099,11 @@ export function compareMovedCalendarObject(
 
   if (normStr(expected.title) !== normStr(actual.title)) missing.push('title');
   if (normStr(expected.description) !== normStr(actual.description)) missing.push('description');
+  if (expected.descriptionContentType != null || actual.descriptionContentType != null) {
+    const expCt = normStr(expected.descriptionContentType).toLowerCase() || 'text/plain';
+    const actCt = normStr(actual.descriptionContentType).toLowerCase() || 'text/plain';
+    if (expCt !== actCt) missing.push('descriptionContentType');
+  }
 
   const expAllDay = Boolean(expected.showWithoutTime);
   const actAllDay = Boolean(actual.showWithoutTime);
@@ -660,13 +1118,19 @@ export function compareMovedCalendarObject(
   }
 
   if (!expAllDay) {
-    const expTz = (expected.timeZone as string | null | undefined) ?? null;
-    const actTz = (actual.timeZone as string | null | undefined) ?? null;
+    const expTz = canonicalTimeZone(expected.timeZone as string | null | undefined);
+    const actTz = canonicalTimeZone(actual.timeZone as string | null | undefined);
     if (expTz !== actTz) missing.push('timeZone');
 
-    const expEndTz = (expected.endTimeZone as string | null | undefined) ?? null;
-    const actEndTz = (actual.endTimeZone as string | null | undefined) ?? null;
+    const expEndTz = canonicalTimeZone(expected.endTimeZone as string | null | undefined);
+    const actEndTz = canonicalTimeZone(actual.endTimeZone as string | null | undefined);
     if (expEndTz !== actEndTz) missing.push('endTimeZone');
+  }
+
+  if (expected.timeZones && typeof expected.timeZones === 'object' && Object.keys(expected.timeZones as object).length > 0) {
+    if (stableJson(expected.timeZones) !== stableJson(actual.timeZones ?? null)) {
+      missing.push('timeZones');
+    }
   }
 
   const expStatus = normStr(expected.status) || 'confirmed';
@@ -685,8 +1149,20 @@ export function compareMovedCalendarObject(
   const actColor = normStr(actual.color).toLowerCase();
   if (expColor && expColor !== actColor) missing.push('color');
 
+  if (Number(expected.priority ?? 0) !== Number(actual.priority ?? 0)) {
+    missing.push('priority');
+  }
+
   if (stableJson(activeKeys(expected.keywords)) !== stableJson(activeKeys(actual.keywords))) {
     missing.push('keywords');
+  }
+
+  if (expected.categories !== undefined && stableJson(activeKeys(expected.categories)) !== stableJson(activeKeys(actual.categories))) {
+    missing.push('categories');
+  }
+
+  if (normalizeRelatedTo(expected.relatedTo) !== normalizeRelatedTo(actual.relatedTo)) {
+    missing.push('relatedTo');
   }
 
   if (stableJson(normalizeLocations(expected.locations)) !== stableJson(normalizeLocations(actual.locations))) {
@@ -697,16 +1173,26 @@ export function compareMovedCalendarObject(
     missing.push('virtualLocations');
   }
 
-  // Alerts: when not using calendar defaults, every custom alert must survive.
-  if (!expected.useDefaultAlerts) {
+  // Alerts: when not using calendar defaults, custom alerts (including none) must match;
+  // when using calendar defaults, `useDefaultAlerts` and any explicit extra alerts must survive.
+  if (expected.useDefaultAlerts) {
+    if (!actual.useDefaultAlerts) missing.push('useDefaultAlerts');
+    const expAlerts = normalizeAlerts(expected.alerts);
+    if (expAlerts.length > 0) {
+      const actAlerts = normalizeAlerts(actual.alerts);
+      if (stableJson(expAlerts) !== stableJson(actAlerts)) {
+        missing.push('alerts');
+      }
+    }
+  } else {
     const expAlerts = normalizeAlerts(expected.alerts);
     const actAlerts = normalizeAlerts(actual.alerts);
-    if (expAlerts.length > 0 && stableJson(expAlerts) !== stableJson(actAlerts)) {
+    if (stableJson(expAlerts) !== stableJson(actAlerts)) {
       missing.push('alerts');
     }
   }
 
-  // Links / attachments: every expected blob attachment and URI link must be present.
+  // Links / attachments: every expected blob attachment and URI link (with metadata) must match.
   if (!linksMatch(expected.links, actual.links)) {
     missing.push('links');
   }
@@ -723,7 +1209,7 @@ export function compareMovedCalendarObject(
     missing.push('excludedRecurrenceRule');
   }
 
-  // Recurrence overrides: every excluded or modified occurrence must survive.
+  // Recurrence overrides: every excluded or modified occurrence and all of its fields must survive.
   const expOverrides = (expected.recurrenceOverrides && typeof expected.recurrenceOverrides === 'object')
     ? expected.recurrenceOverrides as Record<string, Record<string, unknown>>
     : {};
@@ -737,68 +1223,22 @@ export function compareMovedCalendarObject(
   for (const [k, expOv] of Object.entries(expOverrides)) {
     if (!expOv || typeof expOv !== 'object') continue;
     const actOv = actOverrides.get(normalizeOverrideKey(k));
-    if (!actOv) {
+    if (!actOv || !compareOverrideEntry(expOv, actOv)) {
       missing.push('recurrenceOverrides');
       break;
-    }
-    if (Boolean(expOv.excluded) !== Boolean(actOv.excluded)) {
-      missing.push('recurrenceOverrides');
-      break;
-    }
-    if (!expOv.excluded) {
-      if (expOv.title !== undefined && normStr(expOv.title) !== normStr(actOv.title)) {
-        missing.push('recurrenceOverrides');
-        break;
-      }
-      if (expOv.start !== undefined && normDateTime(expOv.start) !== normDateTime(actOv.start)) {
-        missing.push('recurrenceOverrides');
-        break;
-      }
-      if (expOv.description !== undefined && normStr(expOv.description) !== normStr(actOv.description)) {
-        missing.push('recurrenceOverrides');
-        break;
-      }
-      if (expOv.links && !linksMatch(expOv.links, actOv.links)) {
-        missing.push('recurrenceOverrides');
-        break;
-      }
-      const expOvX = extractXProperties(expOv.iCalendar);
-      if (expOvX.size > 0) {
-        const actOvX = extractXProperties(actOv.iCalendar);
-        let lostX = false;
-        for (const [name, vals] of expOvX.entries()) {
-          const got = actOvX.get(name);
-          if (!got || stableJson(vals) !== stableJson(got)) lostX = true;
-        }
-        if (lostX) {
-          missing.push('recurrenceOverrides');
-          break;
-        }
-      }
     }
   }
 
-  // Unmapped iCalendar X- properties (e.g. X-APPLE-SORT-ORDER or CalDAV custom X- properties).
-  const expX = extractXProperties(expected.iCalendar);
-  if (expX.size > 0) {
-    const actX = extractXProperties(actual.iCalendar);
-    for (const [name, vals] of expX.entries()) {
-      const got = actX.get(name);
-      if (!got || stableJson(vals) !== stableJson(got)) {
-        missing.push('iCalendar');
-        break;
-      }
-    }
+  // Unmapped iCalendar properties (X- and non-X- like RESOURCES/CONTACT/COMMENT, with parameters) and components.
+  if (!iCalendarMatches(expected.iCalendar, actual.iCalendar)) {
+    missing.push('iCalendar');
   }
 
   // Task-specific properties.
   if (kind === 'task' || isTaskObject(expected)) {
     if (normDateTime(expected.due) !== normDateTime(actual.due)) missing.push('due');
-    if (expected.progress != null && normStr(expected.progress).toLowerCase() !== normStr(actual.progress).toLowerCase()) {
+    if (expected.progress != null && normalizeTaskProgress(expected.progress) !== normalizeTaskProgress(actual.progress)) {
       missing.push('progress');
-    }
-    if (expected.priority != null && Number(expected.priority) !== Number(actual.priority ?? 0)) {
-      missing.push('priority');
     }
     if (expected.percentComplete != null && Number(expected.percentComplete) !== Number(actual.percentComplete)) {
       missing.push('percentComplete');
@@ -806,6 +1246,19 @@ export function compareMovedCalendarObject(
   }
 
   return missing;
+}
+
+/**
+ * Produces a deterministic snapshot of a source object's substantive content
+ * so we can detect whether another client edited it between Step 1 and Step 4.
+ */
+function sourceContentFingerprint(obj: Record<string, unknown>): string {
+  const cleaned: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'updated' || k === 'created' || k === 'sequence' || k === 'utcStart' || k === 'utcEnd') continue;
+    cleaned[k] = v;
+  }
+  return stableJson(cleaned);
 }
 
 // ─── 5-Step Move Execution ──────────────────────────────────────────────────
@@ -826,26 +1279,41 @@ export interface MoveCalendarObjectDestination {
 
 export interface MoveCalendarObjectOptions {
   kind: 'event' | 'task';
-  /** Edits to apply on top of the fresh source copy before creating in destination. */
+  /** Optional patch (used by tasks; events save edits first and move unchanged). */
   patch?: Record<string, unknown>;
   /** User's calendar addresses in the source account (for fresh-copy invitation/guest checks). */
   userEmails?: string[];
-  /** Optional plugin transform (e.g. calendarHooks.onCreatingEvent). */
-  transformCreate?: (clean: Partial<CalendarEvent>) => Promise<{
-    serverEvent: Partial<CalendarEvent>;
-    localEvent: Partial<CalendarEvent>;
-  }>;
+  /** Source calendar default alerts (used to preserve reminders when destination has no defaults). */
+  sourceCalendar?: CalendarAlertDefaults | null;
+  /** Destination calendar default alerts. */
+  destCalendar?: CalendarAlertDefaults | null;
+  /** Pause schedule (ms) when retrying create UID lookup after a lost answer. */
+  createRecoveryDelaysMs?: readonly number[];
+  /** Pause schedule (ms) when repeating destroy after a lost answer. */
+  destroyRetryDelaysMs?: readonly number[];
+  /** Max `stateMismatch` re-reads when other objects in the source account change during destroy. */
+  maxStateMismatchRetries?: number;
 }
 
 export interface MoveCalendarObjectResult {
   createdId: string;
   createdObject: Record<string, unknown>;
-  localEvent?: Partial<CalendarEvent>;
+  /** True when a lost create or destroy answer was recovered via UID/retry. */
+  recoveredByUid: boolean;
+}
+
+const DEFAULT_CREATE_RECOVERY_DELAYS_MS = [1500, 3000] as const;
+const DEFAULT_DESTROY_RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
+const DEFAULT_MAX_STATE_MISMATCH_RETRIES = 4;
+const STATE_MISMATCH_PAUSE_MS = 50;
+
+function sleep(ms: number): Promise<void> {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
 /**
- * Best-effort rollback of a newly created copy in the destination account.
- * Returns `true` only when the destination copy is confirmed gone.
+ * Best-effort rollback of a copy proven to be created by us in the destination
+ * account. Returns `true` only when the destination copy is confirmed gone.
  */
 async function rollbackDestination(
   dest: MoveCalendarObjectDestination,
@@ -857,10 +1325,9 @@ async function rollbackDestination(
     return true;
   } catch (error) {
     if (jmapErrorType(error) === 'notFound') return true;
-    if (isServerRefusal(error)) return false;
-    // Lost response: ask destination by uid whether the rollback actually succeeded.
+    if (isDefiniteNonWrite(error)) return false;
     try {
-      const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId);
+      const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId, { inCalendar: dest.calendarId });
       return !ids.includes(createdId);
     } catch {
       return false;
@@ -869,14 +1336,56 @@ async function rollbackDestination(
 }
 
 /**
+ * Searches destination by `uid` AND `dest.calendarId` after a lost create
+ * response, returning a candidate ONLY if it matches what we sent. Any other
+ * object sharing the `uid` is left completely untouched.
+ */
+async function findCreatedCopyByUid(
+  dest: MoveCalendarObjectDestination,
+  uid: string,
+  expected: Record<string, unknown>,
+  kind: 'event' | 'task',
+  delaysMs: readonly number[],
+): Promise<{ id: string; object: Record<string, unknown> } | null> {
+  const tryOnce = async (): Promise<{ id: string; object: Record<string, unknown> } | null> => {
+    const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId, { inCalendar: dest.calendarId });
+    for (const candidateId of ids) {
+      const got = await dest.client.getCalendarObjectFull(candidateId, dest.accountId);
+      if (!got) continue;
+      if (compareMovedCalendarObject(expected, got.object, kind).length === 0) {
+        return { id: candidateId, object: got.object };
+      }
+    }
+    return null;
+  };
+
+  for (let attempt = 0; attempt <= delaysMs.length; attempt++) {
+    if (attempt > 0) await sleep(delaysMs[attempt - 1]);
+    try {
+      const match = await tryOnce();
+      if (match) return match;
+    } catch {
+      // Keep retrying through remaining pauses before declaring create_uncertain.
+    }
+  }
+  return null;
+}
+
+/**
  * Moves a calendar event or task from `source` to `dest` with zero data loss
- * and zero silent duplication across network drops and server refusals.
+ * and zero silent duplication across concurrent edits, network drops, timeouts,
+ * and server refusals.
  */
 export async function moveCalendarObjectAcrossAccounts(
   source: MoveCalendarObjectSource,
   dest: MoveCalendarObjectDestination,
   options: MoveCalendarObjectOptions,
 ): Promise<MoveCalendarObjectResult> {
+  const kind = options.kind;
+  const createDelays = options.createRecoveryDelaysMs ?? DEFAULT_CREATE_RECOVERY_DELAYS_MS;
+  const destroyDelays = options.destroyRetryDelaysMs ?? DEFAULT_DESTROY_RETRY_DELAYS_MS;
+  const maxStateMismatch = options.maxStateMismatchRetries ?? DEFAULT_MAX_STATE_MISMATCH_RETRIES;
+
   // Never queue cross-account moves offline.
   if (
     (typeof navigator !== 'undefined' && navigator.onLine === false)
@@ -884,158 +1393,272 @@ export async function moveCalendarObjectAcrossAccounts(
     || dest.client.isOfflineOnly?.()
     || isStandInId(source.id)
   ) {
-    throw new CalendarMoveError('offline');
+    throw new CalendarMoveError('offline', { kind });
   }
 
-  // Step 1: Read the complete object fresh from the source server (including iCalendar & recurrenceOverrides).
-  let fresh: Record<string, unknown> | null;
-  try {
-    fresh = await source.client.getCalendarObjectFull(source.id, source.accountId);
-  } catch (error) {
-    if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
-    throw error;
-  }
-  if (!fresh) {
-    throw new CalendarMoveError('not_found');
-  }
-
-  // Re-check eligibility against the fresh server copy for events.
-  if (options.kind === 'event') {
-    if (fresh.recurrenceId != null) {
-      throw new CalendarMoveError('occurrence');
-    }
-    if (isReceivedInvitation(fresh, options.userEmails ?? [])) {
-      throw new CalendarMoveError('invitation');
-    }
-    if (hasEventGuests(fresh)) {
-      throw new CalendarMoveError('guests');
-    }
-    if (options.patch?.participants && hasEventGuests({ ...fresh, participants: options.patch.participants })) {
-      throw new CalendarMoveError('guests');
-    }
-  }
-
-  const basePayload = buildMovedPayload(fresh, dest.calendarId, {
-    kind: options.kind,
-    patch: options.patch,
-  });
-  const uid = basePayload.uid as string;
-
-  // Pre-check destination by uid: never create a second copy if the uid already exists there.
-  let existingInDest: string[];
-  try {
-    existingInDest = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId);
-  } catch (error) {
-    if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
-    throw error;
-  }
-  if (existingInDest.length > 0) {
-    throw new CalendarMoveError('already_exists');
-  }
-
-  // Step 2a: Transfer any attachment blobs BEFORE writing anything to destination.
-  const blobs = collectPayloadBlobs(basePayload);
-  const blobMap = await transferBlobs(blobs, source, dest);
-  let outgoingPayload = rewritePayloadBlobs(basePayload, blobMap);
-  let localEvent: Partial<CalendarEvent> | undefined;
-
-  if (options.transformCreate) {
-    const transformed = await options.transformCreate(outgoingPayload as Partial<CalendarEvent>);
-    outgoingPayload = transformed.serverEvent as Record<string, unknown>;
-    localEvent = transformed.localEvent;
-  }
-
-  // Step 2b: Create in destination with sendSchedulingMessages: false.
-  let createdId: string;
-  try {
-    const created = await dest.client.createCalendarObjectRaw(
-      outgoingPayload,
-      dest.accountId,
-      options.kind === 'task' ? 'new-task' : 'new-event',
-    );
-    createdId = created.id;
-  } catch (error) {
-    if (isServerRefusal(error)) {
-      if (jmapErrorType(error) === 'alreadyExists') {
-        throw new CalendarMoveError('already_exists', { cause: error });
-      }
-      throw error;
-    }
-    // Lost response: ask destination server by uid instead of guessing or retrying create.
-    let foundIds: string[];
+  for (let restartAttempt = 0; restartAttempt <= 1; restartAttempt++) {
+    // Step 1: Read the complete object fresh from the source server with its state.
+    let step1: { object: Record<string, unknown>; state: string } | null;
     try {
-      foundIds = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId);
-    } catch {
-      throw new CalendarMoveError('create_uncertain', { cause: error });
-    }
-    if (foundIds.length === 0) {
-      if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
+      step1 = await source.client.getCalendarObjectFull(source.id, source.accountId);
+    } catch (error) {
+      if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { kind, cause: error });
       throw error;
     }
-    createdId = foundIds[0];
-  }
-
-  // Step 3: Read back the newly created object in full and compare before touching the original.
-  let readBack: Record<string, unknown> | null;
-  try {
-    readBack = await dest.client.getCalendarObjectFull(createdId, dest.accountId);
-  } catch (error) {
-    const rolledBack = await rollbackDestination(dest, createdId, uid);
-    if (!rolledBack) {
-      throw new CalendarMoveError('both_exist', { cause: error });
+    if (!step1) {
+      throw new CalendarMoveError('not_found', { kind });
     }
-    if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
-    throw new CalendarMoveError('verification_failed', { missing: ['readback'], cause: error });
-  }
-  if (!readBack) {
-    const rolledBack = await rollbackDestination(dest, createdId, uid);
-    if (!rolledBack) {
-      throw new CalendarMoveError('both_exist');
-    }
-    throw new CalendarMoveError('verification_failed', { missing: ['readback'] });
-  }
+    const fresh = step1.object;
+    const step1Fingerprint = sourceContentFingerprint(fresh);
 
-  const missing = compareMovedCalendarObject(outgoingPayload, readBack, options.kind);
-  if (missing.length > 0) {
-    const rolledBack = await rollbackDestination(dest, createdId, uid);
-    if (!rolledBack) {
-      throw new CalendarMoveError('both_exist', { missing });
-    }
-    throw new CalendarMoveError('verification_failed', { missing });
-  }
-
-  // Step 4: Remove the original from the source account with sendSchedulingMessages: false.
-  try {
-    await source.client.destroyCalendarObjectRaw(source.id, source.accountId);
-  } catch (error) {
-    if (isServerRefusal(error)) {
-      // If the source already reports notFound, the original is already gone.
-      if (jmapErrorType(error) === 'notFound') {
-        return { createdId, createdObject: readBack, localEvent };
+    // Re-check eligibility against the fresh server copy for events.
+    if (kind === 'event') {
+      if (fresh.recurrenceId != null) {
+        throw new CalendarMoveError('occurrence', { kind });
       }
+      if (isReceivedInvitation(fresh, options.userEmails ?? [])) {
+        throw new CalendarMoveError('invitation', { kind });
+      }
+      if (hasEventGuests(fresh)) {
+        throw new CalendarMoveError('guests', { kind });
+      }
+      if (options.patch?.participants && hasEventGuests({ ...fresh, participants: options.patch.participants })) {
+        throw new CalendarMoveError('guests', { kind });
+      }
+      if (hasCustomTimeZone(fresh)) {
+        throw new CalendarMoveError('custom_timezone', { kind });
+      }
+    }
+
+    const basePayload = buildMovedPayload(fresh, dest.calendarId, {
+      kind,
+      patch: options.patch,
+      sourceCalendar: options.sourceCalendar,
+      destCalendar: options.destCalendar,
+    });
+    const uid = basePayload.uid as string;
+
+    // Pre-check destination account by uid: never create a second copy if the uid already exists there.
+    let existingInDest: string[];
+    try {
+      existingInDest = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId);
+    } catch (error) {
+      if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { kind, cause: error });
+      throw error;
+    }
+    if (existingInDest.length > 0) {
+      throw new CalendarMoveError('already_exists', { kind });
+    }
+
+    // Step 2a: Transfer every attachment blob (including override `links/<id>`) BEFORE writing to destination.
+    const blobs = collectPayloadBlobs(basePayload);
+    const blobMap = await transferBlobs(blobs, source, dest, kind);
+    const outgoingPayload = rewritePayloadBlobs(basePayload, blobMap);
+
+    // Step 2b: Create in destination with sendSchedulingMessages: false.
+    let createdId: string;
+    let readBack: Record<string, unknown> | null = null;
+    let recoveredByUid = false;
+
+    try {
+      const created = await dest.client.createCalendarObjectRaw(
+        outgoingPayload,
+        dest.accountId,
+        kind === 'task' ? 'new-task' : 'new-event',
+      );
+      createdId = created.id;
+    } catch (error) {
+      if (isDefiniteNonWrite(error)) {
+        if (jmapErrorType(error) === 'alreadyExists') {
+          throw new CalendarMoveError('already_exists', { kind, cause: error });
+        }
+        if (isPrivacyRefusal(error, fresh)) {
+          throw new CalendarMoveError('private_in_shared', { kind, cause: error });
+        }
+        if (error instanceof OfflineUnavailableError || (error instanceof Error && error.name === 'OfflineUnavailableError')) {
+          throw new CalendarMoveError('offline', { kind, cause: error });
+        }
+        throw error;
+      }
+      // Decision C: lost answer (timeout / broken line) — ask by uid AND destination
+      // calendar with retries, accepting ONLY an object equal to what we sent.
+      // Never delete anything not proven ours; never report "no connection".
+      const recovered = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, createDelays);
+      if (!recovered) {
+        throw new CalendarMoveError('create_uncertain', { kind, cause: error });
+      }
+      createdId = recovered.id;
+      readBack = recovered.object;
+      recoveredByUid = true;
+    }
+
+    // Step 3: Read back our newly created copy in full and compare before touching the original.
+    // (When recovered by UID above, `readBack` was already read and verified equal.)
+    if (!readBack) {
+      let got: { object: Record<string, unknown>; state: string } | null;
+      try {
+        got = await dest.client.getCalendarObjectFull(createdId, dest.accountId);
+      } catch (error) {
+        const rolledBack = await rollbackDestination(dest, createdId, uid);
+        if (!rolledBack) {
+          throw new CalendarMoveError('both_exist', { kind, cause: error });
+        }
+        if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { kind, cause: error });
+        throw new CalendarMoveError('verification_failed', { kind, missing: ['readback'], cause: error });
+      }
+      if (!got) {
+        const rolledBack = await rollbackDestination(dest, createdId, uid);
+        if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
+        throw new CalendarMoveError('verification_failed', { kind, missing: ['readback'] });
+      }
+      readBack = got.object;
+      const missing = compareMovedCalendarObject(outgoingPayload, readBack, kind);
+      if (missing.length > 0) {
+        const rolledBack = await rollbackDestination(dest, createdId, uid);
+        if (!rolledBack) throw new CalendarMoveError('both_exist', { kind, missing });
+        throw new CalendarMoveError('verification_failed', { kind, missing });
+      }
+    }
+
+    // Step 4 (Decision B): Re-read original in full with its state right before
+    // destroying, guard destroy with `ifInState`, restart once if changed
+    // elsewhere, and NEVER roll back the copy once a destroy goes out without a
+    // clear answer.
+    let latestState = step1.state;
+    let shouldRestart = false;
+    let destroySentWithoutClearAnswer = false;
+    let stateMismatchCount = 0;
+    let noAnswerAttempt = 0;
+
+    const rereadAndCheckSource = async (): Promise<'same' | 'gone' | 'changed'> => {
+      const latest = await source.client.getCalendarObjectFull(source.id, source.accountId);
+      if (!latest) return 'gone';
+      latestState = latest.state;
+      return sourceContentFingerprint(latest.object) === step1Fingerprint ? 'same' : 'changed';
+    };
+
+    // Mandatory fresh re-read right before the first destroy attempt.
+    let preDestroyCheck: 'same' | 'gone' | 'changed';
+    try {
+      preDestroyCheck = await rereadAndCheckSource();
+    } catch (error) {
+      // No destroy has gone out yet, so rollback is completely safe.
       const rolledBack = await rollbackDestination(dest, createdId, uid);
-      throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { cause: error });
+      if (!rolledBack) throw new CalendarMoveError('both_exist', { kind, cause: error });
+      if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { kind, cause: error });
+      throw new CalendarMoveError('delete_refused', { kind, cause: error });
     }
-    // Lost response on destroy: ask the source server by uid before deciding whether to roll back.
-    let remainingInSource: string[];
-    try {
-      remainingInSource = await source.client.findCalendarObjectIdsByUid(uid, source.accountId);
-    } catch {
-      // Source server unreachable: DO NOT delete the destination copy or we risk losing the event.
-      throw new CalendarMoveError('delete_uncertain', { cause: error });
+
+    if (preDestroyCheck === 'gone') {
+      const rolledBack = await rollbackDestination(dest, createdId, uid);
+      if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
+      throw new CalendarMoveError('not_found', { kind });
     }
-    if (!remainingInSource.includes(source.id)) {
-      // The destroy actually succeeded on the source server.
-      return { createdId, createdObject: readBack, localEvent };
+
+    if (preDestroyCheck === 'changed') {
+      const rolledBack = await rollbackDestination(dest, createdId, uid);
+      if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
+      if (restartAttempt === 0) {
+        shouldRestart = true;
+      } else {
+        throw new CalendarMoveError('changed_elsewhere', { kind });
+      }
     }
-    // The original is still in the source account: safely roll back the destination copy.
-    const rolledBack = await rollbackDestination(dest, createdId, uid);
-    if (!rolledBack) {
-      throw new CalendarMoveError('both_exist', { cause: error });
+
+    if (shouldRestart) continue;
+
+    // Execute destroy with `ifInState` and bounded retries on `stateMismatch` and lost answers.
+    while (true) {
+      try {
+        await source.client.destroyCalendarObjectRaw(
+          source.id,
+          source.accountId,
+          latestState ? { ifInState: latestState } : undefined,
+        );
+        return { createdId, createdObject: readBack, recoveredByUid };
+      } catch (error) {
+        const errType = jmapErrorType(error);
+
+        // "not found" is the answer wanted: original is gone.
+        if (errType === 'notFound') {
+          return { createdId, createdObject: readBack, recoveredByUid };
+        }
+
+        // `stateMismatch`: another write in the account advanced state; check whether THIS object changed or is already gone.
+        if (errType === 'stateMismatch') {
+          stateMismatchCount += 1;
+          let status: 'same' | 'gone' | 'changed';
+          try {
+            status = await rereadAndCheckSource();
+          } catch (readErr) {
+            if (destroySentWithoutClearAnswer) {
+              // Never roll back once a destroy went out without a clear answer.
+              throw new CalendarMoveError('delete_uncertain', { kind, cause: readErr });
+            }
+            const rolledBack = await rollbackDestination(dest, createdId, uid);
+            throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { kind, cause: readErr });
+          }
+
+          if (status === 'gone') {
+            // Either our earlier timed-out destroy landed, or it was deleted; if we had sent a destroy, move succeeded.
+            if (destroySentWithoutClearAnswer) {
+              return { createdId, createdObject: readBack, recoveredByUid: true };
+            }
+            const rolledBack = await rollbackDestination(dest, createdId, uid);
+            if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
+            throw new CalendarMoveError('not_found', { kind });
+          }
+
+          if (status === 'changed') {
+            if (destroySentWithoutClearAnswer) {
+              throw new CalendarMoveError('delete_uncertain', { kind });
+            }
+            const rolledBack = await rollbackDestination(dest, createdId, uid);
+            if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
+            if (restartAttempt === 0) {
+              shouldRestart = true;
+              break;
+            }
+            throw new CalendarMoveError('changed_elsewhere', { kind });
+          }
+
+          // Same event: only another object in the account changed state; retry destroy with updated `ifInState`.
+          if (stateMismatchCount <= maxStateMismatch) {
+            await sleep(STATE_MISMATCH_PAUSE_MS);
+            continue;
+          }
+          if (destroySentWithoutClearAnswer) {
+            throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
+          }
+          const rolledBack = await rollbackDestination(dest, createdId, uid);
+          throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { kind, cause: error });
+        }
+
+        // Clear refusal (forbidden, 401/403/429/4xx/5xx server answer, RequestNotSentError, OfflineUnavailableError):
+        // Roll back ONLY if no earlier destroy went out without a clear answer.
+        if (isDefiniteNonWrite(error)) {
+          if (destroySentWithoutClearAnswer) {
+            throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
+          }
+          const rolledBack = await rollbackDestination(dest, createdId, uid);
+          throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { kind, cause: error });
+        }
+
+        // Decision B: destroy went out without a clear answer (timeout / broken line).
+        // NEVER roll back the copy; repeat the destroy after pauses instead.
+        destroySentWithoutClearAnswer = true;
+        recoveredByUid = true;
+        if (noAnswerAttempt < destroyDelays.length) {
+          await sleep(destroyDelays[noAnswerAttempt]);
+          noAnswerAttempt += 1;
+          continue;
+        }
+        throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
+      }
     }
-    if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
-    throw new CalendarMoveError('delete_refused', { cause: error });
+
+    if (shouldRestart) continue;
   }
 
-  return { createdId, createdObject: readBack, localEvent };
+  throw new CalendarMoveError('changed_elsewhere', { kind });
 }

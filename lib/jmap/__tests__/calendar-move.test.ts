@@ -2,9 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JMAPClient } from '@/lib/jmap/client';
 import { SessionConnection } from '@/lib/jmap/core/session';
 import {
+  AccountUnavailableError,
+  CredentialsRefusedError,
+  RateLimitError,
+  RequestNotSentError,
+  RequestTimeoutError,
+} from '@/lib/jmap/core/errors';
+import {
   assertEventMovableAcrossAccounts,
+  buildMovedPayload,
   CalendarMoveError,
   compareMovedCalendarObject,
+  hasCustomTimeZone,
+  hasEventGuests,
   moveCalendarObjectAcrossAccounts,
 } from '@/lib/jmap/calendar-move';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
@@ -16,6 +26,7 @@ import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
  */
 class FakeMoveServer {
   readonly accounts = new Map<string, Map<string, Record<string, unknown>>>();
+  readonly states = new Map<string, number>();
   readonly blobs = new Map<string, Map<string, { data: Uint8Array; type: string }>>();
   readonly calls: Array<{ method: string; args: Record<string, unknown> }> = [];
   nextId = 1;
@@ -27,12 +38,20 @@ class FakeMoveServer {
   dropCreateResponseBeforeWrite = false;
   dropDestroyResponseAfterWrite = false;
   dropDestroyResponseBeforeWrite = false;
+  dropDestroyResponsesCount = 0;
+  throwOnCreate: Error | null = null;
+  throwOnDestroy: Error | null = null;
+  httpStatusOnCreate: number | null = null;
+  httpStatusOnDestroy: number | null = null;
+  refuseCreatePrivacy = false;
   refuseDestroy = false;
   refuseRollback = false;
   dropRollbackResponseAfterWrite = false;
   failBlobCopyFor: Set<string> = new Set();
   failUpload = false;
   mutateOnCreate: ((obj: Record<string, unknown>) => void) | null = null;
+  onBeforeDestroy: ((accId: string, ids: string[], ifInState: string | undefined) => void) | null = null;
+  onBeforeCreateDrop: (() => void) | null = null;
   serverGoesDownAfterCreate = false;
   serverGoesDownAfterDestroyAttempt = false;
   private destroyedOnce = false;
@@ -40,13 +59,25 @@ class FakeMoveServer {
   constructor(readonly url: string, accountIds: string[]) {
     for (const acc of accountIds) {
       this.accounts.set(acc, new Map());
+      this.states.set(acc, 1);
       this.blobs.set(acc, new Map());
     }
+  }
+
+  stateOf(accountId: string): string {
+    return `s-${this.states.get(accountId) ?? 1}`;
+  }
+
+  bumpState(accountId: string): string {
+    const next = (this.states.get(accountId) ?? 1) + 1;
+    this.states.set(accountId, next);
+    return `s-${next}`;
   }
 
   seed(accountId: string, obj: Record<string, unknown>): void {
     const id = String(obj.id ?? `ev-${this.nextId++}`);
     this.accounts.get(accountId)!.set(id, structuredClone({ ...obj, id }));
+    this.bumpState(accountId);
   }
 
   seedBlob(accountId: string, blobId: string, content: string, type = 'application/pdf'): void {
@@ -152,6 +183,10 @@ class FakeMoveServer {
         const ids: string[] = [];
         for (const [id, ev] of map.entries()) {
           if (filter.uid && ev.uid !== filter.uid) continue;
+          if (filter.inCalendar) {
+            const cids = (ev.calendarIds ?? {}) as Record<string, boolean>;
+            if (!cids[String(filter.inCalendar)]) continue;
+          }
           ids.push(id);
         }
         methodResponses.push(['CalendarEvent/query', { accountId: accId, ids, position: 0, total: ids.length }, callId]);
@@ -183,15 +218,36 @@ class FakeMoveServer {
             list.push(picked);
           }
         }
-        methodResponses.push(['CalendarEvent/get', { accountId: accId, state: 's1', list, notFound }, callId]);
+        methodResponses.push(['CalendarEvent/get', { accountId: accId, state: this.stateOf(accId), list, notFound }, callId]);
         continue;
       }
 
       if (method === 'CalendarEvent/set') {
         const map = this.accounts.get(accId) ?? new Map();
         if (args.create) {
+          if (this.throwOnCreate) {
+            const err = this.throwOnCreate;
+            this.throwOnCreate = null;
+            throw err;
+          }
+          if (this.httpStatusOnCreate != null) {
+            const status = this.httpStatusOnCreate;
+            this.httpStatusOnCreate = null;
+            return new Response(`HTTP ${status}`, { status });
+          }
+          if (this.refuseCreatePrivacy) {
+            const notCreated = Object.fromEntries(
+              Object.keys(args.create as Record<string, unknown>).map((k) => [
+                k,
+                { type: 'invalidProperties', properties: ['privacy'], description: 'Only the calendar owner can set a privacy other than public.' },
+              ]),
+            );
+            methodResponses.push(['CalendarEvent/set', { accountId: accId, notCreated }, callId]);
+            continue;
+          }
           if (this.dropCreateResponseBeforeWrite) {
             this.dropCreateResponseBeforeWrite = false;
+            this.onBeforeCreateDrop?.();
             throw new TypeError('Failed to fetch');
           }
           const created: Record<string, { id: string; uid: string }> = {};
@@ -202,6 +258,7 @@ class FakeMoveServer {
             map.set(id, stored);
             created[key] = { id, uid: String(stored.uid) };
           }
+          const newState = this.bumpState(accId);
           if (this.serverGoesDownAfterCreate) {
             this.offline = true;
           }
@@ -209,7 +266,7 @@ class FakeMoveServer {
             this.dropCreateResponseAfterWrite = false;
             throw new TypeError('Failed to fetch');
           }
-          methodResponses.push(['CalendarEvent/set', { accountId: accId, newState: `s-${this.nextId}`, created }, callId]);
+          methodResponses.push(['CalendarEvent/set', { accountId: accId, newState, created }, callId]);
           continue;
         }
         if (args.destroy) {
@@ -224,14 +281,33 @@ class FakeMoveServer {
               continue;
             }
             for (const id of ids) map.delete(id);
+            const newState = this.bumpState(accId);
             if (this.dropRollbackResponseAfterWrite) {
               this.dropRollbackResponseAfterWrite = false;
               throw new TypeError('Failed to fetch');
             }
-            methodResponses.push(['CalendarEvent/set', { accountId: accId, newState: `s-${this.nextId}`, destroyed: ids }, callId]);
+            methodResponses.push(['CalendarEvent/set', { accountId: accId, newState, destroyed: ids }, callId]);
             continue;
           }
 
+          if (this.onBeforeDestroy) {
+            this.onBeforeDestroy(accId, ids, typeof args.ifInState === 'string' ? args.ifInState : undefined);
+          }
+
+          if (this.throwOnDestroy) {
+            const err = this.throwOnDestroy;
+            this.throwOnDestroy = null;
+            throw err;
+          }
+          if (this.httpStatusOnDestroy != null) {
+            const status = this.httpStatusOnDestroy;
+            this.httpStatusOnDestroy = null;
+            return new Response(`HTTP ${status}`, { status });
+          }
+          if (typeof args.ifInState === 'string' && args.ifInState !== this.stateOf(accId)) {
+            methodResponses.push(['error', { type: 'stateMismatch', description: 'State changed' }, callId]);
+            continue;
+          }
           if (this.refuseDestroy) {
             methodResponses.push(['CalendarEvent/set', {
               accountId: accId,
@@ -239,18 +315,33 @@ class FakeMoveServer {
             }, callId]);
             continue;
           }
+          if (this.dropDestroyResponsesCount > 0) {
+            this.dropDestroyResponsesCount -= 1;
+            throw new RequestTimeoutError(30_000);
+          }
           if (this.dropDestroyResponseBeforeWrite) {
             this.dropDestroyResponseBeforeWrite = false;
             if (this.serverGoesDownAfterDestroyAttempt) this.offline = true;
             throw new TypeError('Failed to fetch');
           }
-          for (const id of ids) map.delete(id);
+          const destroyed: string[] = [];
+          const notDestroyed: Record<string, { type: string; description: string }> = {};
+          for (const id of ids) {
+            if (map.delete(id)) destroyed.push(id);
+            else notDestroyed[id] = { type: 'notFound', description: 'Already gone' };
+          }
+          const newState = destroyed.length > 0 ? this.bumpState(accId) : this.stateOf(accId);
           if (this.dropDestroyResponseAfterWrite && !this.destroyedOnce) {
             this.destroyedOnce = true;
             if (this.serverGoesDownAfterDestroyAttempt) this.offline = true;
             throw new TypeError('Failed to fetch');
           }
-          methodResponses.push(['CalendarEvent/set', { accountId: accId, newState: `s-${this.nextId}`, destroyed: ids }, callId]);
+          methodResponses.push(['CalendarEvent/set', {
+            accountId: accId,
+            newState,
+            ...(destroyed.length > 0 ? { destroyed } : {}),
+            ...(Object.keys(notDestroyed).length > 0 ? { notDestroyed } : {}),
+          }, callId]);
           continue;
         }
       }
@@ -543,18 +634,23 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.create)).toHaveLength(1);
   });
 
-  it('leaves original untouched when the create response is lost BEFORE the server created the event', async () => {
+  it('leaves original untouched and reports create_uncertain (never offline) when create gets no answer and nothing is found (Decision C, Item 2)', async () => {
     serverA.seed('acct-a', simple);
     serverB.dropCreateResponseBeforeWrite = true;
 
     await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'orig-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'] },
-    )).rejects.toMatchObject({ code: 'offline' });
+      { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'create_uncertain' });
 
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
     expect(serverB.allEvents('acct-b')).toHaveLength(0);
+    // Asked by uid AND destination calendar (with retry after pause).
+    const recoveryQueries = serverB.calls.filter(
+      (c) => c.method === 'CalendarEvent/query' && (c.args.filter as Record<string, unknown>)?.inCalendar === 'cal-b',
+    );
+    expect(recoveryQueries.length).toBeGreaterThanOrEqual(2);
   });
 
   it('reports create_uncertain and keeps original when destination server disappears during create', async () => {
@@ -565,9 +661,29 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'orig-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'] },
+      { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
     )).rejects.toMatchObject({ code: 'create_uncertain' });
 
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
+  });
+
+  it('never deletes somebody else\'s event sharing the uid during lost-response create recovery (Decision C, Item 3)', async () => {
+    serverA.seed('acct-a', simple);
+    serverB.dropCreateResponseBeforeWrite = true;
+    serverB.onBeforeCreateDrop = () => {
+      // Another event with the same uid appears in another calendar AND a different event in cal-b.
+      serverB.seed('acct-b', { ...simple, id: 'other-cal-ev', title: 'Other cal', calendarIds: { 'cal-other': true } });
+      serverB.seed('acct-b', { ...simple, id: 'foreign-same-cal', title: 'Different title', calendarIds: { 'cal-b': true } });
+    };
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'create_uncertain' });
+
+    // Neither foreign event was touched or deleted, and original stayed intact.
+    expect(serverB.allEvents('acct-b').map((e) => e.id).sort()).toEqual(['foreign-same-cal', 'other-cal-ev']);
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
   });
 
@@ -646,18 +762,38 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
   });
 
-  it('rolls back destination copy when destroy response is lost BEFORE source server deleted the original', async () => {
+  it('repeats destroy on lost response instead of rolling back destination copy (Decision B, Item 2)', async () => {
     serverA.seed('acct-a', simple);
+    // First destroy drops before write; second destroy succeeds cleanly.
     serverA.dropDestroyResponseBeforeWrite = true;
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0, 0] },
+    );
+
+    expect(result.createdId).toBeTruthy();
+    expect(result.recoveredByUid).toBe(true);
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    // Destination copy was NEVER rolled back!
+    expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
+  });
+
+  it('never rolls back destination copy when destroy times out repeatedly; reports delete_uncertain (Decision B, Item 2)', async () => {
+    serverA.seed('acct-a', simple);
+    serverA.dropDestroyResponsesCount = 10;
 
     await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'orig-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'] },
-    )).rejects.toMatchObject({ code: 'offline' });
+      { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0, 0] },
+    )).rejects.toMatchObject({ code: 'delete_uncertain' });
 
-    expect(serverA.allEvents('acct-a')).toHaveLength(1);
-    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+    // Destination copy is kept so a late-arriving destroy can never delete both copies.
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
   });
 
   it('keeps destination copy and reports delete_uncertain when source server disappears during destroy', async () => {
@@ -668,11 +804,276 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'orig-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'] },
+      { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0] },
     )).rejects.toMatchObject({ code: 'delete_uncertain' });
 
     // Destination copy MUST NOT be rolled back when source state is unknown
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
+  });
+
+  it('retries destroy with updated ifInState when another object in the account changed (Decision B, Item 1)', async () => {
+    serverA.seed('acct-a', simple);
+    let bumped = false;
+    serverA.onBeforeDestroy = () => {
+      if (!bumped) {
+        bumped = true;
+        // Another unrelated event is created in acct-a, advancing state without touching orig-1.
+        serverA.seed('acct-a', { id: 'unrelated-1', '@type': 'Event', uid: 'u-other', title: 'Other', start: '2026-11-12T10:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } });
+      }
+    };
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    );
+
+    expect(result.createdId).toBeTruthy();
+    expect(serverA.allEvents('acct-a').map((e) => e.id)).toEqual(['unrelated-1']);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    const destroyCalls = serverA.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy);
+    expect(destroyCalls).toHaveLength(2);
+    expect(destroyCalls[0].args.ifInState).toBeTruthy();
+    expect(destroyCalls[1].args.ifInState).not.toBe(destroyCalls[0].args.ifInState);
+  });
+
+  it('rolls back and starts over once when original is edited between read and destroy, then moves updated version (Decision B, Item 1)', async () => {
+    serverA.seed('acct-a', simple);
+    let editedOnce = false;
+    serverB.mutateOnCreate = () => {
+      if (!editedOnce) {
+        editedOnce = true;
+        serverA.accounts.get('acct-a')!.set('orig-1', { ...simple, title: 'Edited concurrently' });
+        serverA.bumpState('acct-a');
+      }
+    };
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    );
+
+    expect(result.createdObject.title).toBe('Edited concurrently');
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverB.allEvents('acct-b')[0].title).toBe('Edited concurrently');
+  });
+
+  it('rolls back and reports changed_elsewhere if original is edited again on the retry (Decision B, Item 1)', async () => {
+    serverA.seed('acct-a', simple);
+    let editCount = 0;
+    serverB.mutateOnCreate = () => {
+      editCount += 1;
+      serverA.accounts.get('acct-a')!.set('orig-1', { ...simple, title: `Concurrent edit ${editCount}` });
+      serverA.bumpState('acct-a');
+    };
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    )).rejects.toMatchObject({ code: 'changed_elsewhere' });
+
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
+    expect(serverA.allEvents('acct-a')[0].title).toBe('Concurrent edit 2');
+    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+  });
+
+  it('treats 401/403/429/4xx/500 and RequestNotSentError as clear refusals, never lost responses (Decision C, Item 15)', async () => {
+    const clearErrors: Array<{ label: string; setup: (s: FakeMoveServer) => void; expectName?: string }> = [
+      { label: 'CredentialsRefusedError', setup: (s) => { s.throwOnCreate = new CredentialsRefusedError(); }, expectName: 'CredentialsRefusedError' },
+      { label: 'AccountUnavailableError', setup: (s) => { s.throwOnCreate = new AccountUnavailableError(); }, expectName: 'AccountUnavailableError' },
+      { label: 'RateLimitError', setup: (s) => { s.throwOnCreate = new RateLimitError(5000); }, expectName: 'RateLimitError' },
+      { label: 'RequestNotSentError', setup: (s) => { s.throwOnCreate = new RequestNotSentError(1000); }, expectName: 'RequestNotSentError' },
+      { label: 'HTTP 413', setup: (s) => { s.httpStatusOnCreate = 413; } },
+      { label: 'HTTP 500', setup: (s) => { s.httpStatusOnCreate = 500; } },
+    ];
+
+    for (const { setup, expectName } of clearErrors) {
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverB.calls.length = 0;
+      serverA.seed('acct-a', simple);
+      setup(serverB);
+
+      let caught: unknown;
+      try {
+        await moveCalendarObjectAcrossAccounts(
+          { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+          { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+          { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
+        );
+      } catch (e) { caught = e; }
+
+      expect(caught).toBeInstanceOf(Error);
+      expect(caught).not.toBeInstanceOf(CalendarMoveError);
+      if (expectName) expect((caught as Error).name).toBe(expectName);
+      // Must NOT run UID recovery after a clear server refusal.
+      expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/query' && (c.args.filter as Record<string, unknown>)?.inCalendar)).toHaveLength(0);
+    }
+
+    // And on destroy: RequestNotSentError / HTTP 500 rolls back copy as delete_refused.
+    serverA.accounts.get('acct-a')!.clear();
+    serverB.accounts.get('acct-b')!.clear();
+    serverA.seed('acct-a', simple);
+    serverA.throwOnDestroy = new RequestNotSentError(1000);
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    )).rejects.toMatchObject({ code: 'delete_refused' });
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
+    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+  });
+
+  it('refuses private/secret event when shared calendar rejects privacy with private_in_shared (Decision D, Item 12)', async () => {
+    serverA.seed('acct-a', { ...simple, privacy: 'private' });
+    serverB.refuseCreatePrivacy = true;
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    )).rejects.toMatchObject({ code: 'private_in_shared' });
+
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
+    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+  });
+
+  it('refuses events with custom non-IANA VTIMEZONE rules before writing (Decision D, Item 5)', async () => {
+    const customTzEvent = {
+      ...simple,
+      timeZone: null,
+      iCalendar: {
+        name: 'vevent',
+        convertedProperties: {
+          start: { name: 'dtstart', parameters: { tzid: 'Custom/MyWeirdZone' } },
+        },
+      },
+    };
+    expect(hasCustomTimeZone(customTzEvent)).toBe(true);
+    serverA.seed('acct-a', customTzEvent);
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    )).rejects.toMatchObject({ code: 'custom_timezone' });
+
+    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
+  });
+
+  it('refuses guests stored under participants/<id> JSON Pointer keys in recurrenceOverrides, while allowing lone owner (Decision D, Item 9)', async () => {
+    const overrideGuest = {
+      ...simple,
+      recurrenceOverrides: {
+        '2026-11-17T09:00:00': {
+          'participants/g1': { '@type': 'Participant', email: 'bob@x.test', roles: { attendee: true } },
+        },
+      },
+    };
+    expect(hasEventGuests(overrideGuest)).toBe(true);
+    serverA.seed('acct-a', overrideGuest);
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    )).rejects.toMatchObject({ code: 'guests' });
+
+    // Lone owner in override with isOwner: true and no roles.owner is NOT falsely flagged as guests.
+    const loneOwnerOverride = {
+      ...simple,
+      organizerCalendarAddress: 'mailto:alice@a.test',
+      recurrenceOverrides: {
+        '2026-11-17T09:00:00': {
+          'participants/owner1': { '@type': 'Participant', email: 'alice@a.test', isOwner: true },
+        },
+      },
+    };
+    expect(hasEventGuests(loneOwnerOverride)).toBe(false);
+  });
+
+  it('transfers and verifies per-occurrence attachments under links/<id> JSON Pointer keys (Decision D, Item 10)', async () => {
+    const seriesWithOverrideBlob = {
+      ...simple,
+      recurrenceRule: { '@type': 'RecurrenceRule', frequency: 'weekly', count: 3 },
+      recurrenceOverrides: {
+        '2026-11-17T09:00:00': {
+          title: 'Occurrence with handout',
+          'links/ov-att': {
+            '@type': 'Link',
+            rel: 'enclosure',
+            blobId: 'blob-ov-1',
+            title: 'handout.pdf',
+            contentType: 'application/pdf',
+            size: 11,
+          },
+        },
+      },
+    };
+    serverA.seed('acct-a', seriesWithOverrideBlob);
+    serverA.seedBlob('acct-a', 'blob-ov-1', 'HANDOUT-PDF', 'application/pdf');
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    );
+
+    const movedOv = (result.createdObject.recurrenceOverrides as Record<string, Record<string, unknown>>)['2026-11-17T09:00:00'];
+    const movedLink = movedOv['links/ov-att'] as { blobId: string; title: string };
+    expect(movedLink.title).toBe('handout.pdf');
+    expect(movedLink.blobId).not.toBe('blob-ov-1');
+    expect(serverB.blobs.get('acct-b')!.has(movedLink.blobId)).toBe(true);
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+  });
+
+  it('accepts harmless UTC vs Etc/UTC and task progress spelling differences (Decision D, Item 11)', async () => {
+    serverA.seed('acct-a', { ...simple, timeZone: 'UTC' });
+    serverB.mutateOnCreate = (obj) => { obj.timeZone = 'Etc/UTC'; };
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', userEmails: ['alice@a.test'] },
+    );
+    expect(result.createdObject.timeZone).toBe('Etc/UTC');
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+
+    // Task progress spellings: needs_action === needs-action, canceled === cancelled.
+    expect(compareMovedCalendarObject(
+      { '@type': 'Task', uid: 'u1', title: 'T', calendarIds: { b: true }, progress: 'needs_action' },
+      { '@type': 'Task', uid: 'u1', title: 'T', calendarIds: { b: true }, progress: 'needs-action' },
+      'task',
+    )).toEqual([]);
+    expect(compareMovedCalendarObject(
+      { '@type': 'Task', uid: 'u1', title: 'T', calendarIds: { b: true }, progress: 'canceled' },
+      { '@type': 'Task', uid: 'u1', title: 'T', calendarIds: { b: true }, progress: 'cancelled' },
+      'task',
+    )).toEqual([]);
+  });
+
+  it('preserves default reminders when destination calendar has none, and keeps useDefaultAlerts when it does (Decision E)', () => {
+    const srcWithDefaults = {
+      defaultAlertsWithTime: { d1: { '@type': 'Alert' as const, trigger: { '@type': 'OffsetTrigger' as const, offset: '-PT15M', relativeTo: 'start' as const }, action: 'display' as const, acknowledged: null, relatedTo: null } },
+      defaultAlertsWithoutTime: null,
+    };
+    const dstWithDefaults = {
+      defaultAlertsWithTime: { d2: { '@type': 'Alert' as const, trigger: { '@type': 'OffsetTrigger' as const, offset: '-PT10M', relativeTo: 'start' as const }, action: 'display' as const, acknowledged: null, relatedTo: null } },
+      defaultAlertsWithoutTime: null,
+    };
+    const dstWithoutDefaults = { defaultAlertsWithTime: null, defaultAlertsWithoutTime: null };
+    const ev = { ...simple, useDefaultAlerts: true };
+
+    const keptDefault = buildMovedPayload(ev, 'cal-b', { kind: 'event', sourceCalendar: srcWithDefaults, destCalendar: dstWithDefaults });
+    expect(keptDefault.useDefaultAlerts).toBe(true);
+    expect(keptDefault.alerts).toBeUndefined();
+
+    const materialized = buildMovedPayload(ev, 'cal-b', { kind: 'event', sourceCalendar: srcWithDefaults, destCalendar: dstWithoutDefaults });
+    expect(materialized.useDefaultAlerts).toBe(false);
+    expect(materialized.alerts).toEqual(srcWithDefaults.defaultAlertsWithTime);
   });
 
   it('shares the same safety guarantees when moving tasks across accounts via updateCalendarTask', async () => {
@@ -700,18 +1101,69 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
 });
 
 describe('compareMovedCalendarObject', () => {
-  it('flags missing attachments, alerts, recurrenceOverrides, and X-properties', () => {
-    const expected = makeRichEvent();
+  it('flags missing attachments, alerts, recurrenceOverrides, X-properties, and all Item 13 fields', () => {
+    const expected: Record<string, unknown> = {
+      ...makeRichEvent(),
+      descriptionContentType: 'text/html',
+      priority: 3,
+      relatedTo: { 'parent-uid': { '@type': 'Relation', relation: { parent: true } } },
+      iCalendar: {
+        name: 'vevent',
+        properties: [
+          ['x-custom-tag', { 'x-param': '1' }, 'text', 'alpha'],
+          ['resources', {}, 'text', 'Projector'],
+        ],
+        components: [['x-custom-comp', [['x-k', {}, 'text', 'v']], []]],
+      },
+      links: {
+        ...(makeRichEvent().links as Record<string, unknown>),
+        u1: { '@type': 'Link', href: 'https://docs.example.test', title: 'Agenda', rel: 'describedby', contentType: 'text/html' },
+      },
+    };
     const missingX = structuredClone(expected);
-    delete missingX.iCalendar;
+    delete (missingX as Record<string, unknown>).iCalendar;
     expect(compareMovedCalendarObject(expected, missingX, 'event')).toContain('iCalendar');
 
     const missingLink = structuredClone(expected);
     delete (missingLink.links as Record<string, unknown>).att1;
     expect(compareMovedCalendarObject(expected, missingLink, 'event')).toContain('links');
 
+    const changedUriMeta = structuredClone(expected);
+    ((changedUriMeta.links as Record<string, Record<string, unknown>>).u1).title = 'Wrong title';
+    expect(compareMovedCalendarObject(expected, changedUriMeta, 'event')).toContain('links');
+
     const missingAlert = structuredClone(expected);
     missingAlert.alerts = {};
     expect(compareMovedCalendarObject(expected, missingAlert, 'event')).toContain('alerts');
+
+    // Server injecting an alert when expected has useDefaultAlerts: false and empty alerts is caught.
+    expect(compareMovedCalendarObject(
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: false, alerts: {} },
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: false, alerts: { a1: { action: 'display', trigger: { offset: '-PT15M' } } } },
+      'event',
+    )).toContain('alerts');
+
+    // Server dropping an extra custom alert alongside useDefaultAlerts: true is caught.
+    expect(compareMovedCalendarObject(
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: true, alerts: { a1: { action: 'display', trigger: { offset: '-PT30M' } } } },
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: true },
+      'event',
+    )).toContain('alerts');
+
+    const missingRelated = structuredClone(expected);
+    delete (missingRelated as Record<string, unknown>).relatedTo;
+    expect(compareMovedCalendarObject(expected, missingRelated, 'event')).toContain('relatedTo');
+
+    const changedCt = structuredClone(expected);
+    changedCt.descriptionContentType = 'text/plain';
+    expect(compareMovedCalendarObject(expected, changedCt, 'event')).toContain('descriptionContentType');
+
+    const changedPriority = structuredClone(expected);
+    changedPriority.priority = 0;
+    expect(compareMovedCalendarObject(expected, changedPriority, 'event')).toContain('priority');
+
+    const missingComp = structuredClone(expected);
+    (missingComp.iCalendar as Record<string, unknown>).components = [];
+    expect(compareMovedCalendarObject(expected, missingComp, 'event')).toContain('iCalendar');
   });
 });

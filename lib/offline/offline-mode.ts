@@ -2251,3 +2251,19 @@ export async function offlineSessionFor(account: string, options: { withFolders?
 export function markStartedOffline(): void {
   useOfflineStore.setState({ startedOffline: true });
 }
+
+/**
+ * Tells the kept offline copy that a calendar account's events may have
+ * changed on the server (for example after a UID-recovered cross-account move
+ * whose `/set` response dropped, or after an unclear move outcome).
+ */
+export function noteCalendarAccountChanged(client: IJMAPClient, jmapAccountId?: string): void {
+  try {
+    const account = accountForClient(client);
+    if (!offlineActive(account) || !account) return;
+    const jmap = jmapAccountId || client.getAccountId();
+    void getStore().noteStateChange(account, { [jmap]: { CalendarEvent: String(Date.now()) } }).catch(() => {});
+  } catch {
+    // Ignore when offline mode isn't attached or client is a minimal test double.
+  }
+}

@@ -1994,13 +1994,18 @@ export class CalendarSteps {
   /**
    * Reads a calendar object (event or task) fresh from the server with all
    * properties (including unknown JSCalendar properties), plus `iCalendar` and
-   * `recurrenceOverrides` which Stalwart omits when `properties` is absent.
+   * `recurrenceOverrides` which Stalwart omits when `properties` is absent,
+   * along with the account's current `CalendarEvent` state for `ifInState`.
    * Always hits the network (`networkOnly: true`).
    */
-  async getCalendarObjectFull(id: string, targetAccountId?: string): Promise<Record<string, unknown> | null> {
+  async getCalendarObjectFull(
+    id: string,
+    targetAccountId?: string,
+  ): Promise<{ object: Record<string, unknown>; state: string } | null> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
     const extraProps = ["id", "iCalendar", "recurrenceOverrides"];
     let original: Record<string, unknown> | undefined;
+    let state = "";
     let extra: Record<string, unknown> | undefined;
     let extraFailed = false;
 
@@ -2011,7 +2016,9 @@ export class CalendarSteps {
       ], this.c.calendarUsing(), { networkOnly: true });
       const mainErr = methodErrorOf(answerAt(response, 0));
       if (mainErr) throw jmapError(mainErr.description || mainErr.type || "Failed to read calendar object", mainErr);
-      original = resultOf(answerAt(response, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+      const mainResult = resultOf(answerAt(response, 0), "CalendarEvent/get");
+      state = typeof mainResult?.state === "string" ? mainResult.state : "";
+      original = mainResult?.list?.[0] as Record<string, unknown> | undefined;
       if (methodErrorOf(answerAt(response, 1))) {
         extraFailed = true;
       } else {
@@ -2023,7 +2030,9 @@ export class CalendarSteps {
       ], this.c.calendarUsing(), { networkOnly: true });
       const mainErr = methodErrorOf(answerAt(fullRes, 0));
       if (mainErr) throw jmapError(mainErr.description || mainErr.type || "Failed to read calendar object", mainErr);
-      original = resultOf(answerAt(fullRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+      const mainResult = resultOf(answerAt(fullRes, 0), "CalendarEvent/get");
+      state = typeof mainResult?.state === "string" ? mainResult.state : "";
+      original = mainResult?.list?.[0] as Record<string, unknown> | undefined;
       if (original) {
         const extraRes = await sendBatch(this.c.transport, [
           call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "0"),
@@ -2067,13 +2076,20 @@ export class CalendarSteps {
         }
       }
     }
-    return merged;
+    return { object: merged, state };
   }
-  /** Queries the server (never the offline store) for object ids with the given `uid`. */
-  async findCalendarObjectIdsByUid(uid: string, targetAccountId?: string): Promise<string[]> {
+  /** Queries the server (never the offline store) for object ids with the given `uid`, optionally scoped to one calendar. */
+  async findCalendarObjectIdsByUid(
+    uid: string,
+    targetAccountId?: string,
+    options?: { inCalendar?: string },
+  ): Promise<string[]> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
+    const filter: Record<string, unknown> = options?.inCalendar
+      ? { uid, inCalendar: options.inCalendar }
+      : { uid };
     const response = await sendBatch(this.c.transport, [
-      call("CalendarEvent/query", { accountId, filter: { uid } }, "0"),
+      call("CalendarEvent/query", { accountId, filter }, "0"),
     ], this.c.calendarUsing(), { networkOnly: true });
     const result = methodResult(response, "0", "CalendarEvent/query");
     return (result.ids as string[] | undefined) ?? [];
@@ -2113,15 +2129,20 @@ export class CalendarSteps {
   }
   /**
    * Destroys a calendar object with `sendSchedulingMessages: false` and
-   * `networkOnly: true`, marking explicit server refusals so callers can tell
-   * them apart from lost network responses.
+   * `networkOnly: true`, optionally guarded by `ifInState`, marking explicit
+   * server refusals so callers can tell them apart from lost network responses.
    */
-  async destroyCalendarObjectRaw(id: string, targetAccountId?: string): Promise<void> {
+  async destroyCalendarObjectRaw(
+    id: string,
+    targetAccountId?: string,
+    options?: { ifInState?: string },
+  ): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
     const response = await sendBatch(this.c.transport, [
       call("CalendarEvent/set", {
         accountId,
         sendSchedulingMessages: false,
+        ...(options?.ifInState ? { ifInState: options.ifInState } : {}),
         destroy: [id],
       }, "0"),
     ], this.c.calendarUsing(), { networkOnly: true });
@@ -2149,9 +2170,12 @@ export class CalendarSteps {
     if (!destCalId) throw new Error("Destination calendar is required");
     const stepClient = {
       getCalendarObjectFull: (id: string, accountId?: string) => this.getCalendarObjectFull(id, accountId),
-      findCalendarObjectIdsByUid: (uid: string, accountId?: string) => this.findCalendarObjectIdsByUid(uid, accountId),
-      createCalendarObjectRaw: (payload: Record<string, unknown>, accountId?: string, key?: string) => this.createCalendarObjectRaw(payload, accountId, key),
-      destroyCalendarObjectRaw: (id: string, accountId?: string) => this.destroyCalendarObjectRaw(id, accountId),
+      findCalendarObjectIdsByUid: (uid: string, accountId?: string, options?: { inCalendar?: string }) =>
+        this.findCalendarObjectIdsByUid(uid, accountId, options),
+      createCalendarObjectRaw: (payload: Record<string, unknown>, accountId?: string, key?: string) =>
+        this.createCalendarObjectRaw(payload, accountId, key),
+      destroyCalendarObjectRaw: (id: string, accountId?: string, options?: { ifInState?: string }) =>
+        this.destroyCalendarObjectRaw(id, accountId, options),
       copyBlobs: this.c.api.copyBlobs ? (...args: Parameters<IJMAPClient['copyBlobs']>) => this.c.api.copyBlobs(...args) : undefined,
       fetchBlob: this.c.api.fetchBlob ? (...args: Parameters<IJMAPClient['fetchBlob']>) => this.c.api.fetchBlob(...args) : undefined,
       uploadBlob: this.c.api.uploadBlob ? (...args: Parameters<IJMAPClient['uploadBlob']>) => this.c.api.uploadBlob(...args) : undefined,
