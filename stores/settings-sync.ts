@@ -841,9 +841,11 @@ export function startSettingsSync(store: SettingsStoreApi): void {
   useAccountStore.subscribe?.((state, before) => {
     if (state.accounts === before.accounts) return;
     const owners = signedInFolderOwners();
-    if (before.accounts.some(a => !a.awaitingSignIn && !owners.has(a.id))) {
-      forgetSignedOutViews(store.setState, store.getState, owners);
-    }
+    const signedInBefore = new Set(before.accounts.filter(a => !a.awaitingSignIn).map(a => a.id));
+    const isOneGone = [...signedInBefore].some(id => !owners.has(id));
+    // Somebody signs in: what an earlier user left in this browser, without signing out, goes too.
+    const isOneNew = [...owners].some(id => !signedInBefore.has(id));
+    if (isOneGone || isOneNew) forgetSignedOutViews(store.setState, store.getState, owners);
   });
 
   // Each change the user makes gets a change time, before the push below

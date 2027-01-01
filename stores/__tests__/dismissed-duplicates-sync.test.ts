@@ -200,6 +200,19 @@ describe('dismissed contact duplicates in settings sync, metadata sync and multi
     expect(Object.keys(exported.dismissedContactDuplicates ?? {})).toEqual([LOGIN_B]);
   });
 
+  it('shared browser: a sign-in drops what an earlier user left, also when nobody knows whose settings these are', () => {
+    useAccountStore.setState({ accounts: [], activeAccountId: null });
+    const marks = markPairsNotDuplicate({}, [p1], Date.now());
+    useSettingsStore.setState({ dismissedContactDuplicates: { [LOGIN_A]: marks } });
+    const signIn = (...ids: string[]) => useAccountStore.setState({ accounts: ids.map((id) => ({ id, username: id, serverUrl: SERVER })) as never });
+    signIn(LOGIN_B);
+    expect(useSettingsStore.getState().dismissedContactDuplicates).toEqual({});
+    // A second login of the same person takes nothing from the first one.
+    useSettingsStore.setState({ dismissedContactDuplicates: { [LOGIN_B]: marks } });
+    signIn(LOGIN_B, LOGIN_A);
+    expect(useSettingsStore.getState().dismissedContactDuplicates).toEqual({ [LOGIN_B]: marks });
+  });
+
   it('hasAllServerContacts blocks room-making after a partial contact load or offline/device-copy load', async () => {
     const ownCard = card('c1', 'u-1');
     // Partial load: own account succeeded, shared-1 failed -> NOT complete!
