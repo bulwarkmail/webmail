@@ -262,6 +262,6 @@ it('names a new subfolder in its unfolded parent', async () => {
   expect(row('sub')).toBeTruthy();
   fireEvent.change(field, { target: { value: 'Invoices' } });
   fireEvent.keyDown(field, { key: 'Enter' });
-  await waitFor(() => expect(createMailbox).toHaveBeenCalledExactlyOnceWith(client, 'Invoices', 'projects'));
+  await waitFor(() => expect(createMailbox).toHaveBeenCalledExactlyOnceWith(client, 'Invoices', 'projects', undefined, { ofActiveLogin: true }));
   await waitFor(() => expect(screen.queryByRole('textbox', { name: 'mailbox_context_menu.name_in' })).toBeNull());
 });

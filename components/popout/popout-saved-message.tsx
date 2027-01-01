@@ -23,6 +23,7 @@ import { jmapIdOf } from "@/lib/unified-mailbox";
 import type { Email } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { noteWindowClient } from "@/stores/email/routing";
 import { useIdentityStore } from "@/stores/identity-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import type { ProComposeTabData } from "@/stores/pro-tab-store";
@@ -77,9 +78,15 @@ export function PopoutSavedMessage({ blobId, name, accountId, openCompose, onImp
 
   useEffect(() => {
     if (!client) return;
-    let cancelled = false;
     // The folders are what Move offers.
+    const leave = noteWindowClient(client);
     void Promise.resolve(useEmailStore.getState().fetchMailboxes(client)).catch(() => {});
+    return leave;
+  }, [client]);
+
+  useEffect(() => {
+    if (!client) return;
+    let cancelled = false;
     if (!client.hasClientFeature('parseEmailBlob')) {
       setFailed(true);
       return;

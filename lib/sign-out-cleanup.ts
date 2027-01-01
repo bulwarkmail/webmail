@@ -13,6 +13,7 @@ import { removeKeys } from '@/lib/browser-storage';
 import { LOCAL_TRACES, removeSessionTraces } from '@/lib/mail-traces';
 import { forgetMailViewShape } from '@/lib/boot-skeleton/hints';
 import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
+import { forgetOwnTags, readOwnTags } from '@/lib/own-tags-storage';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -222,6 +223,8 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
     }
   }
   removeKeys((key) => SIGNED_OUT_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+  // The names of the accounts' tags; what a server hasn't got waits for its login.
+  for (const login of Object.keys(readOwnTags())) forgetOwnTags(login, { keepUnsent: true });
   forgetMailViewShape();
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.

@@ -11,6 +11,7 @@ import type { FolderCountMode } from '@/lib/folder-counts';
 import type { FolderMode } from '@/lib/folder-modes';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
+import type { TaskSortOrder } from '@/lib/task-order';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
 import { UNREAD_SECTION_SIZE } from '@/lib/unread-first';
 import { EMPTY_SIGNATURE_DETAILS, type SignatureDetails } from '@/lib/org-signature';
@@ -18,6 +19,7 @@ import { ACCESSIBILITY_DEFAULTS, type AccessibilitySettings, type FontSize } fro
 import { DEFAULT_SUB_ADDRESS_DELIMITER } from '@/lib/sub-addressing';
 import type { SavedSearch } from '@/lib/jmap/search-utils';
 import type { CustomFolders } from '@/lib/custom-unified';
+import type { DismissedDuplicatesByLogin } from '@/lib/contacts/not-duplicates';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settings-keywords';
 
 // The settings: their types, the state shape and the built-in defaults.
@@ -149,7 +151,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'birthdayAddressBooks', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'birthdayAddressBooks', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames', 'dismissedContactDuplicates']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -375,6 +377,8 @@ export interface SettingsState extends AccessibilitySettings {
   showTasksOnCalendar: boolean;
   /** Tasks get an app of their own in the app rail, at /tasks (#1698), and leave the calendar's views. */
   showTasksApp: boolean;
+  /** Task list sort order: 'default' (due date & priority) or 'manual' ("My order", #2626). */
+  taskSortOrder: TaskSortOrder;
 
   // Contact Birthday Calendar
   showBirthdayCalendar: boolean;
@@ -551,6 +555,8 @@ export interface SettingsState extends AccessibilitySettings {
   folderIcons: Record<string, string>; // mailboxId -> icon name
   folderCountModes: Record<string, FolderCountMode>; // mailboxId -> counter override (#982)
   savedSearches: Record<string, SavedSearch[]>; // AccountEntry.id -> saved searches
+  // Pairs of contacts the user marked "Not a duplicate" (#2654), per login.
+  dismissedContactDuplicates: DismissedDuplicatesByLogin;
   // Favourite folders at the top of the folder list, keyed by AccountEntry.id
   // -> the folders' sidebar ids in display order (#1965).
   favoriteFolders: Record<string, string[]>;
@@ -565,6 +571,13 @@ export interface SettingsState extends AccessibilitySettings {
    * A stored tag list without it predates that, and counts as chosen.
    */
   emailKeywordsChoiceTracked: boolean;
+  /**
+   * What became of the tags of the list above (stores/own-tags.ts), by lowercase
+   * id: true for one that an account keeps now; the login's id for one made for
+   * an account that keeps none, so it is only here and never moves into another
+   * one. It goes wherever the list goes.
+   */
+  emailKeywordsMoved: Record<string, true | string>;
 
   // Attachment Reminder
   attachmentReminderEnabled: boolean;
@@ -690,11 +703,8 @@ export interface SettingsState extends AccessibilitySettings {
   isSenderTrusted: (email: string) => boolean;
 
   // Keywords
-  addKeyword: (keyword: KeywordDefinition) => void;
-  updateKeyword: (id: string, updates: Partial<Omit<KeywordDefinition, 'id'>>) => void;
-  renameKeyword: (oldId: string, newKeyword: KeywordDefinition) => void;
-  removeKeyword: (id: string) => void;
-  reorderKeywords: (keywords: KeywordDefinition[]) => void;
+  /** Only this browser's list; the tags on screen change through stores/own-tags.ts. */
+  setEmailKeywords: (keywords: KeywordDefinition[], moved?: Record<string, true | string>) => void;
 
   // Sidebar Apps
   addSidebarApp: (app: SidebarApp) => void;
@@ -845,6 +855,7 @@ export const DEFAULT_SETTINGS = {
   enableCalendarTasks: true,
   showTasksOnCalendar: true,
   showTasksApp: false,
+  taskSortOrder: 'default' as TaskSortOrder,
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,
@@ -951,6 +962,7 @@ export const DEFAULT_SETTINGS = {
   hiddenSharedMailAccounts: {} as Record<string, string[]>,
   sharedMailAccountOrder: {} as Record<string, string[]>,
   savedSearches: {} as Record<string, SavedSearch[]>,
+  dismissedContactDuplicates: {} as DismissedDuplicatesByLogin,
   unifiedExcludedSharedAccounts: {} as Record<string, string[]>,
 
   // Folders
@@ -965,6 +977,7 @@ export const DEFAULT_SETTINGS = {
   emailKeywords: USING_MOCK_SERVER ? DEV_KEYWORDS : DEFAULT_KEYWORDS,
   nestedTags: USING_MOCK_SERVER,
   emailKeywordsChoiceTracked: true,
+  emailKeywordsMoved: {} as Record<string, true | string>,
 
   // Attachment Reminder
   attachmentReminderEnabled: true,

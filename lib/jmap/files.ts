@@ -406,7 +406,7 @@ export class FileSteps {
    * `size` is not sent: every server works it out from the blob, and
    * Stalwart 1.0 refuses a create whose size differs from the blob's.
    */
-  async copyBlobs(fromAccountId: string, blobIds: string[], toAccountId: string): Promise<Record<string, string>> {
+  async copyBlobs(fromAccountId: string, blobIds: string[], toAccountId: string, options?: { networkOnly?: boolean }): Promise<Record<string, string>> {
     if (blobIds.length === 0 || fromAccountId === toAccountId) {
       return Object.fromEntries(blobIds.map((id) => [id, id]));
     }
@@ -417,6 +417,7 @@ export class FileSteps {
     const result = await invoke(this.c.transport,
       call("Blob/copy", { fromAccountId, accountId: toAccountId, blobIds }, "bc0"),
       { onError: 'throw', message: "Blob/copy failed", serverReason: true, jmap: true }, using,
+      options?.networkOnly ? { networkOnly: true } : undefined,
     );
     const copied = result.copied ?? {};
     const missing = blobIds.filter((id) => !copied[id]);

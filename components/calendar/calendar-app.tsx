@@ -298,7 +298,7 @@ function EventEditor({ page }: { page: CalendarPage }) {
   const { userEmailsFor } = page.identity;
   const { eventEditorExpanded, toggleEventEditorExpanded, defaultCalendarIdForCreate, editEvent,
     maxParticipants, defaultModalDate, defaultModalEndDate, defaultModalAllDay, setPendingPreview,
-    defaultModalTitle, modalStartsInEdit, copySource, keepEventDraft, restored } = page.editors;
+    defaultModalTitle, modalStartsInEdit, copySource, keepEventDraft, setEventSaving, restored } = page.editors;
   const { openEventContextMenuFrom } = page.details;
   const { discardEditors } = page.openEditors;
   const { closeEventEditor } = page.dismissal;
@@ -328,6 +328,7 @@ function EventEditor({ page }: { page: CalendarPage }) {
       onDiscard={discardEditors}
       restore={restored?.event}
       onClose={closeEventEditor}
+      onSavingChange={setEventSaving}
       currentUserEmails={userEmailsFor(editEvent ?? copySource)}
       isSubscriptionCalendar={isSubscriptionCalendar}
       maxParticipants={maxParticipants}

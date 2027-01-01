@@ -58,6 +58,8 @@ export async function moveBeside(from: string, to: string): Promise<void> {
   moveHeldAnswers(from, to);
   const moved = [movePluginStorage(from, to), moveLoginLists(from, to)];
   const templates = await templatesStore();
+  // What moved is no longer this login's: from memory it would be written back.
+  if (away) (await import('@/stores/shared-tags-store')).forgetTagsOf(from);
   // Another window may have moved them already.
   await templates.persist.rehydrate();
   try {

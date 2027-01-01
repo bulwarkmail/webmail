@@ -31,7 +31,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { useFilterStore } from "@/stores/filter-store";
 import { useQuickRuleStore, type FiltersStatus } from "@/stores/quick-rule-store";
 import { captureVisibleAnchorRect } from "@/components/ui/anchored-popover";
-import { useSettingsStore } from "@/stores/settings-store";
+import { useOwnTags } from "@/hooks/use-account-tags";
 import { useKeywordFormat } from "@/hooks/use-keyword-format";
 import {
   addSendersToRule,
@@ -141,7 +141,7 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
   const tMenu = useTranslations("context_menu");
   const router = useRouter();
   const { tagName, tagColor } = useKeywordFormat();
-  const emailKeywords = useSettingsStore((s) => s.emailKeywords);
+  const ownTags = useOwnTags();
   const status = useFiltersStatus(target);
 
   // Only this account's own addresses: mail from another account the user
@@ -234,7 +234,7 @@ function useRulesModel(anchor: Email, senderEmails: Email[], target: QuickRuleTa
     tree,
     targetIds,
     junk,
-    tags: emailKeywords.map((kw) => ({ id: kw.id, name: tagName(kw.id), dot: tagColor(kw.id).dot })),
+    tags: ownTags.map((kw) => ({ id: kw.id, name: tagName(kw.id), dot: tagColor(kw.id).dot })),
     run,
     moveTo,
     moveToNewFolder,

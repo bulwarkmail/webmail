@@ -1,7 +1,9 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useSettingsStore } from '@/stores/settings-store';
+import { resetSharedTags, useSharedTagsStore } from '@/stores/shared-tags-store';
 import { PaneIdContext, ProTabFocusContext } from '@/hooks/use-pane-context';
 import { runLayoutCommand } from '@/lib/layout-commands';
 import { ListHeader } from '../list-header';
@@ -28,6 +30,33 @@ describe('the quick filter', () => {
     useEmailStore.setState({ isUnifiedView: true });
     expect(render(<QuickFilterBar onClose={() => {}} />).container.querySelector('[data-quick-filter="contact"]')).toBeNull();
     useEmailStore.setState({ isUnifiedView: false });
+  });
+
+  it('offers the tags of the account in view, and asks for any of them without naming one', () => {
+    useAuthStore.setState({ activeAccountId: 'anna' });
+    useEmailStore.setState({ viewingAccountId: 'ben' });
+    useSharedTagsStore.setState({ entries: { 'ben|': {
+      status: 'ready', tags: [{ id: 'club', label: 'Club', color: 'red' }], stored: { entries: {}, extra: {}, patchable: true },
+      pending: [], discovered: {}, loadedAt: 1, discoveredAt: 1, readFailedAt: null,
+    } } });
+    const { container, unmount } = render(<QuickFilterBar onClose={() => {}} />);
+    fireEvent.click(container.querySelector('[data-quick-filter="tags"]')!);
+    expect(quick()?.tags).toEqual({ match: 'any' });
+    const tags = [...container.querySelectorAll('[data-quick-filter-tags] button')];
+    expect(tags.map((tag) => tag.textContent)).toEqual(['Club']);
+    fireEvent.click(tags[0]);
+    expect(quick()?.tags).toEqual({ ids: ['club'], match: 'any' });
+    // A pinned filter with another account's tag: that one doesn't count here, and goes with the next pick.
+    act(() => { useEmailStore.getState().setSearchFilters({ quick: { pinned: true, tags: { ids: ['secret'], match: 'any' } } }); });
+    const pressed = () => [...container.querySelectorAll('[data-quick-filter-tags] button[aria-pressed="true"]')].length;
+    expect(pressed()).toBe(0);
+    fireEvent.click(container.querySelectorAll('[data-quick-filter-tags] button')[0]);
+    expect(quick()?.tags).toEqual({ ids: ['club'], match: 'any' });
+    expect(pressed()).toBe(1);
+    unmount();
+    resetSharedTags();
+    useEmailStore.setState({ viewingAccountId: null });
+    useAuthStore.setState({ activeAccountId: null });
   });
 
   it('puts the cursor in the field of the tab in use', () => {

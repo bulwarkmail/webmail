@@ -66,7 +66,7 @@ function connect(active: 'a' | 'b') {
     })) as never,
   });
   const map = new Map(Object.entries(clients));
-  useAuthStore.setState({ getAllConnectedClients: () => map } as never);
+  useAuthStore.setState({ client: clients[active], activeAccountId: active, getAllConnectedClients: () => map } as never);
 }
 
 function allowCrossAccount(enabled: boolean) {

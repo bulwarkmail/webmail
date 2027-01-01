@@ -19,6 +19,7 @@ import { mergeStoredTemplates } from '@/lib/template-merge';
 import { mergeStoredSubscriptions } from '@/lib/calendar-subscription-sync';
 import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
 import { mergeStoredPluginSync } from '@/lib/plugin-sync';
+import { mergeStoredDismissedDuplicates } from '@/lib/contacts/not-duplicates';
 import { storedDataUnavailableResponse } from '@/lib/stored-data-errors';
 import { storedName } from '@/lib/auth/stored-name';
 import { policyAddress, type StoredLogin } from '@/lib/auth/policy-address';
@@ -311,10 +312,13 @@ export const POST = noStore(async function POST(request: NextRequest) {
     await updateUserSettings(
       name,
       storageServerUrl(serverUrl),
-      (stored) => boundStoredSettings(stored, mergeStoredPluginSync(stored, mergeStoredSubscriptions(
+      (stored) => boundStoredSettings(stored, mergeStoredDismissedDuplicates(
         stored,
-        mergeStoredTemplates(stored, mergeStoredSettingStamps(stored, filteredSettings)),
-      ))),
+        mergeStoredPluginSync(stored, mergeStoredSubscriptions(
+          stored,
+          mergeStoredTemplates(stored, mergeStoredSettingStamps(stored, filteredSettings)),
+        )),
+      )),
     );
     return NextResponse.json({ ok: true });
   } catch (error) {

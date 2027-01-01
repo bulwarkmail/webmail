@@ -185,7 +185,7 @@
       "has_children_locked": "Thẻ này chứa các thẻ khác nên bạn không thể đổi tên hoặc di chuyển. Hãy di chuyển hoặc xóa các thẻ bên trong trước.",
       "has_children_delete": "Hãy xóa các thẻ bên trong thẻ này trước",
       "unrecognized": {
-        "description": "Trình duyệt này lưu tên và màu thẻ. Bản thân các thẻ được lưu trên thư. Hãy tìm các thẻ còn thiếu trong thư của bạn rồi thêm lại vào đây.",
+        "description": "Hãy tìm các thẻ còn thiếu trong thư của bạn rồi thêm lại vào đây.",
         "partial": "Chỉ tìm trong {scanned} thư mới nhất trên tổng số {total} thư. Các thẻ chỉ có trên thư cũ hơn có thể bị thiếu.",
         "error": "Không thể tìm thẻ trong thư của bạn. Hãy thử lại."
       }

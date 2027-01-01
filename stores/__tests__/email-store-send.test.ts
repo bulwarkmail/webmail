@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { holdSend, resetHeldSends } from '@/lib/outgoing/held-registry';
 import { RescheduleDroppedError } from '@/lib/jmap/reschedule-error';
 import { SendUnconfirmedError } from '@/lib/jmap/email-submission';
-import { annotateScheduledEmail, annotateScheduledEmails } from '@/stores/email/scheduled';
+import { annotateScheduledEmail, annotateScheduledEmails, undoHoldKey } from '@/stores/email/scheduled';
 import { SendCancelledCleanupError } from '@/lib/send-failure-message';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Mailbox, Email, ScheduledEmail } from '@/lib/jmap/types';
@@ -596,7 +596,7 @@ describe('undo holds', () => {
     it('leaves it out of further pages and their counts, whichever page the server lists it on', async () => {
       const pages = [[scheduled('undo-1', T0 + 6_000), scheduled('a', T0 + 1e6)], [scheduled('undo-2', T0 + 6_000), scheduled('b', T0 + 2e6)]];
       vi.mocked(client.getScheduledEmails).mockImplementation(async (_limit, position) => ({ emails: pages[position ? 1 : 0], hasMore: !position, total: 4, totalByAccount: { acc: 4 }, nextPosition: position ? 4 : 2 }));
-      useEmailStore.setState({ undoHolds: new Map([['undo-1', T0 + 6_000], ['undo-2', T0 + 6_000]]) });
+      useEmailStore.setState({ undoHolds: new Map(['undo-1', 'undo-2'].map((id) => [undoHoldKey(client, id), T0 + 6_000])) });
       await useEmailStore.getState().fetchScheduledEmails(client);
       await useEmailStore.getState().loadMoreScheduledEmails(client);
       expect(useEmailStore.getState().scheduledEmails.map((e) => e.emailSubmissionId)).toEqual(['a', 'b']);

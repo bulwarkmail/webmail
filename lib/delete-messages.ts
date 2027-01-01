@@ -255,13 +255,20 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     successMessage: more,
     error: t('notifications.error_deleting'),
     undo: undoAction,
+    failure: () => forever.failure,
+  };
+  /** A notice of its own tells of the failure. */
+  const noticeGiven = () => {
+    if (get().error === forever.failure) set({ error: null });
+    forever.failure = undefined;
   };
   // Named, unless they are what is ticked: then the ticks go with them.
   const ticked = get().selectedEmailKeys;
   const isTicked = !named && ticked.size === now.keys.size && [...ticked].every((key) => now.keys.has(key));
   await runBatchEmailAction(get, set, async () => {
     const done = await get().batchDelete(client, isTicked ? undefined : now.keys, forever, ...(o.forGood ? [true] : []));
-    const { emails: listed, error } = get();
+    const { emails: listed } = get();
+    const error = forever.failure;
     const [destroyed, stayed, gone] = [forever.destroyed.length, forever.moved.length, forever.gone.length];
     if (done && stayed + gone > 0) {
       const kept = stayed > 0 ? t('notifications.some_not_deleted', { count: stayed }) : undefined;
@@ -276,7 +283,7 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     if (!done && error && destroyed + stayed > 0 && destroyed + stayed + gone < going.length) {
       const said = destroyed > 0 ? `${t('notifications.emails_deleted', { count: destroyed })}. ${error}` : error;
       toast.error(t('notifications.some_not_deleted', { count: now.messages.length - destroyed - gone }), said);
-      set({ error: null });
+      noticeGiven();
       return false;
     }
     if (done || !error || recoverableKeys.length === 0) return done;
@@ -288,7 +295,7 @@ export async function deleteMessages(get: StoreGet, set: StoreSet, o: {
     succeededUndo = goneRecoverable.length > 0
       ? undoMoveAction(get, client, restoreBatchesFor(get, goneRecoverable, client), undo, undefined, o.reopen)
       : undefined;
-    set({ error: null });
+    noticeGiven();
     return false;
   }, outcome);
   const partial = notDeleted as { count: number; reason: string } | null;

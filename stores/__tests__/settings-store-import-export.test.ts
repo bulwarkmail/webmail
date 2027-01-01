@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { addOwnTag, removeOwnTag, updateOwnTag } from '@/stores/own-tags';
 import { useSettingsStore } from '../settings-store';
 import { useThemeStore } from '../theme-store';
 import { DEFAULT_SETTINGS, DEVICE_LOCAL_SETTING_KEYS, effectiveMailLayout, type SettingsState } from '../settings-state';
@@ -284,21 +285,21 @@ describe('tag definitions', () => {
 
   it('adds a tag, but not one whose id is taken', () => {
     const custom = { id: 'custom', label: 'Custom', color: 'teal' };
-    settings().addKeyword(custom);
-    settings().addKeyword({ id: 'red', label: 'Another Red', color: 'red' });
+    addOwnTag(custom);
+    addOwnTag({ id: 'red', label: 'Another Red', color: 'red' });
     expect(settings().emailKeywords).toEqual([...DEFAULT_KEYWORDS, custom]);
   });
 
   it('updates only the fields given, of only that tag', () => {
-    settings().updateKeyword('red', { label: 'Crimson' });
-    settings().updateKeyword('green', { label: 'Emerald', color: 'teal' });
+    updateOwnTag('red', { label: 'Crimson' });
+    updateOwnTag('green', { label: 'Emerald', color: 'teal' });
     expect(settings().emailKeywords.find((k) => k.id === 'red')).toEqual({ id: 'red', label: 'Crimson', color: 'red' });
     expect(settings().emailKeywords.find((k) => k.id === 'green')).toEqual({ id: 'green', label: 'Emerald', color: 'teal' });
     expect(settings().emailKeywords.find((k) => k.id === 'blue')?.label).toBe('Blue');
   });
 
   it('removes a tag and keeps the order of the rest', () => {
-    settings().removeKeyword('green');
+    removeOwnTag('green');
     expect(settings().emailKeywords.map((k) => k.id)).toEqual(['red', 'orange', 'yellow', 'blue', 'purple', 'pink']);
   });
 });

@@ -55,6 +55,37 @@ async function pluginFetchRange(start: string, end: string): Promise<{ start: st
   return { start, end };
 }
 
+// Cross-tab notification when an event moves between accounts so another tab
+// in the same browser refreshes both accounts immediately instead of waiting
+// for a shared-account poll.
+const CALENDAR_SYNC_CHANNEL = 'bulwark-calendar-sync';
+
+export function notifyCalendarMoved(accountIds: string[]): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const channel = new BroadcastChannel(CALENDAR_SYNC_CHANNEL);
+    channel.postMessage({ type: 'event-moved', accountIds });
+    channel.close();
+  } catch {
+    // Ignore environments where BroadcastChannel is unavailable or closed.
+  }
+}
+
+export function subscribeCalendarMoveBroadcast(onMove: (accountIds: string[]) => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') return () => {};
+  try {
+    const channel = new BroadcastChannel(CALENDAR_SYNC_CHANNEL);
+    channel.onmessage = (e: MessageEvent) => {
+      if (e.data?.type === 'event-moved' && Array.isArray(e.data.accountIds)) {
+        onMove(e.data.accountIds as string[]);
+      }
+    };
+    return () => { channel.close(); };
+  } catch {
+    return () => {};
+  }
+}
+
 export function cancelEventLoads() {
   refetchVisibleRange = null;
   // A load still out for the account being left must not land.
@@ -125,11 +156,33 @@ export function createEventRangeSlice(set: CalendarStoreSet, get: () => Calendar
         if (accountIds) {
           const reloaded = new Set(accountIds);
           const primaryId = client.getCalendarsAccountId();
+          // If a newly arrived event shares a uid with an event still cached
+          // under another (non-reloaded) account, that event may have just
+          // been moved out of the other account (e.g. a shared calendar that
+          // gets no SSE push). Refetch those accounts silently right away so a
+          // second browser doesn't show two copies until the next poll.
+          const newUids = new Set(events.map((e) => e.uid).filter((u): u is string => Boolean(u)));
+          const collidingAccounts = new Set<string>();
+          if (!options?.fromUidCollision && newUids.size > 0) {
+            for (const existing of get().events) {
+              const acc = existing.accountId ?? primaryId;
+              if (!reloaded.has(acc) && existing.uid && newUids.has(existing.uid)) {
+                collidingAccounts.add(acc);
+              }
+            }
+          }
           set((state) => ({
             events: [...state.events.filter((e) => !reloaded.has(e.accountId ?? primaryId)), ...events],
             isLoadingEvents: false,
             eventsLoadError: false,
           }));
+          if (collidingAccounts.size > 0) {
+            void get().fetchEvents(client, start, end, {
+              silent: true,
+              accountIds: Array.from(collidingAccounts),
+              fromUidCollision: true,
+            });
+          }
           return;
         }
         set({ events, isLoadingEvents: false, eventsLoadError: false, dateRange: { start, end } });

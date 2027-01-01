@@ -22,9 +22,10 @@ const t = (key: string, values?: Record<string, string | number>) => (values ? `
 
 function refuse(reason: string) {
   useEmailStore.setState({
-    batchDelete: vi.fn(async () => {
+    batchDelete: vi.fn(async (_client, _keys, report) => {
       // "b" moved, "a" stayed.
       useEmailStore.setState({ emails: [message('a')], error: reason });
+      report.failure = reason;
       return false;
     }),
   } as never);

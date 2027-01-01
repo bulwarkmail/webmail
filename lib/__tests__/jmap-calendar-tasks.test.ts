@@ -329,6 +329,7 @@ describe('JMAPClient tasks in shared calendars (#1204)', () => {
     (client as unknown as { apiUrl: string }).apiUrl = session.apiUrl;
     (client as unknown as { accounts: Record<string, unknown> }).accounts = session.accounts;
 
+    let lastCreated: Record<string, unknown> | null = null;
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       const body = JSON.parse((init?.body as string) || '{}');
       const calls = (body.methodCalls || []) as [string, Record<string, unknown>, string][];
@@ -337,15 +338,21 @@ describe('JMAPClient tasks in shared calendars (#1204)', () => {
         sentCalls.push({ method, args });
         const list = serverTasks[args.accountId as string] ?? [];
         if (method === 'CalendarEvent/query') {
-          methodResponses.push([method, { ids: list.map((t) => t.id) }, tag]);
+          const filter = args.filter as { uid?: string } | undefined;
+          const matched = filter?.uid ? list.filter((t) => t.uid === filter.uid) : list;
+          methodResponses.push([method, { ids: matched.map((t) => t.id) }, tag]);
         } else if (method === 'CalendarEvent/get') {
           const ids = args.ids as string[];
           const found = list.filter((t) => ids.includes(t.id as string));
           // A freshly created task is fetched back by its new id.
-          const fresh = ids.includes('new-id') ? [{ id: 'new-id', '@type': 'Task', uid: 'uid-own', title: 'Mine', progress: 'needs-action', calendarIds: { 'cal-s': true } }] : [];
+          const fresh = ids.includes('new-id')
+            ? [{ ...(lastCreated ?? { '@type': 'Task', uid: 'uid-own', title: 'Mine', progress: 'needs-action', calendarIds: { 'cal-s': true } }), id: 'new-id' }]
+            : [];
           methodResponses.push([method, { list: [...found, ...fresh], notFound: [] }, tag]);
         } else if (method === 'CalendarEvent/set') {
-          const created = args.create ? { 'new-task': { id: 'new-id' } } : {};
+          const createMap = args.create as Record<string, Record<string, unknown>> | undefined;
+          if (createMap?.['new-task']) lastCreated = createMap['new-task'];
+          const created = createMap ? { 'new-task': { id: 'new-id' } } : {};
           const updated = Object.fromEntries(Object.keys((args.update as object) ?? {}).map((id) => [id, null]));
           methodResponses.push([method, { created, updated, destroyed: args.destroy ?? [] }, tag]);
         }

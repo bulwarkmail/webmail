@@ -191,7 +191,7 @@ describe('one folder role across accounts', () => {
       );
       const filterFor = vi.fn((mailboxId: string) => ({ inMailbox: mailboxId, from: 'x' }));
       await advancedSearchUnifiedEmails([acc], 'inbox', filterFor, 10, 0);
-      expect(filterFor).toHaveBeenCalledWith('mbx');
+      expect(filterFor).toHaveBeenCalledWith('mbx', acc);
       expect(advancedSearchEmails).toHaveBeenCalledWith({ inMailbox: 'mbx', from: 'x' }, undefined, 10, 0);
     });
   });

@@ -48,7 +48,7 @@ export interface MailDialogsProps {
   setPendingMailtoAccountChoice: React.Dispatch<React.SetStateAction<DraftRequest | null>>;
   setPreviewAttachment: React.Dispatch<React.SetStateAction<{ blobId: string; name: string; type?: string | undefined; accountId?: string | undefined; client: IJMAPClient; linksOff?: boolean | undefined; policyAccount?: string | null | undefined; } | null>>;
   setRescheduleTarget: React.Dispatch<React.SetStateAction<Email | null>>;
-  setSharingMailboxId: React.Dispatch<React.SetStateAction<string | null>>;
+  setSharingMailboxId: (id: string | null) => void;
   setShowShortcutsModal: React.Dispatch<React.SetStateAction<boolean>>;
   sharingMailbox: Mailbox | null;
   showAppsModal: boolean;

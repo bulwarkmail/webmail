@@ -75,6 +75,24 @@ describe('Sidebar unsubscribed folders (#1398)', () => {
     expect(useEmailStore.getState().mailboxes.find((m) => m.id === 'Projects')?.isSubscribed).toBe(false);
   });
 
+  it('hides it in the login the folder list belongs to while a folder of another login is open', async () => {
+    useSettingsStore.setState({ hideUnsubscribedFolders: true } as never);
+    const [mine, theirs] = ['mine', 'theirs'].map((account) => ({ updateMailbox: vi.fn(async () => {}), getAccountId: () => account, getServerUrl: () => 'https://mail.example' }));
+    useAuthStore.setState({ client: mine, getClientForAccount: (login: string) => (login === 'login-a' ? mine : theirs), getAllConnectedClients: () => new Map() } as never);
+    useEmailStore.setState({ mailboxes, accountMailboxes: { 'login-b': mailboxes }, viewingAccountId: 'login-b', selectedMailbox: 'Projects' } as never);
+    render(<Sidebar mailboxes={mailboxes} selectedMailbox="" />);
+
+    fireEvent.contextMenu(screen.getAllByTestId('folder-row').find((el) => el.getAttribute('data-mailbox-id') === 'Projects')!);
+    fireEvent.click(screen.getByTestId('ctx-more'));
+    fireEvent.click(screen.getByTestId('mailbox-hide-folder'));
+
+    await waitFor(() => expect(mine.updateMailbox).toHaveBeenCalledWith('Projects', { isSubscribed: false }, undefined));
+    expect(theirs.updateMailbox).not.toHaveBeenCalled();
+    const { mailboxes: own, accountMailboxes, viewingAccountId, selectedMailbox } = useEmailStore.getState();
+    expect([own, accountMailboxes['login-b']].map((list) => list.find((m) => m.id === 'Projects')?.isSubscribed)).toEqual([false, true]);
+    expect([viewingAccountId, selectedMailbox]).toEqual(['login-b', 'Projects']);
+  });
+
   it('offers no hiding for the Inbox', () => {
     useSettingsStore.setState({ hideUnsubscribedFolders: true } as never);
     render(<Sidebar mailboxes={mailboxes} selectedMailbox="Inbox" />);

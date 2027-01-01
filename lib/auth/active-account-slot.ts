@@ -3,9 +3,12 @@ import { useAuthStore } from '@/stores/auth-store';
 import { accountNamed } from '@/lib/account-utils';
 
 export function getActiveAccountSlot(): number | null {
-  const authState = useAuthStore.getState();
+  // active-account-slot and auth-store reference each other through lazy
+  // calendar/plugin modules; guard in case a caller runs before auth-store
+  // has finished initializing.
+  const authState = useAuthStore?.getState?.();
   const accountState = useAccountStore.getState();
-  const activeAccountId = authState.activeAccountId ?? accountState.activeAccountId;
+  const activeAccountId = authState?.activeAccountId ?? accountState.activeAccountId;
   const activeAccount = activeAccountId
     ? accountState.getAccountById(activeAccountId)
     : accountState.getActiveAccount();

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { ConfirmOptions } from "@/hooks/use-confirm-dialog";
+import { useCanAsk, type ConfirmOptions } from "@/hooks/use-confirm-dialog";
 import { usePromiseDialog } from "@/hooks/use-promise-dialog";
 import { isFullCatalogReady, waitForFullCatalog } from "@/i18n/catalog-ready";
 import { cn } from "@/lib/cn";
@@ -189,13 +189,16 @@ export function useAskInPlace(): AskInPlace {
   const shown = useRef(false);
   const [unplaced, setUnplaced] = useState(false);
 
+  const canAsk = useCanAsk();
   const confirm = useCallback(async (input: AskInPlaceOptions | (() => AskInPlaceOptions)) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const readEarly = typeof input !== "function" && !isFullCatalogReady();
     if (!isFullCatalogReady()) await waitForFullCatalog();
     // A question still open is answered no: only one asks at a time.
     close();
-    return open(typeof input === "function" ? input() : input);
-  }, [open, close]);
+    const question = typeof input === "function" ? input() : input;
+    return canAsk(question, readEarly) && open(question);
+  }, [open, close, canAsk]);
 
   // The row may not be on the page (scrolled out of a virtual list, filtered away): ask in
   // a dialog then, never not at all.

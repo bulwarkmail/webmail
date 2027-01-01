@@ -4,7 +4,8 @@
  * settings kept on the Inbox.
  */
 import { invoke, sendBatch, call } from "./core/batch";
-import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
+import { advertisesMailboxMetadata, advertisesPrivateMailboxMetadata, type BulwarkMetadataChange, bulwarkEntries, metadataChangePath, MAX_METADATA_ENTRY_BYTES, METADATA_CAPABILITY, MetadataChangedError, MetadataPatchError, MetadataRefusedError, MetadataTooLargeError, MetadataUnsupportedError, metadataValueBytes, namespaceFor } from "./bulwark-metadata";
+import { jmapErrorType } from "./core/errors";
 import { debug } from "@/lib/debug";
 import type { ClientHost } from "./client-host";
 import { pointerToken } from "./patch-pointer";
@@ -47,14 +48,20 @@ export class MetadataSteps {
       if (!inbox || !(property in inbox)) throw new MetadataUnsupportedError("No Inbox metadata in the answer");
       this.metadataInboxIds.set(id, inbox.id as string);
       this.metadataUnsupported.delete(id);
-      return bulwarkEntries(inbox[property]);
+      const entries = bulwarkEntries(inbox[property]);
+      const state = (get?.[1] as { state?: unknown }).state;
+      if (typeof state === "string") this.metadataStates.set(entries, state);
+      return entries;
     } catch (error) {
       debug.warn('jmap', `Metadata unavailable for account ${id}:`, error);
-      this.metadataUnsupported.set(id, Date.now());
+      // Without a connection the failure says nothing about the server.
+      if (typeof navigator === "undefined" || navigator.onLine !== false) this.metadataUnsupported.set(id, Date.now());
       return null;
     }
   }
   private metadataInboxIds = new Map<string, string>();
+  /** The Mailbox state each answer of getBulwarkMetadata was read at. */
+  private metadataStates = new WeakMap<object, string>();
   /**
    * Writes one Bulwark metadata entry of the account's Inbox (null removes
    * it), leaving every other entry as it is. Throws MetadataTooLargeError
@@ -86,16 +93,25 @@ export class MetadataSteps {
    * after the change, so a caller can recognise the push of its own write.
    * Throws MetadataTooLargeError (the server's size limit),
    * MetadataPatchError (a parent of a path doesn't exist) and
-   * MetadataUnsupportedError.
+   * MetadataUnsupportedError. With `since`, an answer of getBulwarkMetadata,
+   * the server takes the change only when the mailboxes are still as they
+   * were then, for an entry written whole; else MetadataChangedError.
    */
-  async patchBulwarkMetadata(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>): Promise<{ newState?: string }> {
+  async patchBulwarkMetadata(accountId: string | undefined, key: string, patches: Array<{ path: string[]; value: unknown }>, options?: { since?: Record<string, unknown> }): Promise<{ newState?: string }> {
     const id = accountId || this.c.accountId;
     if (!this.supportsBulwarkMetadata(id)) throw new MetadataUnsupportedError();
     const update: Record<string, unknown> = {};
     for (const { path, value } of patches) {
       update[[`metadata/${namespaceFor(key)}`, ...path.map(pointerToken)].join("/")] = value;
     }
-    return { newState: await this.#updateInboxMetadata(id, update) };
+    if (!options?.since) return { newState: await this.#updateInboxMetadata(id, update) };
+    const ifInState = this.metadataStates.get(options.since);
+    try {
+      return { newState: await this.#updateInboxMetadata(id, update, { ifInState }) };
+    } catch (error) {
+      if (jmapErrorType(error) === "stateMismatch") throw new MetadataChangedError();
+      throw error;
+    }
   }
   /** Whether the account advertises the user's own (private) metadata on mailboxes. */
   advertisesPrivateBulwarkMetadata(accountId?: string): boolean {
@@ -117,7 +133,7 @@ export class MetadataSteps {
     return { newState: await this.#updateInboxMetadata(id, update, options) };
   }
   /** One Mailbox/set of the Inbox's metadata; answers the new Mailbox state. */
-  async #updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean }): Promise<string | undefined> {
+  async #updateInboxMetadata(id: string, update: Record<string, unknown>, options?: { private?: boolean; ifInState?: string }): Promise<string | undefined> {
     let inboxId = this.metadataInboxIds.get(id);
     if (!inboxId) {
       await this.getBulwarkMetadata(id, options);
@@ -125,7 +141,7 @@ export class MetadataSteps {
       if (!inboxId) throw new MetadataUnsupportedError();
     }
     const result = await invoke(this.c.transport,
-      call("Mailbox/set", { accountId: id, update: { [inboxId]: update } }),
+      call("Mailbox/set", { accountId: id, ...(options?.ifInState ? { ifInState: options.ifInState } : {}), update: { [inboxId]: update } }),
       { onError: 'throw', message: "Failed to save metadata", serverReason: 'description', jmap: true }, ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail", METADATA_CAPABILITY],
     );
     const notUpdated = result.notUpdated?.[inboxId];

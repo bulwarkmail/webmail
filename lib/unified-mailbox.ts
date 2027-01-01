@@ -367,13 +367,13 @@ export async function searchUnifiedEmails(
 export async function advancedSearchUnifiedEmails(
   accounts: UnifiedAccountClient[],
   role: UnifiedMailboxRole,
-  filterFor: (mailboxId: string) => Record<string, unknown>,
+  filterFor: (mailboxId: string, account: UnifiedAccountClient) => Record<string, unknown>,
   limit: number,
   position: FanOutPosition,
 ): Promise<UnifiedFetchResult> {
   return fanOutUnifiedQuery(accounts, role, async (account, mailbox) => {
     const { jmapMailboxId, jmapAccountId } = resolveJmapTarget(account, mailbox);
-    return account.client.advancedSearchEmails(filterFor(jmapMailboxId), jmapAccountId, limit, positionFor(position, account));
+    return account.client.advancedSearchEmails(filterFor(jmapMailboxId, account), jmapAccountId, limit, positionFor(position, account));
   });
 }
 
@@ -575,6 +575,12 @@ export async function searchCrossViewEmails(
     ));
 }
 
+/** The same filter for every account, or one worked out for each: tag ids differ by login. */
+export type AccountFilter = Record<string, unknown> | ((account: UnifiedAccountClient) => Record<string, unknown>);
+
+const filterOf = (filter: AccountFilter, account: UnifiedAccountClient): Record<string, unknown> =>
+  (typeof filter === 'function' ? filter(account) : filter);
+
 /**
  * Like `searchCrossViewEmails`, but applies an advanced filter (text + field
  * conditions from `buildJMAPFilter`, built WITHOUT an `inMailbox` clause) on top
@@ -586,18 +592,18 @@ export async function searchCrossViewEmails(
 export async function advancedSearchCrossViewEmails(
   accounts: UnifiedAccountClient[],
   view: CrossView,
-  extraFilter: Record<string, unknown>,
+  extraFilter: AccountFilter,
   limit: number,
   position: FanOutPosition,
 ): Promise<UnifiedFetchResult> {
-  const hasExtra = Object.keys(extraFilter).length > 0;
+  const hasExtra = accounts.some((account) => Object.keys(filterOf(extraFilter, account)).length > 0);
   if (view === 'all' && hasExtra) {
     return advancedSearchAcrossAccounts(accounts, extraFilter, limit, position, { excludeTrashAndJunk: true });
   }
   return fanOutCrossQuery(view, accounts, (account, jmapAccountId, ids) => {
     const membership = buildCrossFilter(view, ids);
     const filter = hasExtra
-      ? { operator: 'AND', conditions: [membership, extraFilter] }
+      ? { operator: 'AND', conditions: [membership, filterOf(extraFilter, account)] }
       : membership;
     return account.client.advancedSearchEmails(filter, jmapAccountId, limit, positionFor(position, account));
   });
@@ -689,7 +695,7 @@ export async function searchAcrossAccounts(
  */
 export async function advancedSearchAcrossAccounts(
   accounts: UnifiedAccountClient[],
-  filter: Record<string, unknown>,
+  filter: AccountFilter,
   limit: number,
   position: FanOutPosition,
   options: AcrossAccountsSearchOptions = {},
@@ -697,7 +703,7 @@ export async function advancedSearchAcrossAccounts(
   return fanOutAccountQuery(
     accounts,
     (account, jmapAccountId) => account.client.advancedSearchEmails(
-      withFolderlessExclusion(filter, account, options.excludeTrashAndJunk === true),
+      withFolderlessExclusion(filterOf(filter, account), account, options.excludeTrashAndJunk === true),
       jmapAccountId,
       limit,
       positionFor(position, account),

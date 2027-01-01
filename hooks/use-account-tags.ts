@@ -6,13 +6,17 @@ import { groupAccountTags } from "@/lib/shared-tags";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
+import { clientForLogin, loadOwnTags, ownTagsFrom } from "@/stores/own-tags";
+import { useAccountSubjects } from "@/lib/org/account-subjects";
+import { usePolicyStore } from "@/stores/policy-store";
+import { tagPolicy } from "@/stores/tag-policy";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
 import {
   loadSharedTags,
+  ownTagsKey,
   sharedTagsKey,
   useSharedTagsStore,
-  type SharedTagsClient,
   type SharedTagsEntry,
   type SharedTagsStatus,
 } from "@/stores/shared-tags-store";
@@ -21,12 +25,13 @@ import type { StoreGet } from "@/stores/email/types";
 import { mapFor } from '@/lib/map-for';
 
 /**
- * Which account's tags apply: a JMAP account other than the login's own,
- * reached through the login `loginId`. Null means the user's own tags.
+ * Which account's tags apply: the JMAP account `accountId` reached through
+ * the login `loginId`, or that login's own account (null). No scope at all
+ * means the active login's own tags.
  */
 export interface TagScope {
   loginId: string;
-  accountId: string;
+  accountId: string | null;
 }
 
 /**
@@ -37,15 +42,16 @@ export interface TagScope {
  */
 export const TagScopeContext = createContext<TagScope | null>(null);
 
-/** The scope of a message: its own account when that isn't the login's. */
+/** The scope of a message: null when it is in the active login's own account. */
 export function tagScopeOf(get: StoreGet, email: Pick<Email, "sourceClientAccountId" | "sourceAccountId"> | null | undefined): TagScope | null {
   if (!email) return null;
   try {
     const auth = useAuthStore.getState();
     const { client, accountId, clientAccountId } = resolveEmailBlobContext(get, email, auth.client);
-    if (!client || !accountId || accountId === client.getAccountId()) return null;
     const loginId = clientAccountId ?? auth.activeAccountId;
-    return loginId ? { loginId, accountId } : null;
+    if (!loginId) return null;
+    if (client && accountId && accountId !== client.getAccountId()) return { loginId, accountId };
+    return loginId === auth.activeAccountId ? null : { loginId, accountId: null };
   } catch {
     // No session to tell (a stand-in store, a signed-out moment): own tags.
     return null;
@@ -67,12 +73,12 @@ export function useEmailTagScope(email: Pick<Email, "sourceClientAccountId" | "s
   // account viewed decide it.
   const key = useEmailStore(() => {
     const scope = tagScopeOf(emailStore.getState, email);
-    return scope ? `${scope.loginId}\n${scope.accountId}` : "";
+    return scope ? `${scope.loginId}\n${scope.accountId ?? ""}` : "";
   });
   return useMemo(() => {
     if (!key) return null;
     const [loginId, accountId] = key.split("\n");
-    return { loginId, accountId };
+    return { loginId, accountId: accountId || null };
   }, [key]);
 }
 
@@ -82,12 +88,6 @@ export function commonTagScope(get: StoreGet, emails: Array<Pick<Email, "sourceC
   const first = scopes[0] ?? null;
   const same = scopes.every((scope) => scope?.loginId === first?.loginId && scope?.accountId === first?.accountId);
   return same ? first : null;
-}
-
-export function clientForLogin(loginId: string): SharedTagsClient | null {
-  const auth = useAuthStore.getState();
-  return (auth.getClientForAccount?.(loginId) as SharedTagsClient | undefined)
-    ?? (loginId === auth.activeAccountId ? (auth.client as SharedTagsClient | null) : null);
 }
 
 /** Whether the rights on a group's Inbox let the user change its metadata. */
@@ -103,7 +103,7 @@ export function maySetSharedTags(rights: Partial<MailboxRights> | null | undefin
  * when not `enabled`.
  */
 export function useInboxRights(scope: TagScope | null, enabled: boolean): Partial<MailboxRights> | null | undefined {
-  const accountId = enabled ? scope?.accountId : undefined;
+  const accountId = enabled ? scope?.accountId ?? undefined : undefined;
   const loginId = scope?.loginId;
   const fromStore = useEmailStore((state) =>
     accountId ? state.mailboxes.find((mailbox) => mailbox.accountId === accountId && mailbox.role === "inbox")?.myRights : undefined);
@@ -121,8 +121,10 @@ export function useInboxRights(scope: TagScope | null, enabled: boolean): Partia
   return accountId ? fromStore ?? fetched : undefined;
 }
 
-/** Starts loading a scope's shared tags (once per sign-in). */
+/** Starts loading a scope's tags (once per sign-in): a mailbox without tags of its own shows the login's. */
 export function ensureSharedTags(scope: TagScope): void {
+  loadOwnTags(scope.loginId);
+  if (scope.accountId === null) return;
   const client = clientForLogin(scope.loginId);
   if (client) void loadSharedTags(sharedTagsKey(scope.loginId, scope.accountId), scope.accountId, client);
 }
@@ -149,34 +151,58 @@ export interface AccountTags {
   status: SharedTagsStatus;
 }
 
+/** A login's own tags (the active one's when left out), wherever they are kept (stores/own-tags.ts). */
+export function useOwnTags(loginId?: string | null): KeywordDefinition[] {
+  const active = useAuthStore((state) => state.activeAccountId);
+  const login = loginId ?? active;
+  const entry = useSharedTagsStore((state) => (login ? state.entries[ownTagsKey(login)] : undefined));
+  const browserList = useSettingsStore((state) => state.emailKeywords);
+  useTagPolicyInputs(login);
+  return usePolicyStore((policy) => ownTagsFrom(login, tagPolicy(login, policy), entry, browserList));
+}
+
+/** Draws again when what the organisation says about a login that isn't active is worked out. */
+function useTagPolicyInputs(login: string | null | undefined): void {
+  useAccountSubjects((state) => (login ? state.subjects[login] : undefined));
+  useAccountSubjects((state) => (login ? state.settled[login] : undefined));
+}
+
+/** Whether a login's own tags may be read now: it is known that the organisation lets it. */
+export function useOwnTagsReady(loginId: string | null | undefined): boolean {
+  useTagPolicyInputs(loginId);
+  return usePolicyStore((policy) => {
+    const { allowed, settled } = tagPolicy(loginId, policy);
+    return allowed && settled;
+  });
+}
+
 /**
  * The tags of a scope: in a group account whose server keeps metadata, its
  * shared definitions plus every tag found on its messages; everywhere else
  * (own account, a mailbox a person shared, a server without metadata, while
- * loading) the user's own tags. Definitions that arrive after the first
- * render apply as soon as they are there.
+ * loading) the own tags of the login it is reached through. Definitions that
+ * arrive after the first render apply as soon as they are there.
  *
- * `scope` undefined reads TagScopeContext; null means the user's own tags.
+ * `scope` undefined reads TagScopeContext; null means the active login's own tags.
  */
 export function useAccountTags(scope?: TagScope | null): AccountTags {
   const contextScope = useContext(TagScopeContext);
   const effective = scope === undefined ? contextScope : scope;
-  const key = effective ? sharedTagsKey(effective.loginId, effective.accountId) : null;
+  const key = effective?.accountId ? sharedTagsKey(effective.loginId, effective.accountId) : null;
   const entry = useSharedTagsStore((state) => (key ? state.entries[key] : undefined));
-  const personal = useSettingsStore((state) => state.emailKeywords);
+  const personal = useOwnTags(effective?.loginId);
   const nested = useSettingsStore((state) => state.nestedTags);
   const loginId = effective?.loginId;
   const accountId = effective?.accountId;
 
+  const isReady = useOwnTagsReady(loginId);
   useEffect(() => {
-    if (loginId && accountId) ensureSharedTags({ loginId, accountId });
-  }, [loginId, accountId]);
+    if (loginId && accountId !== undefined) ensureSharedTags({ loginId, accountId });
+  }, [loginId, accountId, isReady]);
 
   return useMemo(() => {
-    if (!effective) return { definitions: personal, shared: false, status: "personal" };
+    if (!key) return { definitions: personal, shared: false, status: "personal" };
     if (entry?.status !== "ready") return { definitions: personal, shared: false, status: entry?.status ?? "loading" };
     return { definitions: groupDefinitions(entry, nested), shared: true, status: "ready" };
-    // `effective` is fully described by the key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, entry, personal, nested]);
 }

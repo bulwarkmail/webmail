@@ -3,6 +3,10 @@ import {
   buildJMAPFilter,
   isFilterEmpty,
   activeFilterCount,
+  olderThanCutoff,
+  parseOlderThanShorthand,
+  sanitizeOlderThan,
+  sanitizeSavedSearches,
   splitSearchText,
   textConditions,
   textFilter,
@@ -535,6 +539,7 @@ describe('activeFilterCount', () => {
       hasAttachment: true,
       dateAfter: '2024-01-01',
       dateBefore: '2024-12-31',
+      olderThan: null,
       isUnread: true,
       isStarred: true,
       minSizeKb: '',
@@ -596,5 +601,103 @@ describe('size filters', () => {
     expect(isFilterEmpty({ ...base, minSizeKb: '0', maxSizeKb: '' })).toBe(true);
     expect(isFilterEmpty({ ...base, minSizeKb: '5' })).toBe(false);
     expect(activeFilterCount({ ...base, minSizeKb: '5', maxSizeKb: '9' })).toBe(2);
+  });
+});
+
+describe('olderThan filter (#2629)', () => {
+  const base = { ...DEFAULT_SEARCH_FILTERS };
+
+  it('clamps calendar month ends (31 March minus 1 month is the last day of February)', () => {
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2026-03-31T12:00:00Z'))?.toISOString())
+      .toBe('2026-02-28T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2024-03-31T12:00:00Z'))?.toISOString())
+      .toBe('2024-02-29T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2026-05-31T12:00:00Z'))?.toISOString())
+      .toBe('2026-04-30T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2026-01-31T12:00:00Z'))?.toISOString())
+      .toBe('2025-12-31T00:00:00.000Z');
+  });
+
+  it('clamps leap day when subtracting calendar years', () => {
+    expect(olderThanCutoff({ value: 1, unit: 'years' }, 'UTC', new Date('2024-02-29T15:00:00Z'))?.toISOString())
+      .toBe('2023-02-28T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 4, unit: 'years' }, 'UTC', new Date('2024-02-29T15:00:00Z'))?.toISOString())
+      .toBe('2020-02-29T00:00:00.000Z');
+  });
+
+  it('subtracts calendar days and weeks across DST transitions without shifting the midnight hour', () => {
+    // Europe/Berlin falls back on 2026-10-25 (a 25-hour day). Two calendar days before 2026-10-26
+    // is 2026-10-24 00:00 CEST (UTC+2) = 2026-10-23T22:00:00.000Z.
+    expect(olderThanCutoff({ value: 2, unit: 'days' }, 'Europe/Berlin', new Date('2026-10-26T10:00:00Z'))?.toISOString())
+      .toBe('2026-10-23T22:00:00.000Z');
+    expect(olderThanCutoff({ value: 2, unit: 'weeks' }, 'Europe/Berlin', new Date('2026-10-26T10:00:00Z'))?.toISOString())
+      .toBe('2026-10-11T22:00:00.000Z');
+  });
+
+  it('resolves the day boundary in the chosen time zone rather than UTC or the browser zone', () => {
+    // At 2026-12-28T23:30:00Z it is 2026-12-28 in America/New_York and 2026-12-29 in Europe/Berlin.
+    const instant = new Date('2026-12-28T23:30:00Z');
+    // 3 months before 2026-12-28 in New York -> 2026-09-28 00:00 EDT (UTC-4) = 2026-09-28T04:00:00.000Z.
+    expect(buildJMAPFilter('', { ...base, olderThan: { value: 3, unit: 'months' } }, undefined, [], 'America/New_York', instant))
+      .toEqual({ before: '2026-09-28T04:00:00.000Z' });
+    // 3 months before 2026-12-29 in Berlin -> 2026-09-29 00:00 CEST (UTC+2) = 2026-09-28T22:00:00.000Z.
+    expect(buildJMAPFilter('', { ...base, olderThan: { value: 3, unit: 'months' } }, undefined, [], 'Europe/Berlin', instant))
+      .toEqual({ before: '2026-09-28T22:00:00.000Z' });
+  });
+
+  it('ignores fixed dates when olderThan is set', () => {
+    const instant = new Date('2026-12-28T12:00:00Z');
+    expect(buildJMAPFilter('', {
+      ...base,
+      dateAfter: '2026-01-01',
+      dateBefore: '2026-06-01',
+      olderThan: { value: 3, unit: 'months' },
+    }, undefined, [], 'UTC', instant)).toEqual({ before: '2026-09-28T00:00:00.000Z' });
+  });
+
+  it('counts valid olderThan in isFilterEmpty and activeFilterCount and ignores invalid values', () => {
+    expect(isFilterEmpty({ ...base, olderThan: { value: 3, unit: 'months' } })).toBe(false);
+    expect(activeFilterCount({ ...base, olderThan: { value: 3, unit: 'months' } })).toBe(1);
+    expect(isFilterEmpty({ ...base, olderThan: { value: 0, unit: 'months' } })).toBe(true);
+    expect(activeFilterCount({ ...base, olderThan: { value: -2, unit: 'days' } })).toBe(0);
+    expect(sanitizeOlderThan({ value: 1000, unit: 'years' })).toBeNull();
+    expect(sanitizeOlderThan({ value: 1.5, unit: 'months' })).toBeNull();
+    expect(sanitizeOlderThan({ value: 3, unit: 'decades' })).toBeNull();
+  });
+
+  it('parses Gmail-style shorthand and rejects bad values', () => {
+    expect(parseOlderThanShorthand('3m')).toEqual({ value: 3, unit: 'months' });
+    expect(parseOlderThanShorthand('10d')).toEqual({ value: 10, unit: 'days' });
+    expect(parseOlderThanShorthand('2w')).toEqual({ value: 2, unit: 'weeks' });
+    expect(parseOlderThanShorthand('1Y')).toEqual({ value: 1, unit: 'years' });
+    expect(parseOlderThanShorthand('0m')).toBeNull();
+    expect(parseOlderThanShorthand('-3m')).toBeNull();
+    expect(parseOlderThanShorthand('3x')).toBeNull();
+    expect(parseOlderThanShorthand('1000y')).toBeNull();
+  });
+
+  it('keeps olderThan relative in saved searches and strips fixed dates if both are present', () => {
+    const cleaned = sanitizeSavedSearches({
+      acc1: [
+        {
+          id: 's1',
+          name: 'Old mail',
+          query: '',
+          mailboxId: '',
+          filters: { ...DEFAULT_SEARCH_FILTERS, dateAfter: '2025-01-01', olderThan: { value: 6, unit: 'months' } },
+        },
+        {
+          id: 's2',
+          name: 'Broken',
+          query: '',
+          mailboxId: '',
+          filters: { ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 0, unit: 'months' } },
+        },
+      ],
+    });
+    expect(cleaned.acc1).toHaveLength(1);
+    expect(cleaned.acc1[0].filters.olderThan).toEqual({ value: 6, unit: 'months' });
+    expect(cleaned.acc1[0].filters.dateAfter).toBe('');
+    expect(cleaned.acc1[0].filters.dateBefore).toBe('');
   });
 });

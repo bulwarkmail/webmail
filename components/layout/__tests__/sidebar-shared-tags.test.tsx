@@ -23,6 +23,7 @@ vi.mock('../account-switcher', () => ({ AccountSwitcher: () => null }));
 
 const { Sidebar } = await import('../sidebar');
 const { useAuthStore } = await import('@/stores/auth-store');
+const { ownTags } = await import('@/stores/own-tags');
 const { useEmailStore } = await import('@/stores/email-store');
 const { useSettingsStore } = await import('@/stores/settings-store');
 const { usePolicyStore } = await import('@/stores/policy-store');
@@ -134,7 +135,7 @@ describe('Sidebar shared tags', () => {
     fireEvent.contextMenu(ownRow, { clientX: 10, clientY: 10 });
     fireEvent.click(screen.getByTestId('tag-color'));
     fireEvent.click(screen.getByTestId('tag-color-green'));
-    expect(useSettingsStore.getState().emailKeywords.find((k) => k.id === 'urgent')?.color).toBe('green');
+    expect(ownTags().find((k) => k.id === 'urgent')?.color).toBe('green');
     expect(sharedTags.getByText('Team urgent')).toBeInTheDocument();
 
     // The same keyword finds the team messages in both views after a personal rename.
@@ -145,7 +146,7 @@ describe('Sidebar shared tags', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     await screen.findByText('Projects');
-    expect(useSettingsStore.getState().emailKeywords.find((k) => k.label === 'Projects')?.id).toBe('urgent');
+    expect(ownTags().find((k) => k.label === 'Projects')?.id).toBe('urgent');
     expect(client.migrateKeyword).not.toHaveBeenCalled();
     expect(useEmailStore.getState().selectedKeyword).toBe('urgent');
     expect(useEmailStore.getState().selectedKeywordAccountId).toBe('team');

@@ -328,6 +328,8 @@ interface ProTabState extends ProTabCoreState {
   /** An app from the rail and a plugin's page have one tab each: opening them again goes there. */
   openSidebarAppTab: (appId: string, name: string) => string;
   openPluginPageTab: (page: ProPluginPageTabData, name: string) => string;
+  /** Closes a plugin's own page tab if open and without a close guard, leaving closedTabs untouched. */
+  closePluginPageTab: (pluginId: string, pageId: string) => void;
   /** A document has one tab: opening it again goes there. */
   openDocumentTab: (doc: NonNullable<ProTab['documentData']>, opts?: OpenTabOptions) => string;
   /** Its name and type, read again after a reload. */
@@ -659,6 +661,34 @@ export const useProTabStore = create<ProTabState>()(
         commit((s) => (background ? { ...s, tabs: [...s.tabs, tab] } : withTabActivated({ ...s, tabs: [...s.tabs, tab] }, tab)));
       };
 
+      /** Removes a closeable tab and activates the next tab in its pane the same way manual closing does. */
+      const removeCloseableTab = (id: string, recordClosed: boolean) => {
+        const state = core(get());
+        const tab = state.tabs.find((t) => t.id === id);
+        if (!tab || !tab.closeable || !canCloseTab(tab, state.tabs)) return;
+
+        closeInterceptors.delete(id);
+        if (recordClosed && tab.kind !== 'compose') {
+          const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData, adminPath } = tab;
+          set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData, adminPath }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
+        }
+
+        commit((s) => ({
+          ...s,
+          tabs: s.tabs.filter((t) => t.id !== id),
+          // If the closed tab was active, activate the most recently used
+          // remaining tab in its pane (falling back to a neighbour when no
+          // history exists). normalize() covers the emptied-pane cases.
+          activeTabId: tab.paneId === 'main' && s.activeTabId === id
+            ? (nextActiveInPane(s.tabs, s.tabHistory, id, 'main') ?? s.activeTabId)
+            : s.activeTabId,
+          activeSplitTabId: tab.paneId === 'split' && s.activeSplitTabId === id
+            ? nextActiveInPane(s.tabs, s.tabHistory, id, 'split')
+            : s.activeSplitTabId,
+          tabHistory: (s.tabHistory ?? []).filter((entry) => entry !== id),
+        }));
+      };
+
       return {
         tabs: [HOME_TAB],
         activeTabId: HOME_TAB.id,
@@ -826,28 +856,7 @@ export const useProTabStore = create<ProTabState>()(
             return;
           }
 
-          // Drop any registered close interceptor for this tab.
-          closeInterceptors.delete(id);
-          // Not a message being written: its text is in Drafts, or was discarded.
-          if (tab.kind !== 'compose') {
-            const { kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData, adminPath } = tab;
-            set({ closedTabs: [{ id, kind, labelKey, title, paneId, emailData, folderData, searchData, appData, pageData, documentData, adminPath }, ...get().closedTabs].slice(0, MAX_CLOSED_TABS) });
-          }
-
-          commit((s) => ({
-            ...s,
-            tabs: s.tabs.filter((t) => t.id !== id),
-            // If the closed tab was active, activate the most recently used
-            // remaining tab in its pane (falling back to a neighbour when no
-            // history exists). normalize() covers the emptied-pane cases.
-            activeTabId: tab.paneId === 'main' && s.activeTabId === id
-              ? (nextActiveInPane(s.tabs, s.tabHistory, id, 'main') ?? s.activeTabId)
-              : s.activeTabId,
-            activeSplitTabId: tab.paneId === 'split' && s.activeSplitTabId === id
-              ? nextActiveInPane(s.tabs, s.tabHistory, id, 'split')
-              : s.activeSplitTabId,
-            tabHistory: (s.tabHistory ?? []).filter((entry) => entry !== id),
-          }));
+          removeCloseableTab(id, true);
         },
 
         requestCloseOthers: (id) => {
@@ -1040,6 +1049,20 @@ export const useProTabStore = create<ProTabState>()(
           const newTab: ProTab = { id: generateUUID(), kind: 'plugin-page', labelKey: '', title: name, closeable: true, pageData: page, paneId: get().focusedPaneId };
           addTab(newTab);
           return newTab.id;
+        },
+
+        closePluginPageTab: (pluginId, pageId) => {
+          const tab = get().tabs.find(
+            (candidate) =>
+              candidate.kind === 'plugin-page' &&
+              candidate.closeable &&
+              !candidate.composeData &&
+              !candidate.draft &&
+              candidate.pageData?.pluginId === pluginId &&
+              candidate.pageData?.pageId === pageId,
+          );
+          if (!tab || closeInterceptors.has(tab.id)) return;
+          removeCloseableTab(tab.id, false);
         },
 
         openDocumentTab: (doc, opts) => {
