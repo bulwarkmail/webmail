@@ -60,10 +60,11 @@ export function useScopeSeen(scoped: boolean) {
  * "Change applies to", above an editor's button row: which occurrences of the series
  * Save changes. Radios drawn as one bar, so the arrow keys move the choice.
  */
-export function SeriesScopeField({ item, value, onChange, className, ref }: {
+export function SeriesScopeField({ item, value, onChange, disabledScopes, className, ref }: {
   item: SeriesItem;
   value: RecurrenceEditScope;
   onChange: (scope: RecurrenceEditScope) => void;
+  disabledScopes?: readonly RecurrenceEditScope[];
   className?: string;
   ref?: Ref<HTMLDivElement>;
 }) {
@@ -73,27 +74,36 @@ export function SeriesScopeField({ item, value, onChange, className, ref }: {
     <div ref={ref} role="radiogroup" aria-labelledby={`${id}-label`} data-testid="series-scope" className={className}>
       <div id={`${id}-label`} className="mb-2 text-sm text-muted-foreground">{t("applies_to")}</div>
       <div className="flex overflow-hidden rounded-md border border-input">
-        {OPTIONS[item].map((option, index) => (
-          <label
-            key={option.value}
-            className={cn(
-              "relative flex min-h-9 flex-auto cursor-pointer items-center justify-center px-2 py-1 text-center text-sm transition-colors max-md:min-h-11",
-              "has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring",
-              index > 0 && "border-s border-input",
-              value === option.value ? "bg-primary/10 font-medium text-primary" : "text-foreground hover:bg-muted",
-            )}
-          >
-            <input
-              type="radio"
-              name={`${id}-scope`}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="sr-only"
-            />
-            {t(option.label)}
-          </label>
-        ))}
+        {OPTIONS[item].map((option, index) => {
+          const disabled = !!disabledScopes?.includes(option.value);
+          return (
+            <label
+              key={option.value}
+              aria-disabled={disabled || undefined}
+              className={cn(
+                "relative flex min-h-9 flex-auto items-center justify-center px-2 py-1 text-center text-sm transition-colors max-md:min-h-11",
+                "has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring",
+                index > 0 && "border-s border-input",
+                disabled
+                  ? "cursor-not-allowed text-muted-foreground/50 bg-muted/30"
+                  : value === option.value
+                    ? "cursor-pointer bg-primary/10 font-medium text-primary"
+                    : "cursor-pointer text-foreground hover:bg-muted",
+              )}
+            >
+              <input
+                type="radio"
+                name={`${id}-scope`}
+                value={option.value}
+                checked={value === option.value}
+                disabled={disabled}
+                onChange={() => { if (!disabled) onChange(option.value); }}
+                className="sr-only"
+              />
+              {t(option.label)}
+            </label>
+          );
+        })}
       </div>
     </div>
   );

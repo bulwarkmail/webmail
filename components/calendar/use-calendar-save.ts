@@ -6,11 +6,14 @@ import { useCalendarStore } from "@/stores/calendar-store";
 import { toast, useToastStore } from "@/stores/toast-store";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
 import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from "@/lib/recurrence-instances";
-import { movedEvent, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
+import { movedEvent, seriesUpdatesFromOccurrence, whenAfterMove, type EventEditorState } from "@/lib/recurrence-series-changes";
 import { deleteOccurrence, saveOccurrenceEdit } from "@/lib/recurrence-scope-edit";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
-import { OtherAccountCalendarError, isInOtherAccount } from "@/stores/calendar/routing";
-import { getEventDisplayEndDate, getEventEndDate, getEventStartDate } from "@/lib/calendar-utils";
+import { isInOtherAccount } from "@/stores/calendar/routing";
+import { CalendarMoveError } from "@/lib/jmap/calendar-move";
+import { currentStoreEpoch } from "@/lib/store-epoch";
+import { useAuthStore } from "@/stores/auth-store";
+import { getEventDisplayEndDate, getEventEndDate, getEventStartDate, getPrimaryCalendarId } from "@/lib/calendar-utils";
 import type { CalendarEvent, CalendarParticipant } from "@/lib/jmap/types";
 import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
@@ -38,7 +41,7 @@ type SeriesChange =
 
 export function useCalendarSave(
   { t, describeError, tOffline, client }: ReturnType<typeof useCalendarShell>,
-  { events, createEvent, updateEvent, deleteEvent }: ReturnType<typeof useCalendarData>,
+  { events, createEvent, updateEvent, moveEventToAccount, deleteEvent }: ReturnType<typeof useCalendarData>,
   { rememberEventCalendar, userEmailsFor, resolveContactName }: ReturnType<typeof useCalendarIdentity>,
   { setShowEventModal, confirmAction, editEvent, setEditEvent,
     setJustSaved }: ReturnType<typeof useCalendarEditors>,
@@ -204,11 +207,67 @@ export function useCalendarSave(
       try {
         if (editEvent) {
           const recurring = isRecurringEvent(editEvent);
-          // Before the first of the writes a series can take. From one
-          // occurrence on, the rest becomes a series of its own there.
           const { calendars: allCalendars, accountClientsActiveId } = useCalendarStore.getState();
-          if (!(recurring && scope === "this_and_future") && isInOtherAccount(editEvent, data.calendarIds, allCalendars, accountClientsActiveId)) {
-            throw new OtherAccountCalendarError();
+          if (isInOtherAccount(editEvent, data.calendarIds, allCalendars, accountClientsActiveId)) {
+            if (recurring && scope !== "all") {
+              throw new CalendarMoveError("occurrence");
+            }
+            const destCalendarId = Object.entries(data.calendarIds ?? {}).find(([, v]) => v)?.[0];
+            if (!destCalendarId) throw new CalendarMoveError("readonly");
+            const sourceCalendarId = getPrimaryCalendarId(editEvent);
+            const userEmails = userEmailsFor(editEvent);
+            let targetEvent = editEvent;
+            let moveUpdates: Partial<CalendarEvent> = data;
+            if (recurring) {
+              const master = await findMasterEvent(editEvent);
+              if (!master) throw new CalendarMoveError("occurrence");
+              targetEvent = master;
+              if (editor) {
+                moveUpdates = seriesUpdatesFromOccurrence(editEvent, master, data, editor, {
+                  userEmail: userEmails[0],
+                  userEmails,
+                  resolveName: resolveContactName,
+                });
+              } else {
+                const { recurrenceId: _rid, ...rest } = data;
+                moveUpdates = rest;
+              }
+            }
+            const moved = await moveEventToAccount(client, targetEvent, destCalendarId, {
+              updates: moveUpdates,
+              userEmails,
+              scope: recurring ? "all" : undefined,
+            });
+            // null: a plugin stopped the move and said why; keep the editor open.
+            if (!moved) return;
+            if (data.start) {
+              focusCalendarOnEvent({ start: data.start, showWithoutTime: data.showWithoutTime ?? editEvent.showWithoutTime });
+            }
+            setShowEventModal(false);
+            setEditEvent(null);
+            const epoch = currentStoreEpoch();
+            const startedAuthClient = useAuthStore.getState().client;
+            let undone = false;
+            const toastId = toast.success(t("notifications.event_moved"), {
+              action: sourceCalendarId ? {
+                label: t("notifications.undo"),
+                onClick: () => {
+                  if (undone) return;
+                  if (currentStoreEpoch() !== epoch || useAuthStore.getState().client !== startedAuthClient) return;
+                  undone = true;
+                  void moveEventToAccount(client, moved, sourceCalendarId, {
+                    userEmails: userEmailsFor(moved),
+                    scope: isRecurringEvent(moved) ? "all" : undefined,
+                  }).then((restored) => {
+                    if (restored) toast.success(t("notifications.event_moved"));
+                  }).catch((error: unknown) => {
+                    toast.error(describeError(error, t("notifications.event_move_error")));
+                  });
+                },
+              } : undefined,
+            });
+            keepEventClearOfToast(moved.id, toastId);
+            return;
           }
           if (recurring) {
             await changeSeries(scope, {
@@ -270,7 +329,8 @@ export function useCalendarSave(
     };
     await save(requestedScheduling);
   }, [
-    client, editEvent, createEvent, updateEvent, focusCalendarOnEvent, confirmAction, describeError,
+    client, editEvent, createEvent, updateEvent, moveEventToAccount, findMasterEvent, userEmailsFor,
+    resolveContactName, focusCalendarOnEvent, confirmAction, describeError,
     t, rememberEventCalendar, setShowEventModal, setEditEvent, changeSeries, setJustSaved, say,
   ]);
 

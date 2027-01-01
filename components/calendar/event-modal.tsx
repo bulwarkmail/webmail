@@ -1,7 +1,7 @@
 "use client";
 
 import { PANE_HEAD_CLASS, PANE_HEAD_TITLE_CLASS } from "@/components/ui/pane-head";
-import { useState, useId, type ReactNode } from "react";
+import { useState, useId, useEffect, type ReactNode } from "react";
 import { useCornerInUse } from "@/hooks/use-corner-in-use";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
 import { useTranslations, useLocale } from "next-intl";
@@ -68,6 +68,8 @@ interface EventModalProps {
   /** `sentBy`: answering for the calendar's owner (lib/calendar-delegate.ts). False keeps the view open: it asks something first. */
   onRsvp?: (eventId: string, participantId: string, status: CalendarParticipant['participationStatus'], sentBy?: string) => void | false;
   onClose: () => void;
+  /** Told while a save or cross-account move is in flight so the host cannot dismiss the editor by accident. */
+  onSavingChange?: (saving: boolean) => void;
   /** Asked in place of the button row, e.g. before the event is deleted. */
   question?: ReactNode;
   onPreviewChange?: (preview: PendingEventPreview | null) => void;
@@ -109,6 +111,7 @@ export function editorProps({
   copyOf = null,
   onRsvp,
   onClose,
+  onSavingChange,
   onPreviewChange,
   onMore,
   question,
@@ -125,7 +128,7 @@ export function editorProps({
 }: EventModalProps) {
   return {
     event, calendars, defaultDate, defaultEndDate, defaultAllDay, defaultTitle, startInEditMode,
-    defaultCalendarId, onSave, onDelete, onDuplicate, copyOf, onRsvp, onClose, onPreviewChange,
+    defaultCalendarId, onSave, onDelete, onDuplicate, copyOf, onRsvp, onClose, onSavingChange, onPreviewChange,
     onMore, question, onDraftChange, onDiscard, restore, currentUserEmails, isSubscriptionCalendar, maxParticipants, isMobile,
     expanded, onToggleExpand, overlapEvents,
   };
@@ -195,7 +198,7 @@ function useEventForm(input: EventModalProps) {
   const form = { props, display, permissions, when, calendar, repeat, alerts, guests, files, categories, discard,
     availability, plugins, attendees };
   const handleSave = () => saveEvent(form);
-  const keyboard = useEventKeyboard(props, display, permissions, discard, handleSave);
+  const keyboard = useEventKeyboard(props, display, permissions, discard, handleSave, guests.isSaving);
   const schedule = useEventSchedule(props, display, permissions, when, guests, files, availability);
   return { ...form, save: { handleSave }, keyboard, schedule };
 }
@@ -206,10 +209,14 @@ export type EventDraft = Omit<EventForm, "save" | "keyboard" | "schedule">;
 export function EventModal(input: EventModalProps) {
   useCornerInUse();
   const form = useEventForm(input);
-  const { event, calendars, onDelete, onDuplicate, onRsvp, onClose, onMore, isMobile, expanded, onToggleExpand, question } = form.props;
+  const { event, calendars, onDelete, onDuplicate, onRsvp, onClose, onSavingChange, onMore, isMobile, expanded, onToggleExpand, question } = form.props;
   const { t, paint, tCommon, shownName, setHeader, closeFirst, mobileRootClass, isEdit, mode, setMode } = form.display;
   const { canEditBody, rsvpMode } = form.permissions;
   const { isSaving } = form.guests;
+  useEffect(() => {
+    onSavingChange?.(isSaving);
+    return () => onSavingChange?.(false);
+  }, [isSaving, onSavingChange]);
   const { series, backToView } = form.discard;
   const saveSeries = useSeriesSaveLabel("event", series.scope);
   const { handleSave } = form.save;
@@ -221,6 +228,7 @@ export function EventModal(input: EventModalProps) {
     <IconButton
       label={expanded ? t("form.restore_size") : t("form.expand")}
       onClick={onToggleExpand}
+      disabled={isSaving}
       className="flex-shrink-0 text-muted-foreground"
       data-testid="event-editor-expand"
     >
@@ -306,7 +314,7 @@ export function EventModal(input: EventModalProps) {
   }
 
   const editClose = (
-    <IconButton label={tCommon("close")} onClick={onClose} className="flex-shrink-0 text-muted-foreground">
+    <IconButton label={tCommon("close")} onClick={onClose} disabled={isSaving} className="flex-shrink-0 text-muted-foreground">
       <X />
     </IconButton>
   );
@@ -329,15 +337,15 @@ export function EventModal(input: EventModalProps) {
       </div>
 
       <div data-toast-avoid="bottom" className={cn("px-6 py-4 border-t border-border flex-shrink-0", question && "hidden")}>
-        {series.scoped && <SeriesScopeField ref={series.seen.ref} item="event" value={series.scope} onChange={series.setScope} className="mb-3" />}
+        {series.scoped && <SeriesScopeField ref={series.seen.ref} item="event" value={series.scope} onChange={series.setScope} disabledScopes={series.disabledScopes} className="mb-3" />}
         <div className="flex flex-wrap items-center gap-2">
           {isEdit && onDelete && (
-            <IconButton size="icon" label={t("events.delete")} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
+            <IconButton size="icon" label={t("events.delete")} disabled={isSaving} onClick={() => onDelete(event!.id, hasParticipants || undefined)} className="text-destructive hover:text-destructive">
               <Trash2 className="w-4 h-4" />
             </IconButton>
           )}
           {isEdit && onDuplicate && (
-            <IconButton size="icon" label={t("events.duplicate")} onClick={handleDuplicate}>
+            <IconButton size="icon" label={t("events.duplicate")} disabled={isSaving} onClick={handleDuplicate}>
               <CopyPlus className="w-4 h-4" />
             </IconButton>
           )}
@@ -346,6 +354,7 @@ export function EventModal(input: EventModalProps) {
             <Button
               variant="outline"
               onClick={isEdit ? backToView : onClose}
+              disabled={isSaving}
               className="whitespace-nowrap"
             >
               {t("form.cancel")}

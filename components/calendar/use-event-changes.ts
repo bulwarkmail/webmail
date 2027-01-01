@@ -70,7 +70,7 @@ export function useEventDiscard(
     startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, allDay, setAllDay,
     freeBusyStatus, setFreeBusyStatus, showAsPickedRef, privacy, setPrivacy, status,
     setStatus, color, setColor, keywordsStr, setKeywordsStr, categoryDraft, setCategoryDraft }: ReturnType<typeof useEventFields>,
-  { calendarId, setCalendarId }: ReturnType<typeof useEventCalendar>,
+  { calendarId, setCalendarId, isCrossAccountMove }: ReturnType<typeof useEventCalendar>,
   { recurrence, customRule, showRecurrenceEditor, restoreRecurrence }: ReturnType<typeof useRecurrenceField>,
   { useDefaultAlerts, setUseDefaultAlerts, preservedAlerts, setPreservedAlerts, alertRows,
     setAlertRows, setRefreshDefaults }: ReturnType<typeof useEventAlerts>,
@@ -105,6 +105,9 @@ export function useEventDiscard(
   const repeats = !!event && isRecurringEvent(event);
   const scoped = repeats && (changed.some((key) => !FIELDS_WITHOUT_SCOPE.has(key)) || !!guestAddress(guestText));
   const scopeSeen = useScopeSeen(scoped);
+  // Moving a series to another account only moves the whole series: offer "all" as the choice.
+  const onlyWholeSeries = repeats && isCrossAccountMove;
+  const effectiveScope: RecurrenceEditScope = onlyWholeSeries ? "all" : scope;
   const series = {
     repeats,
     /** The changes are for some of the occurrences, so the editor asks for which. */
@@ -112,8 +115,9 @@ export function useEventDiscard(
     seen: scopeSeen,
     /** A change every occurrence takes, whichever is saved. */
     seriesWide: privacy !== initialForm.privacy || keywordsStr !== initialForm.keywordsStr || !!categoryDraft.trim(),
-    scope,
+    scope: effectiveScope,
     setScope,
+    disabledScopes: onlyWholeSeries ? (["this", "this_and_future"] as const) : undefined,
   };
 
   const fillForm = useCallback((f: EventFormFields, editingRule = false, showAsPicked = false) => {
@@ -173,6 +177,7 @@ export function useEventKeyboard(
   { canEditBody, canRsvp, userParticipantId }: ReturnType<typeof useEventPermissions>,
   { backToView, series: { seen } }: ReturnType<typeof useEventDiscard>,
   handleSave: () => Promise<void>,
+  isSaving = false,
 ) {
   // The user's own answer, and the owner's in a calendar shared with them
   // (lib/calendar-delegate.ts).
@@ -227,6 +232,7 @@ export function useEventKeyboard(
   useEffect(() => {
     if (!ownsKeyboard) return;
     const handleKey = (e: KeyboardEvent) => {
+      if (isSaving) return;
       if (e.key === "Escape") {
         // Expanded first goes back to the sheet, as the composer's full screen does.
         if (expanded && onToggleExpand) {
@@ -251,7 +257,7 @@ export function useEventKeyboard(
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [ownsKeyboard, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
+  }, [ownsKeyboard, isSaving, onClose, backToView, canEditBody, mode, isEdit, expanded, onToggleExpand, question, seen]);
 
   return {
     answerView, handleAnswer, handleDuplicate, titleRef, primaryRef, isModal, modalRef,

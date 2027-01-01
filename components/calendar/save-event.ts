@@ -333,12 +333,16 @@ export async function saveEvent(form: EventDraft) {
         return;
       }
       if (!series.seriesWide) {
+        savingRef.current = false;
+        setIsSaving(false);
+        form.props.onSavingChange?.(false);
         closeSaved();
         return;
       }
     }
 
-    const shouldSendScheduling = saveGuests && effectiveAttendees.length > 0 && sendInvitations;
+    const movingAcrossAccounts = form.calendar.isCrossAccountMove;
+    const shouldSendScheduling = !movingAcrossAccounts && saveGuests && effectiveAttendees.length > 0 && sendInvitations;
     // Invitations are mail too: newly invited people outside the
     // organisation get the same confirm as a message (Back keeps the
     // editor open, nothing saved).

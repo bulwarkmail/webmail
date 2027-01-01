@@ -13,6 +13,7 @@ import { compareWall, displayToZoneWall, eventFormEndTimeZone, eventFormTimeZone
 import { eventTargets, preferredTarget } from "@/lib/calendar-targets";
 import { useAccountStore } from "@/stores/account-store";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { isInOtherAccount } from "@/stores/calendar/routing";
 import { endAfterEventLength } from "@/lib/calendar-event-length";
 import type { editorProps, useEventDisplay } from "@/components/calendar/event-modal";
 import { shiftedEnd, defaultShowAs, endDateForTime, formatDateInput, formatTimeInput } from "@/lib/calendar-event-form-values";
@@ -288,25 +289,28 @@ export function useEventCalendar(
 
   // Calendars offered as create/move targets: writable, non-subscription,
   // holding events (a task list never shows in the grid, so an event saved
-  // there seemed lost, pim-p2-2), plus the event's current calendar so an
-  // in-place edit never blanks the select.
-  // An existing event moves only within its own login: the update goes to
-  // that login's server, which doesn't know another login's calendar ids.
-  const eventLogin = useMemo(() => {
-    const primary = event?.calendarIds ? getPrimaryCalendarId(event) : undefined;
-    return primary ? { known: true, login: calendars.find(c => c.id === primary)?.localAccountId, primary } : { known: false, login: undefined, primary: undefined };
-  }, [event, calendars]);
+  // there seemed lost, pim-p2-2), across all accounts (including shared
+  // calendars and other signed-in logins), plus the event's current calendar
+  // so an in-place edit never blanks the select.
+  const eventPrimaryCalendarId = useMemo(
+    () => (event?.calendarIds ? getPrimaryCalendarId(event) : undefined),
+    [event],
+  );
   const selectableCalendars = useMemo(
-    () => eventTargets(calendars, isSubscriptionCalendar, eventLogin.primary)
-      .filter(c => !eventLogin.known || c.localAccountId === eventLogin.login),
-    [calendars, isSubscriptionCalendar, eventLogin]
+    () => eventTargets(calendars, isSubscriptionCalendar, eventPrimaryCalendarId),
+    [calendars, isSubscriptionCalendar, eventPrimaryCalendarId],
+  );
+  // Whether the selected calendar belongs to another JMAP account or login than the event.
+  const isCrossAccountMove = useMemo(
+    () => !!event && isInOtherAccount(event, { [calendarId]: true }, calendars, activeLocalAccountId),
+    [event, calendarId, calendars, activeLocalAccountId],
   );
   // Only the calendar's owner sets an event's privacy (Stalwart answers a
   // sharee's change with forbidden), so a shared calendar offers no field.
   const privacyEditable = calendars.find((c) => c.id === calendarId)?.isShared !== true;
 
   return {
-    calendarId, setCalendarId, selectableCalendars, privacyEditable,
+    calendarId, setCalendarId, selectableCalendars, privacyEditable, isCrossAccountMove,
   };
 }
 
