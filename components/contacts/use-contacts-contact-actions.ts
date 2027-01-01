@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ContactCard } from "@/lib/jmap/types";
 import { toast } from "@/stores/toast-store";
@@ -12,13 +12,16 @@ import { accountIdFor } from "@/lib/account-utils";
 import { findDuplicateGroups, groupsOfContact, ownerKey, type MergePlan } from "@/lib/contacts/merge";
 import {
   activeDismissedPairs,
-  countActiveDismissedPairs,
-  markPairsNotDuplicate,
-  pairsOfGroup,
+  buildDismissedEntryIndex,
+  entriesOfGroup,
+  forgetMergedCards,
+  groupHasDismissedPair,
   pruneStaleDismissedPairs,
-  restoreDismissedPairs,
+  tryMarkPairsNotDuplicate,
+  unmarkGroupNotDuplicate,
   unmarkPairsNotDuplicate,
   type DismissedDuplicatesByLogin,
+  type DismissedEntryIndex,
 } from "@/lib/contacts/not-duplicates";
 import { getContactPhotoClient } from "@/hooks/use-contact-photo";
 import { inlineContactMedia, type ContactSaveOptions } from "@/lib/contact-media";
@@ -38,7 +41,7 @@ export const selectionPlace = (ids: Iterable<string>) => `selection:${[...ids].s
 
 /** Opening, creating, editing, deleting and merging contacts. */
 export function useContactsContactActions(shell: ContactsShell, editorGuard: ContactsEditorGuard, data: ContactsData, categories: ContactsCategories) {
-  const { activeCategory, addLocalContact, addMembersToGroup, ask, clearSelection, client, contacts, contactsLoaded, createContact, createPrefill, deleteContact, deleteLocalContact, mergeContacts, returnToEmail, selectedContactIds, setCreatePrefill, setDefaultBookIdForCreate, setMergeCards, setNewGroupMemberIds, setReturnToEmail, setSelectedContact, setView, supportsSync, t, tMerge, toggleContactSelection, undoMergeContacts, updateContact, updateLocalContact, view, viewRef } = shell;
+  const { activeCategory, addLocalContact, addMembersToGroup, addressBooks, ask, clearSelection, client, contacts, contactsLoaded, createContact, createPrefill, deleteContact, deleteLocalContact, mergeContacts, returnToEmail, selectedContactIds, setCreatePrefill, setDefaultBookIdForCreate, setMergeCards, setNewGroupMemberIds, setReturnToEmail, setSelectedContact, setView, supportsSync, t, tMerge, toggleContactSelection, undoMergeContacts, updateContact, updateLocalContact, view, viewRef } = shell;
   const { discard, routerBack, saveStarted } = editorGuard;
   const tConfirm = useTranslations("confirm_dialog");
   const { confirm } = ask;
@@ -193,6 +196,13 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     setView("detail");
   }, [setSelectedContact, setView]);
 
+  const [showDismissed, setShowDismissed] = useState(false);
+
+  // "Show ... you marked" is a view only while "Possible duplicates" stays open.
+  useEffect(() => {
+    if (view !== "duplicates") setShowDismissed(false);
+  }, [view]);
+
   const dismissedLookup = useMemo(() => {
     const pairsByLogin: Record<string, ReadonlySet<string>> = {};
     let hasAny = false;
@@ -206,14 +216,25 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     return hasAny ? { pairsByLogin, activeLoginId } : undefined;
   }, [dismissedContactDuplicates, shownLogins, activeLoginId]);
 
-  const dismissedCount = useMemo(
-    () => countActiveDismissedPairs(dismissedContactDuplicates, shownLogins),
-    [dismissedContactDuplicates, shownLogins],
-  );
+  const dismissedIndexByLogin = useMemo(() => {
+    if (!dismissedLookup) return null;
+    const out: Record<string, DismissedEntryIndex> = {};
+    for (const [loginId, set] of Object.entries(dismissedLookup.pairsByLogin)) {
+      out[loginId] = buildDismissedEntryIndex(set);
+    }
+    return out;
+  }, [dismissedLookup]);
 
-  // Drop dismissed pairs whose cards no longer exist, only for owners whose address books loaded completely.
+  const isGroupDismissed = useCallback((group: ContactCard[]): boolean => {
+    if (!dismissedIndexByLogin || group.length < 2) return false;
+    const loginId = group[0]?.localAccountId || activeLoginId;
+    const index = dismissedIndexByLogin[loginId];
+    return index ? groupHasDismissedPair(group, index) : false;
+  }, [dismissedIndexByLogin, activeLoginId]);
+
+  // Drop dismissed entries whose cards no longer exist, only for owners answered in full by the server.
   useEffect(() => {
-    if (!contactsLoaded) return;
+    if (!contactsLoaded || !supportsSync) return;
     const byLogin = useSettingsStore.getState().dismissedContactDuplicates;
     const targets = accountClients && accountClients.length > 0
       ? accountClients.map((a) => ({ loginId: a.localAccountId, client: a.client, prefixed: true }))
@@ -236,27 +257,59 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
     if (nextByLogin) {
       useSettingsStore.getState().updateSetting("dismissedContactDuplicates", nextByLogin, { internal: true });
     }
-  }, [contactsLoaded, contacts, dismissedContactDuplicates, accountClients, activeLoginId, client]);
+  }, [contactsLoaded, supportsSync, contacts, addressBooks, dismissedContactDuplicates, accountClients, activeLoginId, client]);
+
+  const writableIndividuals = useMemo(
+    () => individuals.filter((c) => !isContactReadOnly(c)),
+    [individuals, isContactReadOnly],
+  );
 
   // Likely duplicates among the cards that can be changed, for "Possible duplicates (n)".
   const duplicateGroups = useMemo(
-    () => findDuplicateGroups(individuals.filter((c) => !isContactReadOnly(c)), dismissedLookup),
-    [individuals, isContactReadOnly, dismissedLookup],
+    () => findDuplicateGroups(writableIndividuals, dismissedLookup),
+    [writableIndividuals, dismissedLookup],
   );
 
-  const handleNotDuplicate = useCallback((group: ContactCard[]) => {
+  // Raw duplicate groups before hiding dismissed pairs, computed only on the duplicates view when marks exist.
+  const rawDuplicateGroups = useMemo(
+    () => (view === "duplicates" && dismissedLookup ? findDuplicateGroups(writableIndividuals) : null),
+    [view, dismissedLookup, writableIndividuals],
+  );
+
+  const dismissedCount = useMemo(() => {
+    if (!rawDuplicateGroups || !dismissedIndexByLogin) return 0;
+    let count = 0;
+    for (const group of rawDuplicateGroups) {
+      if (isGroupDismissed(group)) count++;
+    }
+    return count;
+  }, [rawDuplicateGroups, dismissedIndexByLogin, isGroupDismissed]);
+
+  useEffect(() => {
+    if (dismissedCount === 0 && showDismissed) setShowDismissed(false);
+  }, [dismissedCount, showDismissed]);
+
+  const showingDismissed = showDismissed && dismissedCount > 0;
+  const displayedDuplicateGroups = showingDismissed && rawDuplicateGroups ? rawDuplicateGroups : duplicateGroups;
+
+  const handleNotDuplicate = useCallback((group: ContactCard[]): boolean => {
     const loginId = group[0]?.localAccountId || activeLoginId;
-    const pairKeys = pairsOfGroup(group);
-    if (pairKeys.length === 0) return;
+    const entryKeys = entriesOfGroup(group);
+    if (entryKeys.length === 0) return false;
     const current = useSettingsStore.getState().dismissedContactDuplicates;
-    const next = { ...current, [loginId]: markPairsNotDuplicate(current[loginId], pairKeys) };
+    const result = tryMarkPairsNotDuplicate(current[loginId], entryKeys);
+    if (!result.ok) {
+      toast.error(tMerge("not_duplicate_limit"));
+      return false;
+    }
+    const next = { ...current, [loginId]: result.next };
     useSettingsStore.getState().updateSetting("dismissedContactDuplicates", next, { internal: true });
     toast.info(tMerge("not_duplicate_saved"), {
       action: {
         label: tMerge("undo"),
         onClick: () => {
           const latest = useSettingsStore.getState().dismissedContactDuplicates;
-          const undone = unmarkPairsNotDuplicate(latest[loginId], pairKeys);
+          const undone = unmarkPairsNotDuplicate(latest[loginId], entryKeys);
           const restored = { ...latest };
           if (Object.keys(undone).length > 0) restored[loginId] = undone;
           else delete restored[loginId];
@@ -264,23 +317,25 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
         },
       },
     });
+    return true;
   }, [activeLoginId, tMerge]);
 
-  const handleShowDismissed = useCallback(() => {
+  const handleRemoveNotDuplicate = useCallback((group: ContactCard[]) => {
+    const loginId = group[0]?.localAccountId || activeLoginId;
     const current = useSettingsStore.getState().dismissedContactDuplicates;
-    let changed = false;
+    const currentForLogin = current[loginId];
+    if (!currentForLogin) return;
+    const updated = unmarkGroupNotDuplicate(currentForLogin, group);
+    if (updated === currentForLogin) return;
     const next = { ...current };
-    for (const loginId of shownLogins) {
-      const { next: updated, restoredKeys } = restoreDismissedPairs(current[loginId]);
-      if (restoredKeys.length === 0) continue;
-      changed = true;
-      if (Object.keys(updated).length > 0) next[loginId] = updated;
-      else delete next[loginId];
-    }
-    if (changed) {
-      useSettingsStore.getState().updateSetting("dismissedContactDuplicates", next, { internal: true });
-    }
-  }, [shownLogins]);
+    if (Object.keys(updated).length > 0) next[loginId] = updated;
+    else delete next[loginId];
+    useSettingsStore.getState().updateSetting("dismissedContactDuplicates", next, { internal: true });
+  }, [activeLoginId]);
+
+  const handleToggleShowDismissed = useCallback(() => {
+    setShowDismissed((prev) => !prev);
+  }, []);
   const mergeable = useCallback((cards: ContactCard[]) => cards.length > 1
     && cards.every((c) => c.kind !== "group" && !isContactReadOnly(c))
     && new Set(cards.map(ownerKey)).size === 1, [isContactReadOnly]);
@@ -317,18 +372,15 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       if (!undo) return false;
       // Merging cards that were marked "Not a duplicate" earlier forgets those pairs.
       const mergedLoginId = plan.keep.localAccountId || activeLoginId;
-      const mergedPairs = pairsOfGroup([plan.keep, ...plan.others]);
-      if (mergedPairs.length > 0) {
-        const latest = useSettingsStore.getState().dismissedContactDuplicates;
-        const currentForLogin = latest[mergedLoginId];
-        if (currentForLogin) {
-          const updated = unmarkPairsNotDuplicate(currentForLogin, mergedPairs);
-          if (updated !== currentForLogin) {
-            const next = { ...latest };
-            if (Object.keys(updated).length > 0) next[mergedLoginId] = updated;
-            else delete next[mergedLoginId];
-            useSettingsStore.getState().updateSetting("dismissedContactDuplicates", next, { internal: true });
-          }
+      const latest = useSettingsStore.getState().dismissedContactDuplicates;
+      const currentForLogin = latest[mergedLoginId];
+      if (currentForLogin) {
+        const updated = forgetMergedCards(currentForLogin, plan.keep, plan.others);
+        if (updated !== currentForLogin) {
+          const next = { ...latest };
+          if (Object.keys(updated).length > 0) next[mergedLoginId] = updated;
+          else delete next[mergedLoginId];
+          useSettingsStore.getState().updateSetting("dismissedContactDuplicates", next, { internal: true });
         }
       }
       // From "Possible duplicates" the list stays, for the next set.
@@ -422,7 +474,7 @@ export function useContactsContactActions(shell: ContactsShell, editorGuard: Con
       setView(selectedContact ? "detail" : "list");
     }
   };
-  return { openBookId, handleSelectContact, handleRemoveRelated, handleCreateNew, handleCopyToNew, handleEdit, confirmDeleteContacts, confirmDeleteGroup, leaveDeletedContacts, deleteContactById, handleDelete, handleEditContact, handleDeleteContact, handleAddContactToGroup, showNewestContact, duplicateGroups, dismissedCount, handleNotDuplicate, handleShowDismissed, mergeable, handleMergeCards, handleBulkMerge, runMerge, handleSaveNew, handleSaveEdit, handleCancel };
+  return { openBookId, handleSelectContact, handleRemoveRelated, handleCreateNew, handleCopyToNew, handleEdit, confirmDeleteContacts, confirmDeleteGroup, leaveDeletedContacts, deleteContactById, handleDelete, handleEditContact, handleDeleteContact, handleAddContactToGroup, showNewestContact, duplicateGroups, displayedDuplicateGroups, dismissedCount, showingDismissed, isGroupDismissed, handleNotDuplicate, handleRemoveNotDuplicate, handleToggleShowDismissed, mergeable, handleMergeCards, handleBulkMerge, runMerge, handleSaveNew, handleSaveEdit, handleCancel };
 }
 
 export type ContactsContactActions = ReturnType<typeof useContactsContactActions>;

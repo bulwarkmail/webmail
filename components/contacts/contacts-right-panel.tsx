@@ -27,7 +27,7 @@ import type { ContactsShell } from "./use-contacts-shell";
 
 type ContactsRightPanelProps =
   Pick<ContactsCategories, "canMoveContacts" | "handleMoveContacts" | "handleSelectCategory" | "isContactReadOnly"> &
-  Pick<ContactsContactActions, "dismissedCount" | "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleNotDuplicate" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact" | "handleShowDismissed"> &
+  Pick<ContactsContactActions, "dismissedCount" | "displayedDuplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleNotDuplicate" | "handleRemoveNotDuplicate" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact" | "handleToggleShowDismissed" | "isGroupDismissed" | "showingDismissed"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
   Pick<ContactsEditorGuard, "formKey" | "guard" | "keepDraft" | "restored"> &
   Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleExportGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
@@ -61,7 +61,7 @@ export function ContactsRightPanel({
   defaultBookIdForCreate,
   directorySelectionPrimary,
   dismissedCount,
-  duplicateGroups,
+  displayedDuplicateGroups,
   fetchContactFromServer,
   formKey,
   getGroupAddressMembers,
@@ -82,6 +82,7 @@ export function ContactsRightPanel({
   handleEditGroup,
   handleMergeCards,
   handleNotDuplicate,
+  handleRemoveNotDuplicate,
   handleCopyToNew,
   handleMoveContacts,
   handleRemoveGroupMember,
@@ -91,9 +92,10 @@ export function ContactsRightPanel({
   handleSaveNew,
   handleSelectCategory,
   handleSelectContact,
-  handleShowDismissed,
+  handleToggleShowDismissed,
   individuals,
   isContactReadOnly,
+  isGroupDismissed,
   isMobile,
   keepDraft,
   newGroupMemberIds,
@@ -111,6 +113,7 @@ export function ContactsRightPanel({
   setOpenDirectoryKey,
   setSelectedContact,
   setView,
+  showingDismissed,
   supportsSync,
   t,
   view,
@@ -255,12 +258,15 @@ export function ContactsRightPanel({
     case "duplicates":
       return (
         <ContactDuplicatesView
-          groups={duplicateGroups}
+          groups={displayedDuplicateGroups}
           addressBooks={addressBooks}
           onMerge={handleMergeCards}
           onNotDuplicate={handleNotDuplicate}
+          onRemoveNotDuplicate={handleRemoveNotDuplicate}
+          isGroupDismissed={isGroupDismissed}
           dismissedCount={dismissedCount}
-          onShowDismissed={handleShowDismissed}
+          showingDismissed={showingDismissed}
+          onToggleShowDismissed={handleToggleShowDismissed}
           onOpen={(id) => { setSelectedContact(id); setView("detail"); }}
         />
       );

@@ -8,6 +8,8 @@ import {
   MAX_DISMISSED_PAIRS_BYTES,
   activeDismissedPairs,
   duplicatePairKey,
+  entriesOfGroup,
+  forgetMergedCards,
   hash64,
   isValidPairKey,
   markPairsNotDuplicate,
@@ -18,6 +20,8 @@ import {
   restoreDismissedPairs,
   sanitizeDismissedPairs,
   sharedOwnerTag,
+  tryMarkPairsNotDuplicate,
+  unmarkGroupNotDuplicate,
   unmarkPairsNotDuplicate,
 } from '../not-duplicates';
 
@@ -131,6 +135,83 @@ describe('bounds, merging and tombstones', () => {
     // The newest active pair survives trimming; the oldest was evicted.
     expect(bounded[makePairKey(MAX_DISMISSED_DUPLICATE_PAIRS + 49, 'shared-account-1')]).toBeGreaterThan(0);
     expect(bounded[makePairKey(0, 'shared-account-1')]).toBeUndefined();
+  });
+
+  it('stores a 16-card group as one compact entry instead of 120 pairs and still matches a 17th card', () => {
+    const group16 = Array.from({ length: 16 }, (_, i) =>
+      card(`c${i}`, { uid: `urn:uuid:g16-${i}`, name: { full: 'Alex Miller' } }),
+    );
+    const keys = entriesOfGroup(group16);
+    expect(keys).toHaveLength(1);
+    expect(keys[0].length).toBeLessThan(220);
+
+    const marked = tryMarkPairsNotDuplicate({}, keys, NOW);
+    expect(marked.ok).toBe(true);
+    const active = activeDismissedPairs(marked.next);
+    expect(active.size).toBe(1);
+    // All 16 cards are kept apart.
+    expect(findDuplicateGroups(group16, active)).toEqual([]);
+
+    // A 17th card arriving later still shows up with each of the 16 cards.
+    const c17 = card('c16', { uid: 'urn:uuid:g16-16', name: { full: 'Alex Miller' } });
+    const with17 = findDuplicateGroups([...group16, c17], active);
+    expect(with17).toHaveLength(16);
+    for (const g of with17) {
+      expect(g.map((x) => x.id)).toContain('c16');
+      expect(g).toHaveLength(2);
+    }
+  });
+
+  it('refuses to mark a new entry when at the 120-entry or 7000-byte limit without throwing away existing marks', () => {
+    let full: Record<string, number> = {};
+    for (let i = 0; i < MAX_DISMISSED_DUPLICATE_PAIRS; i++) {
+      const res = tryMarkPairsNotDuplicate(full, [makePairKey(i)], NOW + i);
+      expect(res.ok).toBe(true);
+      full = res.next;
+    }
+    expect(activeDismissedPairs(full).size).toBe(MAX_DISMISSED_DUPLICATE_PAIRS);
+
+    // A 121st entry is refused and leaves every existing mark (including the oldest #0) untouched.
+    const extraKey = makePairKey(999);
+    const refused = tryMarkPairsNotDuplicate(full, [extraKey], NOW + 5000);
+    expect(refused.ok).toBe(false);
+    expect(refused.limitReached).toBe(true);
+    expect(refused.next).toEqual(full);
+    expect(refused.next[makePairKey(0)]).toBeGreaterThan(0);
+    expect(refused.next[extraKey]).toBeUndefined();
+
+    // A gigantic single group that exceeds the 7000-byte ceiling is also refused without dropping existing marks.
+    const hugeGroup = Array.from({ length: 620 }, (_, i) => card(`h${i}`, { uid: `urn:uuid:huge-${i}` }));
+    const hugeKeys = entriesOfGroup(hugeGroup);
+    const baseline = tryMarkPairsNotDuplicate({}, [makePairKey(1)], NOW).next;
+    const refusedHuge = tryMarkPairsNotDuplicate(baseline, hugeKeys, NOW + 10);
+    expect(refusedHuge.ok).toBe(false);
+    expect(refusedHuge.limitReached).toBe(true);
+    expect(refusedHuge.next).toEqual(baseline);
+  });
+
+  it('forgets only merged cards or an unmarked subgroup while keeping remaining pairs of a group entry', () => {
+    const a = card('a', { uid: 'urn:uuid:ga', name: { full: 'Same Name' } });
+    const b = card('b', { uid: 'urn:uuid:gb', name: { full: 'Same Name' } });
+    const c = card('c', { uid: 'urn:uuid:gc', name: { full: 'Same Name' } });
+    const [groupKey] = entriesOfGroup([a, b, c]);
+    const marked = markPairsNotDuplicate({}, [groupKey], NOW);
+
+    // Merging a and b (deleting b) forgets (a, b) and keeps (a, c) dismissed.
+    const afterMerge = forgetMergedCards(marked, a, [b], NOW + 50);
+    expect(afterMerge[groupKey]).toBeLessThan(0);
+    expect(findDuplicateGroups([a, c], activeDismissedPairs(afterMerge))).toEqual([]);
+
+    // Removing the mark on [a, b] unmarks (a, b) while keeping (a, c) and (b, c) dismissed.
+    const afterUnmark = unmarkGroupNotDuplicate(marked, [a, b], NOW + 50);
+    expect(findDuplicateGroups([a, b, c], activeDismissedPairs(afterUnmark)).map((g) => g.map((x) => x.id))).toEqual([
+      ['a', 'b'],
+    ]);
+
+    // Pruning when c disappeared shrinks {a, b, c} to {a, b} instead of dropping the whole entry.
+    const afterPrune = pruneStaleDismissedPairs(marked, [a, b], { allComplete: true }, NOW + 60)!;
+    expect(afterPrune[groupKey]).toBeLessThan(0);
+    expect(findDuplicateGroups([a, b], activeDismissedPairs(afterPrune))).toEqual([]);
   });
 
   it('mergeStoredDismissedDuplicates merges per login on the server and keeps stored pairs for older clients', () => {

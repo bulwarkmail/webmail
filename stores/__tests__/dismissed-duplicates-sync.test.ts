@@ -20,6 +20,7 @@ vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 import { useAccountStore } from '../account-store';
 import { useSettingsStore } from '../settings-store';
 import { completeContactOwners, useContactStore } from '../contact-store';
+import { useOfflineStore } from '@/lib/offline/state';
 
 const SERVER = 'https://mail.example.org';
 const LOGIN_A = 'alice@example.org@mail.example.org';
@@ -198,19 +199,113 @@ describe('dismissed contact duplicates in settings sync and multi-login', () => 
   });
 });
 
-describe('completeContactOwners guards stale-pair cleanup on failed or partial loads', () => {
+describe('completeContactOwners guards stale-pair cleanup on failed, partial, offline or non-contact starts', () => {
   const a = card('c1', 'u-1');
   const b = card('c2', 'u-2');
   const sa = card('shared-1:c1', 'u-s1', { isShared: true, accountId: 'shared-1' });
   const sb = card('shared-1:c2', 'u-s2', { isShared: true, accountId: 'shared-1' });
 
-  it('refuses to prune shared pairs after a PartialAccountsError, then prunes after a complete load', async () => {
+  afterEach(() => {
+    useOfflineStore.setState({ browserOffline: false, downServers: [], startedOffline: false });
+  });
+
+  it('never marks owners complete when there is no client', () => {
+    const ownPair = duplicatePairKey(a, b)!;
+    const current = markPairsNotDuplicate({}, [ownPair], Date.now());
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: false, contactsLoaded: true, accountClients: null });
+
+    const owners = completeContactOwners(null);
+    expect(owners.allComplete).toBe(false);
+    if (!owners.allComplete) expect(owners.ownerTags.size).toBe(0);
+    expect(pruneStaleDismissedPairs(current, [], owners)).toBeNull();
+  });
+
+  it('never marks owners complete when the server does not advertise contacts (supportsSync false or supportsContacts false)', async () => {
+    const ownPair = duplicatePairKey(a, b)!;
+    const current = markPairsNotDuplicate({}, [ownPair], Date.now());
+    const noContactsClient = {
+      supportsContacts: () => false,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => false,
+      getServerUrl: () => SERVER,
+      getAllContacts: vi.fn().mockResolvedValue([]),
+    } as unknown as IJMAPClient;
+
+    // Case 1: supportsSync is false (e.g. session not checked or server has no contacts).
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: false, contactsLoaded: true, accountClients: null });
+    const withoutSync = completeContactOwners(noContactsClient);
+    expect(withoutSync.allComplete).toBe(false);
+    expect(pruneStaleDismissedPairs(current, [], withoutSync)).toBeNull();
+
+    // Case 2: client explicitly says server has no contacts capability.
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
+    await useContactStore.getState().fetchContacts(noContactsClient, { changed: true });
+    const withoutCap = completeContactOwners(noContactsClient);
+    expect(withoutCap.allComplete).toBe(false);
+    expect(pruneStaleDismissedPairs(current, [], withoutCap)).toBeNull();
+  });
+
+  it('never marks owners complete after an offline start (isOfflineOnly) or an answer served from the device copy', async () => {
+    const ownPair = duplicatePairKey(a, b)!;
+    const current = markPairsNotDuplicate({}, [ownPair], Date.now());
+
+    // Start without a connection: client was created via fromOfflineSession (isOfflineOnly = true).
+    const offlineOnlyClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => true,
+      answeredFromDevice: () => true,
+      getServerUrl: () => SERVER,
+      getAllContacts: vi.fn().mockResolvedValue([a]),
+    } as unknown as IJMAPClient;
+
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
+    await useContactStore.getState().fetchContacts(offlineOnlyClient, { changed: true });
+    const offlineOwners = completeContactOwners(offlineOnlyClient);
+    expect(offlineOwners.allComplete).toBe(false);
+    if (!offlineOwners.allComplete) expect(offlineOwners.ownerTags.size).toBe(0);
+    expect(pruneStaleDismissedPairs(current, useContactStore.getState().contacts, offlineOwners)).toBeNull();
+
+    // Regular client whose request fell back to the device's offline copy (answeredFromDevice = true).
+    const deviceAnsweredClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => true,
+      getServerUrl: () => SERVER,
+      getAllContacts: vi.fn().mockResolvedValue([a]),
+    } as unknown as IJMAPClient;
+
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
+    await useContactStore.getState().fetchContacts(deviceAnsweredClient, { changed: true });
+    const deviceOwners = completeContactOwners(deviceAnsweredClient);
+    expect(deviceOwners.allComplete).toBe(false);
+    if (!deviceOwners.allComplete) expect(deviceOwners.ownerTags.size).toBe(0);
+    expect(pruneStaleDismissedPairs(current, useContactStore.getState().contacts, deviceOwners)).toBeNull();
+
+    // Browser is offline when the contacts load completes.
+    useOfflineStore.setState({ browserOffline: true });
+    const browserOfflineClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => false,
+      getServerUrl: () => SERVER,
+      getAllContacts: vi.fn().mockResolvedValue([a]),
+    } as unknown as IJMAPClient;
+    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
+    await useContactStore.getState().fetchContacts(browserOfflineClient, { changed: true });
+    expect(completeContactOwners(browserOfflineClient).allComplete).toBe(false);
+  });
+
+  it('refuses to prune shared pairs after a PartialAccountsError, then prunes after a complete server load', async () => {
     const ownPair = duplicatePairKey(a, b)!;
     const sharedPair = duplicatePairKey(sa, sb)!;
     const current = markPairsNotDuplicate({}, [ownPair, sharedPair], Date.now());
 
-    // Simulate a partial load: own account loaded (only `a`), shared-1 failed.
+    // Simulate a partial load: own account loaded from server (only `a`), shared-1 failed.
     const partialClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => false,
+      getServerUrl: () => SERVER,
       getAllContacts: vi.fn().mockRejectedValueOnce(
         new PartialAccountsError([a], ['shared-1'], 'primary-1', new Error('timeout')),
       ).mockResolvedValueOnce([a, sa]),
@@ -232,13 +327,17 @@ describe('completeContactOwners guards stale-pair cleanup on failed or partial l
 
     // Simulate a total failure: nothing at all is pruned.
     const failingClient = {
+      supportsContacts: () => true,
+      isOfflineOnly: () => false,
+      answeredFromDevice: () => false,
+      getServerUrl: () => SERVER,
       getAllContacts: vi.fn().mockRejectedValueOnce(new Error('network down')),
     } as unknown as IJMAPClient;
     await useContactStore.getState().fetchContacts(failingClient, { changed: true });
     const failedOwners = completeContactOwners(failingClient);
     expect(pruneStaleDismissedPairs(current, [], failedOwners)).toBeNull();
 
-    // After a complete load where sb is gone, sharedPair is pruned too.
+    // After a complete server load where sb is gone, sharedPair is pruned too.
     await useContactStore.getState().fetchContacts(partialClient, { changed: true });
     const fullOwners = completeContactOwners(partialClient);
     expect(fullOwners.allComplete).toBe(true);

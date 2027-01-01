@@ -13,12 +13,13 @@
 import type { ContactCard } from '@/lib/jmap/types';
 import { hasStandInName } from '@/lib/contacts/card-name';
 import {
+  buildDismissedEntryIndex,
   cardCanonicalOrderKey,
   cardFallbackIdKey,
   cardIdentityKey,
-  duplicatePairKey,
   hash64,
-  parsePairKey,
+  isPairDismissedInIndex,
+  type DismissedEntryIndex,
 } from '@/lib/contacts/not-duplicates';
 
 // ─── Finding duplicates ─────────────────────────────────────────────────────
@@ -136,19 +137,6 @@ function hasAnyDismissed(lookup: DismissedPairsLookup | undefined): boolean {
   return Object.values(lookup.pairsByLogin).some((set) => set.size > 0);
 }
 
-/** Extracts the individual card hashes that appear in any pair of `set`, for O(|G|) skip checks. */
-function cardHashesInPairs(set: ReadonlySet<string>): Set<string> {
-  const out = new Set<string>();
-  for (const key of set) {
-    const parsed = parsePairKey(key);
-    if (parsed) {
-      out.add(parsed.a);
-      out.add(parsed.b);
-    }
-  }
-  return out;
-}
-
 /**
  * Connected components of `adj` restricted to `vertices` (sorted ascending),
  * returning only components of size >= 2 (each sorted ascending).
@@ -251,7 +239,7 @@ function isSubset(small: readonly number[], large: readonly number[]): boolean {
  */
 function splitConflictGroup(
   group: readonly ContactCard[],
-  dismissed: ReadonlySet<string>,
+  dismissedIndex: DismissedEntryIndex,
   sharedPhones: ReadonlySet<string>,
 ): ContactCard[][] {
   const sorted = [...group].sort((a, b) => {
@@ -265,8 +253,7 @@ function splitConflictGroup(
 
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const pk = duplicatePairKey(sorted[i], sorted[j]);
-      if (pk && dismissed.has(pk)) {
+      if (isPairDismissedInIndex(dismissedIndex, sorted[i], sorted[j])) {
         conflictAdj[i].add(j);
         conflictAdj[j].add(i);
       }
@@ -464,12 +451,12 @@ export function findDuplicateGroups(
   const rawGroups = [...groups.values()].filter((g) => g.length > 1);
   if (!checkDismissed) return rawGroups;
 
-  const hashCache = new WeakMap<ReadonlySet<string>, Set<string>>();
-  const hashesOf = (set: ReadonlySet<string>) => {
-    let cached = hashCache.get(set);
+  const indexCache = new WeakMap<ReadonlySet<string>, DismissedEntryIndex>();
+  const indexOf = (set: ReadonlySet<string>) => {
+    let cached = indexCache.get(set);
     if (!cached) {
-      cached = cardHashesInPairs(set);
-      hashCache.set(set, cached);
+      cached = buildDismissedEntryIndex(set);
+      indexCache.set(set, cached);
     }
     return cached;
   };
@@ -481,13 +468,13 @@ export function findDuplicateGroups(
       out.push(group);
       continue;
     }
+    const index = indexOf(dismissedSet);
     if (group.length === 2) {
-      const pk = duplicatePairKey(group[0], group[1]);
-      if (!pk || !dismissedSet.has(pk)) out.push(group);
+      if (!isPairDismissedInIndex(index, group[0], group[1])) out.push(group);
       continue;
     }
-    const cardHashes = hashesOf(dismissedSet);
-    // Quick check: at least two cards in the group must appear in a dismissed pair.
+    const cardHashes = index.cardHashes;
+    // Quick check: at least two cards in the group must appear in a dismissed entry.
     let hits = 0;
     const seenIds = new Set<string>();
     const dupIds = new Set<string>();
@@ -506,7 +493,7 @@ export function findDuplicateGroups(
       out.push(group);
       continue;
     }
-    out.push(...splitConflictGroup(group, dismissedSet, sharedPhones!));
+    out.push(...splitConflictGroup(group, index, sharedPhones!));
   }
   return out;
 }
