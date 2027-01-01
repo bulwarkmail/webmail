@@ -658,7 +658,7 @@ function TaskDates({ form }: { form: TaskForm }) {
 function TaskOptions({ form }: { form: TaskForm }) {
   const {
     t, tUx, tP2, id, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError, listUnavailable,
-    calendarOptions, alertOption, setAlertOption, setAlertTouched,
+    calendars, calendarOptions, alertOption, setAlertOption, setAlertTouched,
   } = form;
   return (
     <>
@@ -701,7 +701,8 @@ function TaskOptions({ form }: { form: TaskForm }) {
       </div>
 
       {/* Calendar */}
-      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared || !calendarId || listUnavailable) && (
+      {/* Without a list, only once the calendars are here: until then nobody has to choose. */}
+      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared || (!calendarId && calendars.length > 0) || listError || listUnavailable) && (
         <div className="space-y-2">
           <label htmlFor={`${id}-calendar`} className="text-xs font-medium text-muted-foreground">
             {tP2("task_list_label")}
