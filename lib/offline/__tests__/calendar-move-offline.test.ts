@@ -169,7 +169,7 @@ describe('cross-account event move with real offline hooks', () => {
     }
   });
 
-  it('syncs the kept offline copy for both accounts even when create response dropped and recovered by uid (Item 17)', async () => {
+  it('syncs the kept offline copy for both accounts even when create response dropped and recovered by uid', async () => {
     const client = new JMAPClient(SERVER, 'alice@example.org', 'pw');
     await client.connect();
     useAuthStore.setState({ client: client as never, activeAccountId: 'acc', serverUrl: SERVER });

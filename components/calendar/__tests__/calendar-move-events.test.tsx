@@ -167,7 +167,7 @@ describe('EventModal cross-account editing UX', () => {
     expect(radiosBack.every((r) => !r.disabled)).toBe(true);
   });
 
-  it('does NOT lock closing for hanging ordinary saves, and unlocks cross-account moves after the timeout cap (Decision F, Item 6)', async () => {
+  it('does not lock closing for hanging ordinary saves, and unlocks cross-account moves after the timeout cap', async () => {
     let finishOrdinary!: () => void;
     const onSaveOrdinary = vi.fn(() => new Promise<void>((resolve) => { finishOrdinary = resolve; }));
     const onClose = vi.fn();
@@ -234,7 +234,7 @@ describe('EventModal cross-account editing UX', () => {
     await act(async () => { finishMove(); });
   });
 
-  it('refuses cross-account move with guests BEFORE uploading any new attachment (Decision A, Item 18)', async () => {
+  it('refuses cross-account move with guests before uploading any new attachment', async () => {
     const accounts = { 'acc-a': new Map(), 'acc-b': new Map() };
     const client = makeFakeMoveClient(accounts, 'acc-a');
     useAuthStore.setState({ client: client as never });
@@ -271,7 +271,7 @@ describe('EventModal cross-account editing UX', () => {
     expect((client as unknown as { uploadBlob: ReturnType<typeof vi.fn> }).uploadBlob).not.toHaveBeenCalled();
   });
 
-  it('uses accountClientsActiveId consistently so single-login events agree between editor and save (Item 19)', () => {
+  it('uses accountClientsActiveId consistently so single-login events agree between editor and save', () => {
     // In single-login mode accountClientsActiveId is null even if account-store has an activeAccountId.
     useAccountStore.setState({ accounts: [{ id: 'login-1', email: 'alice@a.test' } as never], activeAccountId: 'login-1' });
     useCalendarStore.setState({ accountClientsActiveId: null });
@@ -305,7 +305,7 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
   const calA = makeCal({ id: 'cal-a', originalId: 'cal-a', name: 'Mine', accountId: 'acc-a', accountName: 'alice@a.test' });
   const calB = makeCal({ id: 'acc-b:cal-b', originalId: 'cal-b', name: 'Shared', accountId: 'acc-b', accountName: 'bob@a.test', isShared: true });
 
-  it('fires before/after hooks, skips onCreatingEvent transform (Decision A, Item 14), and broadcasts', async () => {
+  it('fires before/after hooks, skips onCreatingEvent transform on moves, and broadcasts', async () => {
     const accounts = {
       'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u1', title: 'Hooked', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
       'acc-b': new Map<string, Record<string, unknown>>(),
@@ -344,7 +344,7 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     otherTab.close();
   });
 
-  it('finishes the server move cleanly without writing into the new account store or UI after a login switch (Decision G, Item 7)', async () => {
+  it('finishes the server move cleanly without writing into the new account store or UI after a login switch', async () => {
     const accounts = {
       'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u-switch', title: 'In flight', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
       'acc-b': new Map<string, Record<string, unknown>>(),
@@ -400,7 +400,7 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 
-  it('refreshes both accounts in the store after an unclear move outcome (Decision H, Item 17)', async () => {
+  it('refreshes both accounts in the store after an unclear move outcome', async () => {
     const accounts = {
       'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u-unc', title: 'Unclear', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
       'acc-b': new Map<string, Record<string, unknown>>(),
@@ -427,7 +427,7 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     });
   });
 
-  it('saves field edits first in source account, moves unchanged, notices when edit worked and move failed, and preserves override iCalendar (Decision A, Item 4)', async () => {
+  it('saves field edits first in source account, moves unchanged, notices when edit worked and move failed, and preserves override iCalendar', async () => {
     const accounts = {
       'acc-a': new Map([['e1', {
         id: 'e1', '@type': 'Event', uid: 'u-edit-first', title: 'Before',
@@ -472,7 +472,7 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     expect(setShowEventModal).toHaveBeenCalledWith(false);
   });
 
-  it('offers Undo toast after cross-account move, retries Undo after a transient failure, and moves back (Decision A & H, Item 16)', async () => {
+  it('offers Undo toast after cross-account move, retries Undo after a transient failure, and moves back', async () => {
     const accounts = {
       'acc-a': new Map([['e1', { id: 'e1', '@type': 'Event', uid: 'u-undo', title: 'Dentist', start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true } }]]),
       'acc-b': new Map<string, Record<string, unknown>>(),
@@ -572,7 +572,7 @@ describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
     ['delete_uncertain', 'task_move_delete_uncertain'],
     ['not_found', 'task_move_not_found'],
     ['changed_elsewhere', 'task_move_changed_elsewhere'],
-  ])('maps task %s to %s (Item 19)', (code, key) => {
+  ])('maps task %s to %s', (code, key) => {
     const { result } = renderHook(() => useCalendarErrorMessage());
     expect(result.current(new CalendarMoveError(code, { kind: 'task' }), 'fallback')).toBe(key);
   });

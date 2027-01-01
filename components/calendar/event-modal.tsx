@@ -216,8 +216,7 @@ function useEventForm(input: EventModalProps) {
   const form = { props, display, permissions, when, calendar, repeat, alerts, guests, files, categories, discard,
     availability, plugins, attendees };
   const handleSave = () => saveEvent(form);
-  // Decision F: ordinary saves behave as on main (only the Save button disables).
-  // Only a cross-account move locks closing the editor, and for at most 30 s.
+  // Ordinary saves disable only the Save button; only a cross-account move locks closing, capped at 30 s.
   const [moveLockExpired, setMoveLockExpired] = useState(false);
   const movingInFlight = guests.isSaving && calendar.isCrossAccountMove;
   useEffect(() => {

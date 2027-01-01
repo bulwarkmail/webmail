@@ -317,10 +317,9 @@ export async function saveEvent(form: EventDraft) {
 
   const movingAcrossAccounts = form.calendar.isCrossAccountMove;
 
-  // Decision A & Item 18: for cross-account moves, check eligibility and
-  // connectivity BEFORE running plugins or uploading any new attachments to
-  // the source account, so refused moves leave zero orphaned uploads or
-  // partial edits.
+  // For cross-account moves, check eligibility and connectivity before
+  // running plugins or uploading new attachments to the source account, so
+  // refused moves leave no orphaned uploads or partial edits.
   if (movingAcrossAccounts && event) {
     try {
       const offline = useOfflineStore.getState();
@@ -356,7 +355,7 @@ export async function saveEvent(form: EventDraft) {
   savingRef.current = true;
   setIsSaving(true);
   try {
-    // A pure cross-account move copies the event on the server unchanged (Decision A):
+    // A pure cross-account move copies the event on the server unchanged:
     // skip form plugins and attachment uploads unless other fields changed.
     let effectiveOtherChanges = hasOtherChanges;
     if (!movingAcrossAccounts || hasOtherChanges) {

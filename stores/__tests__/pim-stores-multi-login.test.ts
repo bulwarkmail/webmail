@@ -355,7 +355,7 @@ describe('contacts, calendars and tasks of several logins', () => {
       expect(a.destroyCalendarObjectRaw).toHaveBeenCalledWith('t1', 'acc-a', { ifInState: 's1' });
     });
 
-    it('still moves cross-login cleanly when the task is not in the local store (Item 8)', async () => {
+    it('still moves cross-login cleanly when the task is not in the local store', async () => {
       const freshA = fakeClient('a', [task('t1', 'e')]);
       const freshB = fakeClient('b', [task('t9', 'b1')]);
       setClientLookup((id) => (id === 'login-a' ? freshA : id === 'login-b' ? freshB : undefined));

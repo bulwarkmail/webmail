@@ -211,8 +211,8 @@ export function useCalendarSave(
     saveOptions?: EventSaveOptions,
   ) => {
     if (!client) { toast.error(t("notifications.event_error")); return; }
-    // Decision G: capture epoch & auth client at the click (before any await)
-    // so an account switch or sign-out while a move runs never touches the new
+    // Capture epoch and auth client at the click (before any await) so an
+    // account switch or sign-out while a move runs never touches the new
     // account's editor or shows a toast/Undo there.
     const startEpoch = currentStoreEpoch();
     const startAuthClient = useAuthStore.getState().client;
@@ -232,8 +232,8 @@ export function useCalendarSave(
             const sourceCalendarId = getPrimaryCalendarId(editEvent);
             const userEmails = userEmailsFor(editEvent);
 
-            // Decision A: check move eligibility & connectivity BEFORE saving
-            // any edit so nobody saves half by surprise.
+            // Check move eligibility and connectivity before saving any edit
+            // so a refused move never leaves a half-saved change.
             const offline = useOfflineStore.getState();
             if (
               (typeof navigator !== "undefined" && navigator.onLine === false)
@@ -254,7 +254,7 @@ export function useCalendarSave(
             // Determine whether anything besides the calendar changed.
             const hasOtherChanges = saveOptions?.hasOtherChanges ?? hasNonCalendarUpdates(editEvent, data);
 
-            // Decision A: edit first in the source account, then move unchanged.
+            // Save field edits first in the source account, then move the saved event unchanged.
             let editSaved = false;
             if (hasOtherChanges) {
               const sourceData: Partial<CalendarEvent> = { ...data, calendarIds: editEvent.calendarIds };
@@ -327,7 +327,7 @@ export function useCalendarSave(
               return;
             }
 
-            // Decision G: after a login switch or sign-out, leave the new account's UI alone.
+            // After a login switch or sign-out, leave the new account's UI alone.
             if (!isSameSession()) return;
 
             if (data.start) {
@@ -335,7 +335,7 @@ export function useCalendarSave(
             }
             setShowEventModal(false);
             setEditEvent(null);
-            // Decision A & H: Undo takes back the move only and can be retried after a failure.
+            // Undo takes back the move only and can be retried after a failure.
             let undoInFlight = false;
             let undoDone = false;
             const runUndo = () => {
