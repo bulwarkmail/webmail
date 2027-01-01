@@ -1320,6 +1320,28 @@ html[dir="rtl"] [data-row-line=""][data-hover-actions-shown] {
   display: none;
 }
 
+/* Skip style, layout and paint for off-screen folder rows while keeping every
+   folder in the DOM for keyboard navigation, find-in-page, drag-and-drop,
+   unread counts and screen readers. contain-intrinsic-block-size sizes the
+   content box, so it excludes the row's vertical padding to prevent scrollbar
+   jumps while scrolling. Focused rows release paint containment so focus
+   outlines and expanded truncated labels are never clipped. */
+[data-folder-nav]:not([data-folder-rail]) [data-folder-row] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1.25rem;
+}
+[data-interface-layout="mountain-view"] [data-folder-nav]:not([data-folder-rail]) [data-folder-row] {
+  contain-intrinsic-block-size: auto calc(var(--mv-nav-row-h, 32px) - 2 * var(--density-sidebar-py, 4px));
+}
+@media (width < 37.5rem), (pointer: coarse) {
+  [data-folder-nav]:not([data-folder-rail]) [data-folder-row] {
+    contain-intrinsic-block-size: auto calc(44px - 2 * var(--density-sidebar-py, 4px));
+  }
+}
+[data-folder-nav]:not([data-folder-rail]) [data-folder-row]:focus-within {
+  content-visibility: visible;
+}
+
 [data-print-blocked] {
   display: none;
 }
