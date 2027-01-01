@@ -46,6 +46,13 @@ export function useFirstRowLimit<T extends HTMLElement = HTMLDivElement>(count: 
 
   useLayoutEffect(() => {
     if (!enabled || !el) return;
+    if (count <= 2) {
+      // Two or fewer items never collapse: hiding one item behind "Show 1 more"
+      // takes the space of the item it hides. Note the key without reading layout
+      // so stale state is never carried across count changes (e.g. 5 -> 2 -> 5).
+      if (!measured) setFit({ key, limit: null });
+      return;
+    }
     const items = Array.from(el.children).filter((c) => c.hasAttribute(ROW_ITEM_ATTR));
     if (items.length === 0) return;
     const firstTop = items[0].getBoundingClientRect().top;
