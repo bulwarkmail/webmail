@@ -748,6 +748,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     disableSync: () => {
       loadTurn++;
       leavingAccount = true;
+      loadingFromServer = false;
       syncEnabled = false;
       syncUsername = null;
       syncServerUrl = null;
@@ -759,6 +760,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     settleWithoutServerLoad: (accountId: string, outcome: 'none' | 'failed') => {
       if (outcome === 'failed') clearForeignSettingsFor(accountId);
       leavingAccount = false;
+      loadingFromServer = false;
       keepNotificationFilter?.(false);
       settleSettingsLoad(accountId, outcome);
     },

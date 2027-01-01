@@ -532,6 +532,22 @@ describe('the notification filter of each login on a device with several', () =>
       expect(alertFilterFor('a').mutes).toEqual(NONE);
       expect(pushFilterFor('a').mutes).toEqual(NONE);
     });
+
+    it('clears the in-flight load flag when disableSync supersedes a pending load', async () => {
+      await makeActive(A);
+      // Start a load that hangs, then cancel sync before it resolves.
+      let resolvePending: (res: Response) => void = () => {};
+      apiFetch.mockImplementationOnce(() => new Promise<Response>((resolve) => { resolvePending = resolve; }));
+      const pending = useSettingsStore.getState().loadFromServer(A.username, A.serverUrl);
+      useSettingsStore.getState().disableSync();
+      resolvePending(json({ settings: { pushNotifyInboxOnly: true, notificationMutes: A_MUTED } }));
+      await pending;
+
+      // Without another load, an explicit unmute on screen still updates the filter.
+      useSettingsStore.getState().updateSetting('notificationMutes', NONE);
+      expect(alertFilterFor('a').mutes).toEqual(NONE);
+      expect(pushFilterFor('a').mutes).toEqual(NONE);
+    });
   });
 
   describe('before the server\'s word on the policy', () => {
