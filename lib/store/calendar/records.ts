@@ -166,25 +166,27 @@ export function deleteEventRow(db: StorageAdapter, jmap: string, id: string): vo
  * Fetches `X-APPLE-SORT-ORDER` for synced tasks so manual task order shows
  * offline (#2626). Only the single sort-order integer is stored in SQLite
  * (events are skipped, and other unknown iCalendar properties/components are
- * never copied into the local store).
+ * never copied into the local store). Returns false when sync stopped before
+ * all pages completed, so callers avoid committing partial results.
  */
 export async function hydrateTaskSortOrders(
   ctx: SyncContext,
   jmap: string,
   objects: CalendarObject[],
-): Promise<void> {
+): Promise<boolean> {
   const tasks = objects.filter((obj) => isTaskLikeObject(obj));
-  if (tasks.length === 0) return;
+  if (tasks.length === 0) return true;
   const size = requestLimits(ctx.session).maxObjectsInGet;
   const byId = new Map(tasks.map((t) => [t.id, t]));
   for (let i = 0; i < tasks.length; i += size) {
-    if (ctx.stopped()) return;
+    if (ctx.stopped()) return false;
     try {
       const response = await ctx.transport.request([['CalendarEvent/get', {
         accountId: jmap,
         ids: tasks.slice(i, i + size).map((t) => t.id),
         properties: ['id', 'iCalendar'],
       }, 'g']], calendarUsing(ctx.session));
+      if (ctx.stopped()) return false;
       const list = responseFor(response, 'g')[1].list as Array<{ id: string; iCalendar?: JmapTaskICalendar | null }>;
       for (const item of list) {
         const order = getTaskSortOrder(item);
@@ -197,8 +199,9 @@ export async function hydrateTaskSortOrders(
         }
       }
     } catch (error) {
-      if (error instanceof JmapMethodError && error.type === 'invalidArguments') return;
+      if (error instanceof JmapMethodError && error.type === 'invalidArguments') return true;
       throw error;
     }
   }
+  return true;
 }

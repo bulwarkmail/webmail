@@ -13,11 +13,13 @@ import { isComposingKey } from "@/lib/composing-key";
 import { Check, Flag, GripVertical, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import type { CalendarTask, Calendar } from "@/lib/jmap/types";
-import type { TaskViewFilter } from "@/stores/task-store";
+import { isTaskLoginUnreachable, useTaskStore, type TaskViewFilter } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { serverKey, useOfflineStore } from "@/lib/offline/state";
+import { useAccountStore } from "@/stores/account-store";
+import { useOfflineStore } from "@/lib/offline/state";
+import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -292,10 +294,28 @@ export function TaskListView({
   const taskTimeZone = useSettingsStore((s) => s.timeZone);
   const taskSortOrder = useSettingsStore((s) => s.taskSortOrder);
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const browserOnline = useBrowserOnline();
+  const activeClient = useAuthStore((s) => s.client);
   const serverUrl = useAuthStore((s) => s.serverUrl);
-  const isOffline = useOfflineStore((s) => s.browserOffline || (serverUrl ? s.downServers.includes(serverKey(serverUrl)) : s.downServers.length > 0));
+  const accountClients = useTaskStore((s) => s.accountClients);
+  const savedAccounts = useAccountStore((s) => s.accounts);
+  const browserOffline = useOfflineStore((s) => s.browserOffline);
+  const startedOffline = useOfflineStore((s) => s.startedOffline);
+  const downServers = useOfflineStore((s) => s.downServers);
   const { dateTime: formatDate } = useDisplayDateFormatter();
   const listRef = useRef<HTMLDivElement>(null);
+
+  const isTaskOffline = useCallback((task: CalendarTask): boolean => {
+    if (!browserOnline) return true;
+    return isTaskLoginUnreachable(
+      task,
+      { browserOffline, startedOffline, downServers },
+      accountClients,
+      activeClient,
+      serverUrl,
+      savedAccounts,
+    );
+  }, [browserOnline, browserOffline, startedOffline, downServers, accountClients, activeClient, serverUrl, savedAccounts]);
 
   const rawById = useMemo(() => new Map(tasks.map((item) => [item.id, item])), [tasks]);
   const calendarsById = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
@@ -369,13 +389,13 @@ export function TaskListView({
   }, [sections, canonicalGroupById]);
 
   const canReorderTask = useCallback((task: CalendarTask): boolean => {
-    if (!onReorderTasks || isOffline) return false;
+    if (!onReorderTasks || isTaskOffline(task)) return false;
     const info = rowInfo.get(task.id);
     if (!info) return false;
     const siblings = groups.get(info.groupKey);
     if (!siblings || siblings.length < 2) return false;
     return isTaskReorderable(task, calendarsById, isSubscriptionCalendar);
-  }, [onReorderTasks, isOffline, rowInfo, groups, calendarsById, isSubscriptionCalendar]);
+  }, [onReorderTasks, isTaskOffline, rowInfo, groups, calendarsById, isSubscriptionCalendar]);
 
   const focusTaskButton = useCallback((taskId: string) => {
     const root = listRef.current;
@@ -395,7 +415,7 @@ export function TaskListView({
     const siblings = groups.get(info.groupKey);
     if (!siblings || toIndex < 0 || toIndex >= siblings.length || toIndex === info.index) return;
     const movedRow = siblings[info.index];
-    if (!isTaskReorderable(movedRow.task, calendarsById, isSubscriptionCalendar)) return;
+    if (isTaskOffline(movedRow.task) || !isTaskReorderable(movedRow.task, calendarsById, isSubscriptionCalendar)) return;
 
     // Anchor on the task the user dropped behind (or before, when dropped at
     // the top of the visible list) and place the moved task there inside ALL
@@ -431,7 +451,7 @@ export function TaskListView({
     if (keepFocus) {
       requestAnimationFrame(() => focusTaskButton(taskId));
     }
-  }, [onReorderTasks, rowInfo, groups, allGroups, calendarsById, isSubscriptionCalendar, rawById, taskSortOrder, t, focusTaskButton]);
+  }, [onReorderTasks, rowInfo, groups, allGroups, calendarsById, isSubscriptionCalendar, isTaskOffline, rawById, taskSortOrder, t, focusTaskButton]);
 
   const orderControlFor = useCallback((task: CalendarTask): TaskMenuOrderControl | null => {
     if (!canReorderTask(task)) return null;
@@ -462,16 +482,22 @@ export function TaskListView({
     setDragState(null);
   }, []);
 
-  // Cancel an active drag if the dragged task disappears, becomes read-only,
-  // or no longer has a sibling to reorder against (e.g. an SSE push arrived).
+  // Cancel an active or pre-threshold pointer drag if the dragged task
+  // disappears, becomes read-only/offline, or no longer has a sibling.
   useEffect(() => {
-    if (!dragState) return;
-    const info = rowInfo.get(dragState.taskId);
+    const current = dragState ?? dragRef.current;
+    if (!current) return;
+    const info = rowInfo.get(current.taskId);
     const siblings = info ? groups.get(info.groupKey) : undefined;
-    if (!info || !siblings || siblings.length < 2 || isOffline) {
+    const draggedTask = rawById.get(current.taskId);
+    if (!info || !siblings || siblings.length < 2 || !draggedTask || isTaskOffline(draggedTask)) {
       cancelDrag();
     }
-  }, [dragState, rowInfo, groups, isOffline, cancelDrag]);
+  }, [dragState, rowInfo, groups, rawById, isTaskOffline, cancelDrag]);
+
+  useEffect(() => () => {
+    dragRef.current = null;
+  }, []);
 
   useEffect(() => {
     if (!dragState?.active) return;

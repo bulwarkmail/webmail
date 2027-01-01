@@ -449,7 +449,7 @@ describe('batchSetTaskSortOrder read-before-write, ifInState retries, limits and
     let createdPayload: Record<string, unknown> | null = null;
     const host = {
       accountId: 'acc1',
-      api: { getCalendarsAccountId: () => 'acc1', getMaxObjectsInSet: () => 500, getMaxObjectsInGet: () => 500 },
+      api: { getCalendarsAccountId: () => 'acc1', getMaxObjectsInSet: () => 500, getMaxObjectsInGet: () => 500, getMaxCallsInRequest: () => 16 },
       calendarUsing: () => ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:calendars'],
       transport: {
         request: vi.fn(async (calls: JmapCall[]) => {
@@ -508,6 +508,104 @@ describe('batchSetTaskSortOrder read-before-write, ifInState retries, limits and
         ['x-extra-keep', {}, 'unknown', 'yes'],
       ],
     });
+  });
+
+  it('skips tasks omitted from CalendarEvent/get list without writing a whole iCalendar, and sends networkOnly', async () => {
+    const seenOpts: Array<{ networkOnly?: boolean } | undefined> = [];
+    const seenSets: Array<Record<string, unknown>> = [];
+    const host = {
+      calendarUsing: () => ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:calendars'],
+      api: {
+        getCalendarsAccountId: () => 'acc1',
+        getMaxObjectsInGet: () => 500,
+        getMaxObjectsInSet: () => 500,
+      },
+      transport: {
+        request: vi.fn(async (calls: JmapCall[], _using?: string[], opts?: { networkOnly?: boolean }) => {
+          seenOpts.push(opts);
+          const [method, args, callId] = calls[0];
+          if (method === 'CalendarEvent/get') {
+            // Server omits 't-omitted' from list without listing it in notFound.
+            return {
+              methodResponses: [['CalendarEvent/get', {
+                accountId: args.accountId,
+                state: 's1',
+                list: [{ id: 't-present', iCalendar: { name: 'vtodo', properties: [['x-keep', {}, 'unknown', '1']] } }],
+                notFound: [],
+              }, callId]],
+            };
+          }
+          if (method === 'CalendarEvent/set') {
+            seenSets.push(args.update as Record<string, unknown>);
+            return {
+              methodResponses: [['CalendarEvent/set', { accountId: args.accountId, updated: { 't-present': null } }, callId]],
+            };
+          }
+          throw new Error(`Unexpected ${method}`);
+        }),
+      },
+    } as unknown as ClientHost;
+
+    const steps = new CalendarSteps(host);
+    await steps.batchSetTaskSortOrder([
+      { id: 't-present', sortOrder: 65_536 },
+      { id: 't-omitted', sortOrder: 131_072 },
+    ], 'acc1');
+
+    expect(seenOpts).toEqual([{ networkOnly: true }, { networkOnly: true }]);
+    expect(seenSets).toHaveLength(1);
+    expect(Object.keys(seenSets[0])).toEqual(['t-present']);
+  });
+
+  it('uses distinct call ids in cross-account move and respects maxCallsInRequest=1', async () => {
+    const runMove = async (maxCalls: number) => {
+      const batches: JmapCall[][] = [];
+      const host = {
+        calendarUsing: () => ['urn:ietf:params:jmap:core', 'urn:ietf:params:jmap:calendars'],
+        api: {
+          getCalendarsAccountId: () => 'acc1',
+          getMaxObjectsInGet: () => 500,
+          getMaxObjectsInSet: () => 500,
+          getMaxCallsInRequest: () => maxCalls,
+        },
+        transport: {
+          request: vi.fn(async (calls: JmapCall[]) => {
+            batches.push(calls);
+            return {
+              methodResponses: calls.map(([method, args, callId]) => {
+                if (method === 'CalendarEvent/get') {
+                  const reqId = (args.ids as string[] | undefined)?.[0] ?? 't1';
+                  if ((args.properties as string[] | undefined)?.includes('iCalendar')) {
+                    return ['CalendarEvent/get', {
+                      accountId: args.accountId,
+                      list: [{ id: reqId, '@type': 'Task', uid: 'u1', title: 'Move', calendarIds: { c2: true }, iCalendar: { name: 'vtodo', properties: [['x-apple-sort-order', {}, 'unknown', '50']] } }],
+                    }, callId];
+                  }
+                  return ['CalendarEvent/get', {
+                    accountId: args.accountId,
+                    list: [{ id: reqId, '@type': 'Task', uid: 'u1', title: 'Move', calendarIds: { c1: true } }],
+                  }, callId];
+                }
+                if (method === 'CalendarEvent/set' && args.create) {
+                  return ['CalendarEvent/set', { accountId: args.accountId, created: { [Object.keys(args.create as object)[0]]: { id: 't1-new', uid: 'u1' } } }, callId];
+                }
+                return ['CalendarEvent/set', { accountId: args.accountId, destroyed: args.destroy }, callId];
+              }),
+            };
+          }),
+        },
+      } as unknown as ClientHost;
+      const steps = new CalendarSteps(host);
+      await steps.updateCalendarTask('t1', { calendarIds: { 'acc2:c2': true } });
+      return batches;
+    };
+
+    const batchedCalls = await runMove(16);
+    expect(batchedCalls[0].map((c) => c[2])).toEqual(['0', '1']);
+
+    const singleCalls = await runMove(1);
+    expect(singleCalls[0]).toHaveLength(1);
+    expect(singleCalls[1]).toHaveLength(1);
   });
 });
 

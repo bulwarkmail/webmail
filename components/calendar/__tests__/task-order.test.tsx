@@ -80,13 +80,15 @@ describe('TaskListView custom order', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetAnnouncerForTests();
-    useOfflineStore.setState({ browserOffline: false, downServers: [] });
+    useOfflineStore.setState({ browserOffline: false, startedOffline: false, downServers: [] });
+    useTaskStore.setState({ accountClients: null });
     useSettingsStore.setState({ taskSortOrder: 'manual' });
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    useOfflineStore.setState({ browserOffline: false, downServers: [] });
+    useOfflineStore.setState({ browserOffline: false, startedOffline: false, downServers: [] });
+    useTaskStore.setState({ accountClients: null });
     useSettingsStore.setState({ taskSortOrder: 'default' });
     useTaskStore.getState().clearTasks();
     useToastStore.getState().clearToasts();
@@ -514,17 +516,125 @@ describe('TaskListView custom order', () => {
     });
     expect(useSettingsStore.getState().taskSortOrder).toBe('manual');
 
-    // Move 1 fails -> must NOT show an error toast or flip taskSortOrder back to default.
+    // Move 1 fails while Move 2 is waiting -> Move 1's error toast STILL appears
+    // (without flipping taskSortOrder back to default, since Move 2 is newer).
     await act(async () => {
       resolvers[0].reject(new Error('first failed'));
       await new Promise((r) => setTimeout(r, 15));
     });
-    expect(useToastStore.getState().toasts).toHaveLength(0);
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    expect(useToastStore.getState().toasts[0].type).toBe('error');
     expect(useSettingsStore.getState().taskSortOrder).toBe('manual');
 
-    // Move 2 then succeeds -> shows the single success notice for Move 2.
+    // Move 2 then succeeds -> replaces the notice with Move 2's success notice.
     await act(async () => {
       resolvers[1].resolve();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+    expect(useToastStore.getState().toasts[0].type).toBe('success');
+  });
+
+  it('drops waiting moves on sign-out and isolates batch epochs across switch-away-and-back', async () => {
+    vi.useRealTimers();
+    const t1 = makeTask('t1', 'Task 1', 'cal1', 100);
+    useTaskStore.setState({ tasks: [t1] });
+
+    const resolvers: Array<{ resolve: () => void; reject: (err: Error) => void }> = [];
+    const batchSetTaskSortOrder = vi.fn(() => new Promise<void>((resolve, reject) => {
+      resolvers.push({ resolve, reject });
+    }));
+    const client = { batchSetTaskSortOrder } as unknown as IJMAPClient;
+
+    // Path A: Move 1 in flight, Move 2 waiting, then sign-out -> Move 2 MUST NEVER be sent.
+    const m1 = useTaskStore.getState().reorderTasks(client, [{ id: 't1', beforeOrder: 100, afterOrder: 150 }]);
+    const m2 = useTaskStore.getState().reorderTasks(client, [{ id: 't1', beforeOrder: 150, afterOrder: 200 }]);
+    expect(batchSetTaskSortOrder).toHaveBeenCalledTimes(1);
+
+    bumpStoreEpoch();
+    useTaskStore.getState().clearTasks();
+    resolvers[0].resolve();
+    await Promise.all([m1, m2]);
+    await new Promise((r) => setTimeout(r, 15));
+    expect(batchSetTaskSortOrder).toHaveBeenCalledTimes(1);
+
+    // Path B: Switch away and back to the SAME client while an old move is still in flight.
+    batchSetTaskSortOrder.mockClear();
+    resolvers.length = 0;
+    useTaskStore.setState({ tasks: [makeTask('t1', 'Task 1', 'cal1', 100)] });
+    const oldMove = useTaskStore.getState().reorderTasks(client, [{ id: 't1', beforeOrder: 100, afterOrder: 150 }]);
+
+    // Switch to another account (epoch+1) and back to this account (epoch+2) with the same client.
+    bumpStoreEpoch();
+    useTaskStore.getState().clearTasks();
+    bumpStoreEpoch();
+    useTaskStore.setState({ tasks: [makeTask('t1', 'Task 1', 'cal1', 100)] });
+
+    // Trigger Move 2 (100 -> 200) while oldMove is still in flight.
+    const move2 = useTaskStore.getState().reorderTasks(client, [{ id: 't1', beforeOrder: 100, afterOrder: 200 }]);
+    resolvers[0].resolve(); // oldMove settles
+    await oldMove;
+    await new Promise((r) => setTimeout(r, 15));
+    expect(batchSetTaskSortOrder).toHaveBeenCalledTimes(2);
+
+    resolvers[1].resolve(); // move2 commits 200 on server
+    await move2;
+
+    // Now Move 3 (200 -> 300) fails -> MUST roll back to 200 (not 100!).
+    const move3 = useTaskStore.getState().reorderTasks(client, [{ id: 't1', beforeOrder: 200, afterOrder: 300 }]);
+    await new Promise((r) => setTimeout(r, 15));
+    resolvers[2].reject(new Error('fail move 3'));
+    await expect(move3).rejects.toThrow('fail move 3');
+    expect(getTaskSortOrder(useTaskStore.getState().tasks.find((t) => t.id === 't1')!)).toBe(200);
+  });
+
+  it('does nothing on a no-op Undo (leaves sort mode and in-flight moves untouched)', async () => {
+    vi.useRealTimers();
+    const t1 = makeTask('t1', 'First', 'cal1', 100);
+    const t2 = makeTask('t2', 'Second', 'cal1', 200);
+    useTaskStore.setState({ tasks: [t1, t2] });
+    useSettingsStore.setState({ taskSortOrder: 'default' });
+
+    const resolvers: Array<() => void> = [];
+    const batchSetTaskSortOrder = vi.fn(() => new Promise<void>((resolve) => { resolvers.push(resolve); }));
+    const client = { batchSetTaskSortOrder, getCalendarTasks: vi.fn().mockResolvedValue([]) } as unknown as IJMAPClient;
+
+    const { result } = renderHook(() => useCalendarTaskActions(
+      { t: (k: string) => k, describeError: (_e: unknown, fb: string) => fb, client } as never,
+      { taskStore: useTaskStore.getState(), toggleTaskCompleteFn: vi.fn() } as never,
+      { setPendingScopeAction: vi.fn(), setShowTaskModal: vi.fn(), editTask: null, setEditTask: vi.fn(), setDeleteAsk: vi.fn() } as never,
+      { openEditTaskModal: vi.fn() } as never,
+    ));
+
+    // Move 1 auto-switches default -> manual and succeeds.
+    act(() => {
+      result.current.handleReorderTasks([{
+        task: t2, beforeOrder: 200, afterOrder: 50, beforeICalendar: t2.iCalendar,
+        patch: taskSortOrderPatch(t2, 50),
+      }]);
+    });
+    await act(async () => {
+      resolvers[0]();
+      await new Promise((r) => setTimeout(r, 15));
+    });
+    const undoClick = useToastStore.getState().toasts[0].action!.onClick;
+
+    // Move 2 starts on t2 (50 -> 25), so Move 1's Undo is now a no-op.
+    act(() => {
+      result.current.handleReorderTasks([{
+        task: useTaskStore.getState().tasks.find((t) => t.id === 't2')!,
+        beforeOrder: 50, afterOrder: 25, beforeICalendar: undefined,
+        patch: taskSortOrderPatch(t2, 25),
+      }]);
+    });
+
+    // Clicking the stale Undo must NOT revert taskSortOrder to 'default' or suppress Move 2's toast.
+    useToastStore.setState({ toasts: [] });
+    act(() => { undoClick(); });
+    expect(useSettingsStore.getState().taskSortOrder).toBe('manual');
+
+    await act(async () => {
+      resolvers[1]();
       await new Promise((r) => setTimeout(r, 15));
     });
     expect(useToastStore.getState().toasts).toHaveLength(1);
@@ -652,5 +762,91 @@ describe('TaskListView custom order', () => {
     // Lost pointer capture for pointer 1 cancels drag cleanly.
     fireEvent.lostPointerCapture(h1, { pointerId: 1 });
     expect(document.querySelector('[data-task-id="t1"]')!.className).not.toContain('opacity-50');
+  });
+
+  it('hides drag handles when startedOffline is true and per-login when a second login server is down', () => {
+    const cal1 = makeCalendar('acc1::cal1', 'Login 1', true);
+    const cal2 = makeCalendar('acc2::cal2', 'Login 2', true);
+    const tasks = [
+      { ...makeTask('acc1::t1', 'L1 A', 'acc1::cal1', 100), localAccountId: 'acc1' },
+      { ...makeTask('acc1::t2', 'L1 B', 'acc1::cal1', 200), localAccountId: 'acc1' },
+      { ...makeTask('acc2::t3', 'L2 A', 'acc2::cal2', 100), localAccountId: 'acc2' },
+      { ...makeTask('acc2::t4', 'L2 B', 'acc2::cal2', 200), localAccountId: 'acc2' },
+    ];
+    useTaskStore.setState({
+      accountClients: [
+        { localAccountId: 'acc1', client: { getServerUrl: () => 'https://online.test' } as never },
+        { localAccountId: 'acc2', client: { getServerUrl: () => 'https://down.test' } as never },
+      ],
+    });
+    useOfflineStore.setState({ browserOffline: false, startedOffline: false, downServers: ['https://down.test'] });
+
+    const { rerender } = render(
+      <TaskListView
+        tasks={tasks}
+        calendars={[cal1, cal2]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={vi.fn()}
+      />,
+    );
+
+    // Online login keeps handles; down login hides handles.
+    expect(document.querySelector('[data-task-handle="acc1::t1"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-task-handle="acc2::t3"]')).not.toBeInTheDocument();
+
+    // startedOffline hides all handles even when browserOffline is false and downServers is empty.
+    useOfflineStore.setState({ browserOffline: false, startedOffline: true, downServers: [] });
+    rerender(
+      <TaskListView
+        tasks={tasks}
+        calendars={[cal1, cal2]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('task-drag-handle')).not.toBeInTheDocument();
+  });
+
+  it('clears pre-4px mouse drag ref when the dragged row disappears so future drags still work', () => {
+    const cal = makeCalendar('cal1', 'Personal', true);
+    const t1 = makeTask('t1', 'First', 'cal1', 100);
+    const t2 = makeTask('t2', 'Second', 'cal1', 200);
+    const t3 = makeTask('t3', 'Third', 'cal1', 300);
+
+    const { rerender } = render(
+      <TaskListView
+        tasks={[t1, t2, t3]}
+        calendars={[cal]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={vi.fn()}
+      />,
+    );
+
+    // Mouse pointerdown on t1 (< 4px move -> dragState is still null, dragRef is set).
+    const h1 = document.querySelector<HTMLButtonElement>('[data-task-handle="t1"]')!;
+    fireEvent.pointerDown(h1, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 100 });
+
+    // SSE push removes t1 while pointer is still down -> handle unmounts without pointerup.
+    rerender(
+      <TaskListView
+        tasks={[t2, t3]}
+        calendars={[cal]}
+        filter="all"
+        onSelectTask={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onReorderTasks={vi.fn()}
+      />,
+    );
+
+    // Subsequent drag on t2 must still activate cleanly!
+    const h2 = document.querySelector<HTMLButtonElement>('[data-task-handle="t2"]')!;
+    fireEvent.pointerDown(h2, { pointerId: 2, pointerType: 'touch', clientY: 100 });
+    expect(document.querySelector('[data-task-id="t2"]')!.className).toContain('opacity-50');
   });
 });

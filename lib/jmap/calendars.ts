@@ -1932,7 +1932,7 @@ export class CalendarSteps {
           ids,
           properties: ["id", "iCalendar"],
         }),
-      ], this.c.calendarUsing());
+      ], this.c.calendarUsing(), { networkOnly: true });
       const got = methodResult(res, "0", "CalendarEvent/get");
       const list = (got.list as Array<{ id: string; iCalendar?: JmapTaskICalendar | null }> | undefined) ?? [];
       const notFound = new Set<string>((got.notFound as string[] | undefined) ?? []);
@@ -1950,7 +1950,7 @@ export class CalendarSteps {
             const { state, byId, notFound } = await readFreshICalendar(accountId, ids);
             const update: Record<string, Record<string, unknown>> = {};
             for (const [id, sortOrder] of batch) {
-              if (notFound.has(id)) continue;
+              if (notFound.has(id) || !byId.has(id)) continue;
               const patch = taskSortOrderPatch({ iCalendar: byId.get(id) }, sortOrder) as Record<string, unknown>;
               if (Object.keys(patch).length > 0) update[id] = patch;
             }
@@ -1964,7 +1964,7 @@ export class CalendarSteps {
                 sendSchedulingMessages: false,
                 update,
               }),
-            ], this.c.calendarUsing());
+            ], this.c.calendarUsing(), { networkOnly: true });
 
             const methodErr = methodErrorOf(answerAt(response, 0));
             if (methodErr?.type === "stateMismatch" && attempt < STATE_MISMATCH_RETRIES) {
@@ -1999,17 +1999,32 @@ export class CalendarSteps {
     patch: Partial<CalendarTask>,
   ): Promise<string> {
     // Stalwart omits `iCalendar` when `properties` is absent, so ask for it
-    // alongside the full object in the same batch to keep X-APPLE-SORT-ORDER
-    // and any other unknown iCalendar properties across accounts (#2626).
-    const response = await sendBatch(this.c.transport, [
-      call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }),
-      call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id], properties: ["id", "iCalendar"] }),
-    ], this.c.calendarUsing());
-    const sourceEvents = resultOf(answerAt(response, 0), "CalendarEvent/get");
-    const original = sourceEvents?.list?.[0] as Record<string, unknown> | undefined;
+    // alongside the full object to keep X-APPLE-SORT-ORDER and any other
+    // unknown iCalendar properties across accounts (#2626).
+    let original: Record<string, unknown> | undefined;
+    let icalEntry: { iCalendar?: JmapTaskICalendar | null } | undefined;
+    if (this.c.api.getMaxCallsInRequest() >= 2) {
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }, "0"),
+        call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id], properties: ["id", "iCalendar"] }, "1"),
+      ], this.c.calendarUsing());
+      const sourceEvents = resultOf(answerAt(response, 0), "CalendarEvent/get");
+      original = sourceEvents?.list?.[0] as Record<string, unknown> | undefined;
+      const icalEvents = resultOf(answerAt(response, 1), "CalendarEvent/get");
+      icalEntry = icalEvents?.list?.[0] as { iCalendar?: JmapTaskICalendar | null } | undefined;
+    } else {
+      const fullRes = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }, "0"),
+      ], this.c.calendarUsing());
+      original = resultOf(answerAt(fullRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+      if (original) {
+        const icalRes = await sendBatch(this.c.transport, [
+          call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id], properties: ["id", "iCalendar"] }, "0"),
+        ], this.c.calendarUsing());
+        icalEntry = resultOf(answerAt(icalRes, 0), "CalendarEvent/get")?.list?.[0] as { iCalendar?: JmapTaskICalendar | null } | undefined;
+      }
+    }
     if (!original) throw new Error("Task not found");
-    const icalEvents = resultOf(answerAt(response, 1), "CalendarEvent/get");
-    const icalEntry = icalEvents?.list?.[0] as { iCalendar?: JmapTaskICalendar | null } | undefined;
 
     // Drop what the server sets itself; keep the uid so it stays the same task.
     const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original;

@@ -5,11 +5,10 @@ import { toast } from "@/stores/toast-store";
 import { onOpenTask } from "@/lib/plugin-sandbox/open-task";
 import { dueFor, type TaskDueChoice } from "@/components/calendar/task-context-menu";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
-import { useTaskStore } from "@/stores/task-store";
+import { isTaskLoginUnreachable, useTaskStore } from "@/stores/task-store";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { currentStoreEpoch } from "@/lib/store-epoch";
-import { isOfflineNow } from "@/lib/offline/state";
 import type { CalendarTask } from "@/lib/jmap/types";
 import { getTaskSortOrder, primaryTaskCalendarId, type TaskSortOrderUpdate } from "@/lib/task-order";
 import { isPartialTaskUpdateError } from "@/lib/jmap/calendars";
@@ -146,11 +145,10 @@ export function useCalendarTaskActions(
 
   const handleReorderTasks = useCallback((updates: TaskSortOrderUpdate[]) => {
     if (!client || updates.length === 0) return;
-    const auth = useAuthStore.getState();
-    if (isOfflineNow(auth.serverUrl || undefined)) return;
+    if (updates.some((u) => isTaskLoginUnreachable(u.task))) return;
 
     const epoch = currentStoreEpoch();
-    const startedAuthClient = auth.client;
+    const startedAuthClient = useAuthStore.getState().client;
     const isSameLogin = () => currentStoreEpoch() === epoch && useAuthStore.getState().client === startedAuthClient;
     const actionSeq = ++latestReorderActionRef.current;
 
@@ -173,7 +171,7 @@ export function useCalendarTaskActions(
           label: t("notifications.undo"),
           onClick: () => {
             if (!isSameLogin()) return;
-            if (isOfflineNow(useAuthStore.getState().serverUrl || undefined)) return;
+            if (updates.some((u) => isTaskLoginUnreachable(u.task))) return;
             const currentTasks = useTaskStore.getState().tasks;
             const undoEntries = updates.flatMap((u) => {
               const current = currentTasks.find((item) => item.id === u.task.id);
@@ -183,18 +181,16 @@ export function useCalendarTaskActions(
               if (getTaskSortOrder(current) !== u.afterOrder) return [];
               return [{ id: current.id, beforeOrder: u.afterOrder, afterOrder: u.beforeOrder }];
             });
+            if (undoEntries.length === 0) return;
             const undoActionSeq = ++latestReorderActionRef.current;
             if (switchedSort) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
-            if (undoEntries.length === 0) return;
             void taskStore.reorderTasks(client, undoEntries).catch((error: unknown) => {
               if (!isSameLogin()) return;
               const partial = isPartialTaskUpdateError(error);
               if (switchedSort && !partial && latestReorderActionRef.current === undoActionSeq) {
                 useSettingsStore.getState().updateSetting("taskSortOrder", "manual");
               }
-              if (latestReorderActionRef.current === undoActionSeq) {
-                toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
-              }
+              toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
               if (partial) void taskStore.fetchTasks(client);
             });
           },
@@ -207,9 +203,7 @@ export function useCalendarTaskActions(
       if (switchedSort && !partial && isLatest) {
         useSettingsStore.getState().updateSetting("taskSortOrder", "default");
       }
-      if (isLatest) {
-        toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
-      }
+      toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
       if (partial) void taskStore.fetchTasks(client);
     });
   }, [client, taskStore, describeError, t]);

@@ -28,6 +28,7 @@ import {
   hydrateTaskSortOrders,
   instantsOf,
   isSeries,
+  writeEvent,
   type CalendarObject,
 } from './records';
 import { applyServerDestroy, applyServerEvent, pendingChain, recordConflict, type PendingRow } from './writes';
@@ -42,6 +43,10 @@ const PAST_WINDOW_MS = 2 * 366 * 86_400_000;
 
 function syntheticIdsKey(jmap: string): string {
   return `calendar.syntheticIds.${jmap}`;
+}
+
+function taskOrderBackfillKey(jmap: string): string {
+  return `calendar.task_sort_order_v1.${jmap}`;
 }
 
 /**
@@ -141,7 +146,7 @@ async function runFullList(ctx: SyncContext, jmap: string, start: ListCursor): P
     const query = responseFor(response, 'q')[1];
     const ids = query.ids as string[];
     const list = responseFor(response, 'g')[1].list as CalendarObject[];
-    await hydrateTaskSortOrders(ctx, jmap, list);
+    if (!(await hydrateTaskSortOrders(ctx, jmap, list))) return false;
     cursor.position += ids.length;
     // A server may give fewer than asked for: a short page ends it only when the total is reached.
     const done = ids.length === 0 || (ids.length < page && !(typeof query.total === 'number' && cursor.position < query.total));
@@ -181,16 +186,54 @@ async function finishFullList(ctx: SyncContext, jmap: string, cursor: ListCursor
     found.push(...result.list as CalendarObject[]);
     gone.push(...result.notFound as string[]);
   }
-  await hydrateTaskSortOrders(ctx, jmap, found);
+  if (!(await hydrateTaskSortOrders(ctx, jmap, found))) return false;
   ctx.db.transaction(() => {
     for (const event of found) storeEvent(ctx, jmap, event, cursor.gen);
     for (const id of gone) applyServerDestroy(ctx, jmap, id);
+    metaSet(ctx.db, taskOrderBackfillKey(jmap), '1');
     ctx.setSyncState(jmap, 'CalendarEvent', { state: cursor.captured, phase: null, cursor: null });
   });
   return true;
 }
 
+/**
+ * One-time backfill for pre-existing local stores created before #2626: fetches
+ * `X-APPLE-SORT-ORDER` for already-kept tasks and marks the account done in
+ * `meta` so subsequent syncs skip it. False when stopped.
+ */
+async function backfillTaskSortOrders(ctx: SyncContext, jmap: string): Promise<boolean> {
+  if (metaGet(ctx.db, taskOrderBackfillKey(jmap)) === '1') return true;
+  const rows = ctx.db.all<{ id: string; json: string }>(
+    'SELECT id, json FROM calendar_event WHERE jmap = ? AND is_task = 1',
+    [jmap],
+  ).filter((row) => !isStandInId(row.id));
+  const toHydrate: CalendarObject[] = [];
+  for (const row of rows) {
+    const obj = JSON.parse(row.json) as CalendarObject;
+    if (obj.iCalendar === undefined) toHydrate.push(obj);
+  }
+  if (toHydrate.length > 0 && !(await hydrateTaskSortOrders(ctx, jmap, toHydrate))) return false;
+  let updated = 0;
+  ctx.db.transaction(() => {
+    for (const obj of toHydrate) {
+      if (obj.iCalendar === undefined) continue;
+      const current = eventRow(ctx.db, jmap, obj.id);
+      if (!current) continue;
+      const shown = JSON.parse(current.json) as CalendarObject;
+      shown.iCalendar = obj.iCalendar;
+      const server = current.server_json ? (JSON.parse(current.server_json) as CalendarObject) : null;
+      if (server) server.iCalendar = obj.iCalendar;
+      writeEvent(ctx.db, jmap, { shown, server, hidden: current.hidden === 1, gen: current.gen });
+      updated += 1;
+    }
+    metaSet(ctx.db, taskOrderBackfillKey(jmap), '1');
+  });
+  if (updated > 0) ctx.emit({ type: 'changed', account: ctx.account, collections: ['CalendarEvent'] });
+  return true;
+}
+
 async function syncDelta(ctx: SyncContext, jmap: string, since: string, target: string | null): Promise<'done' | 'resync' | 'stopped'> {
+  let stoppedInApply = false;
   const outcome = await runChangesLoop({
     transport: ctx.transport,
     type: 'CalendarEvent',
@@ -204,6 +247,10 @@ async function syncDelta(ctx: SyncContext, jmap: string, since: string, target: 
       const fetched: CalendarObject[] = [];
       const size = pageSize(ctx);
       for (let i = 0; i < ids.length; i += size) {
+        if (ctx.stopped()) {
+          stoppedInApply = true;
+          return;
+        }
         const response = await ctx.transport.request([['CalendarEvent/get', {
           accountId: jmap,
           ids: ids.slice(i, i + size),
@@ -211,7 +258,10 @@ async function syncDelta(ctx: SyncContext, jmap: string, since: string, target: 
         }, 'g']], calendarUsing(ctx.session));
         fetched.push(...responseFor(response, 'g')[1].list as CalendarObject[]);
       }
-      await hydrateTaskSortOrders(ctx, jmap, fetched);
+      if (!(await hydrateTaskSortOrders(ctx, jmap, fetched))) {
+        stoppedInApply = true;
+        return;
+      }
       ctx.db.transaction(() => {
         const gen = currentGen(ctx.db, jmap);
         for (const event of fetched) storeEvent(ctx, jmap, event, gen);
@@ -221,8 +271,9 @@ async function syncDelta(ctx: SyncContext, jmap: string, since: string, target: 
       if (ids.length + page.destroyed.length > 0) ctx.emit({ type: 'changed', account: ctx.account, collections: ['CalendarEvent'] });
     },
   });
+  if (stoppedInApply || outcome.outcome === 'stopped') return 'stopped';
   if (outcome.outcome === 'resync') return 'resync';
-  return outcome.outcome === 'stopped' ? 'stopped' : 'done';
+  return 'done';
 }
 
 /** False when stopped before catching up. */
@@ -242,7 +293,7 @@ async function syncEvents(ctx: SyncContext, jmap: string): Promise<boolean> {
     const after = ctx.syncState(jmap, 'CalendarEvent');
     if (after.state && (await syncDelta(ctx, jmap, after.state, after.target)) === 'stopped') return false;
   }
-  return true;
+  return backfillTaskSortOrders(ctx, jmap);
 }
 
 /** Single events that aged out of the window. The window moves on without any change on the server. */
@@ -284,6 +335,7 @@ export function forgetCalendar(ctx: SyncContext, jmap: string): void {
     ctx.db.run('DELETE FROM calendar_event WHERE jmap = ?', [jmap]);
     ctx.db.run('DELETE FROM calendar_id_map WHERE jmap = ?', [jmap]);
     metaSet(ctx.db, syntheticIdsKey(jmap), null);
+    metaSet(ctx.db, taskOrderBackfillKey(jmap), null);
   });
   ctx.emit({ type: 'changed', account: ctx.account, collections: ['Calendar', 'CalendarEvent'] });
 }

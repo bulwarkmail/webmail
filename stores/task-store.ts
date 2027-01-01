@@ -13,8 +13,51 @@ import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overrideP
 import { isPartialTaskUpdateError, markPartialTaskUpdateError } from '@/lib/jmap/calendars';
 import { taskSortOrderPatch } from '@/lib/task-order';
 import { currentStoreEpoch, setUntilSwitch } from '@/lib/store-epoch';
+import { serverKey, useOfflineStore } from '@/lib/offline/state';
+import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast, useToastStore } from '@/stores/toast-store';
+
+export interface TaskOfflineCheckState {
+  browserOffline: boolean;
+  startedOffline: boolean;
+  downServers: string[];
+}
+
+/**
+ * Whether the login that owns `taskRef` cannot currently reach its server.
+ * Matches the rest of the app: browser offline, started offline without a
+ * connection, an offline-only client, or that login's server in `downServers`.
+ */
+export function isTaskLoginUnreachable(
+  taskRef: string | Pick<CalendarTask, 'id' | 'localAccountId'>,
+  offlineState: TaskOfflineCheckState = useOfflineStore.getState(),
+  accountClients: CalendarAccountClient[] | null = useTaskStore.getState().accountClients,
+  activeClient: IJMAPClient | null = useAuthStore.getState().client,
+  activeServerUrl: string | null = useAuthStore.getState().serverUrl,
+  savedAccounts: ReadonlyArray<{ id: string; serverUrl?: string }> = useAccountStore.getState().accounts,
+): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (offlineState.browserOffline || offlineState.startedOffline) return true;
+
+  const localAccountId = typeof taskRef === 'string'
+    ? splitLoginId(taskRef).localAccountId
+    : (taskRef.localAccountId ?? splitLoginId(taskRef.id).localAccountId);
+
+  const loginClient = localAccountId
+    ? accountClients?.find((a) => a.localAccountId === localAccountId)?.client
+    : activeClient;
+  if (loginClient?.isOfflineOnly?.()) return true;
+
+  const serverUrl = loginClient?.getServerUrl?.()
+    || (localAccountId
+      ? savedAccounts.find((a) => a.id === localAccountId)?.serverUrl
+      : activeServerUrl)
+    || '';
+  return serverUrl
+    ? offlineState.downServers.includes(serverKey(serverUrl))
+    : offlineState.downServers.length > 0;
+}
 
 export interface TaskReorderEntry {
   id: string;
@@ -29,30 +72,33 @@ interface QueuedOrderItem {
   seq: number;
 }
 
-interface PendingOrderBatch {
+interface WaitingBatch {
+  epoch: number;
+  authClient: IJMAPClient | null;
   items: Map<string, QueuedOrderItem>;
   waiters: Array<{ resolve: () => void; reject: (err: unknown) => void }>;
 }
 
-interface LoginOrderQueue {
-  running: boolean;
-  waiting: PendingOrderBatch | null;
-}
-
-// Per-client serial queue so moves for one login go out in turn and waiting
-// moves for the same task coalesce into a single server write (#2626).
-const reorderQueues = new WeakMap<object, LoginOrderQueue>();
+// Per-client promise chain so Stalwart never sees concurrent sort-order writes
+// on the same object, even across a quick switch-away-and-back (#2626).
+const clientChains = new WeakMap<object, Promise<void>>();
+// Waiting (not yet sent) batches for the current sign-in only; dropped in
+// clearTasks() on sign-out or account switch.
+const waitingByClient = new Map<object, WaitingBatch>();
 let nextReorderSeq = 0;
 const taskLatestReorderSeq = new Map<string, number>();
 const taskUncommittedBefore = new Map<string, number | null>();
 
-function getLoginOrderQueue(client: object): LoginOrderQueue {
-  let q = reorderQueues.get(client);
-  if (!q) {
-    q = { running: false, waiting: null };
-    reorderQueues.set(client, q);
-  }
-  return q;
+function isSignInCurrent(epoch: number, authClient: IJMAPClient | null): boolean {
+  return currentStoreEpoch() === epoch && useAuthStore.getState().client === authClient;
+}
+
+function dropWaitingBatch(client: object): void {
+  const batch = waitingByClient.get(client);
+  if (!batch) return;
+  waitingByClient.delete(client);
+  batch.items.clear();
+  for (const w of batch.waiters) w.resolve();
 }
 
 function dismissTaskOrderToasts(): void {
@@ -438,45 +484,68 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       }
     };
 
-    const enqueueForClient = (targetClient: IJMAPClient, items: QueuedOrderItem[]): Promise<void> => {
-      const queue = getLoginOrderQueue(targetClient);
-      return new Promise<void>((resolve, reject) => {
-        if (!queue.waiting) {
-          queue.waiting = { items: new Map(), waiters: [] };
-        }
-        for (const item of items) {
-          queue.waiting.items.set(item.rawId, item);
-        }
-        queue.waiting.waiters.push({ resolve, reject });
-        if (queue.running) return;
-
-        queue.running = true;
-        void (async () => {
-          try {
-            while (queue.waiting) {
-              const current = queue.waiting;
-              queue.waiting = null;
-              const batchItems = [...current.items.values()];
-              try {
-                await sendBatchForClient(targetClient, batchItems);
-                if (isSameLogin()) {
-                  for (const item of batchItems) {
-                    if (taskLatestReorderSeq.get(item.id) === item.seq) {
-                      taskUncommittedBefore.delete(item.id);
-                    } else {
-                      taskUncommittedBefore.set(item.id, item.sortOrder);
-                    }
-                  }
-                }
-                for (const w of current.waiters) w.resolve();
-              } catch (err) {
-                for (const w of current.waiters) w.reject(err);
-              }
+    const runBatch = async (targetClient: IJMAPClient, batch: WaitingBatch): Promise<void> => {
+      if (waitingByClient.get(targetClient) === batch) {
+        waitingByClient.delete(targetClient);
+      }
+      if (batch.items.size === 0 || !isSignInCurrent(batch.epoch, batch.authClient)) {
+        for (const w of batch.waiters) w.resolve();
+        return;
+      }
+      const batchItems = [...batch.items.values()];
+      try {
+        await sendBatchForClient(targetClient, batchItems);
+        if (isSignInCurrent(batch.epoch, batch.authClient)) {
+          for (const item of batchItems) {
+            if (taskLatestReorderSeq.get(item.id) === item.seq) {
+              taskUncommittedBefore.delete(item.id);
+            } else {
+              taskUncommittedBefore.set(item.id, item.sortOrder);
             }
-          } finally {
-            queue.running = false;
           }
-        })();
+        }
+        for (const w of batch.waiters) w.resolve();
+      } catch (err) {
+        for (const w of batch.waiters) w.reject(err);
+      }
+    };
+
+    const enqueueForClient = (targetClient: IJMAPClient, items: QueuedOrderItem[]): Promise<void> => {
+      return new Promise<void>((resolve, reject) => {
+        const prev = clientChains.get(targetClient);
+        if (prev) {
+          const existing = waitingByClient.get(targetClient);
+          if (existing && existing.epoch === epoch && existing.authClient === startedAuthClient) {
+            for (const item of items) existing.items.set(item.rawId, item);
+            existing.waiters.push({ resolve, reject });
+            return;
+          }
+          if (existing) dropWaitingBatch(targetClient);
+          const batch: WaitingBatch = {
+            epoch,
+            authClient: startedAuthClient,
+            items: new Map(items.map((item) => [item.rawId, item])),
+            waiters: [{ resolve, reject }],
+          };
+          waitingByClient.set(targetClient, batch);
+          const next = prev.catch(() => {}).then(() => runBatch(targetClient, batch));
+          const tracked = next.finally(() => {
+            if (clientChains.get(targetClient) === tracked) clientChains.delete(targetClient);
+          });
+          clientChains.set(targetClient, tracked);
+          return;
+        }
+        const batch: WaitingBatch = {
+          epoch,
+          authClient: startedAuthClient,
+          items: new Map(items.map((item) => [item.rawId, item])),
+          waiters: [{ resolve, reject }],
+        };
+        const running = runBatch(targetClient, batch);
+        const tracked = running.finally(() => {
+          if (clientChains.get(targetClient) === tracked) clientChains.delete(targetClient);
+        });
+        clientChains.set(targetClient, tracked);
       });
     };
 
@@ -532,6 +601,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   clearTasks: () => {
     latestFetch += 1;
     nextReorderSeq += 1;
+    for (const client of [...waitingByClient.keys()]) dropWaitingBatch(client);
     taskLatestReorderSeq.clear();
     taskUncommittedBefore.clear();
     dismissTaskOrderToasts();
@@ -545,6 +615,8 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
  * them could reach its server.
  */
 export function forgetLoginTasks(localAccountId: string): void {
+  const client = useTaskStore.getState().accountClients?.find((a) => a.localAccountId === localAccountId)?.client;
+  if (client) dropWaitingBatch(client);
   const ofLogin = (task: CalendarTask) => task.localAccountId === localAccountId;
   if (!useTaskStore.getState().tasks.some(ofLogin)) return;
   useTaskStore.setState((s) => ({ tasks: s.tasks.filter((task) => !ofLogin(task)) }));
