@@ -455,9 +455,18 @@ describe('batchSetTaskSortOrder read-before-write, ifInState retries, limits and
         request: vi.fn(async (calls: JmapCall[]) => {
           return {
             methodResponses: calls.map(([method, args, callId]) => {
+              if (method === 'CalendarEvent/query') {
+                return ['CalendarEvent/query', { accountId: args.accountId, ids: [] }, callId];
+              }
               if (method === 'CalendarEvent/get') {
                 const props = args.properties as string[] | undefined;
                 const reqId = (args.ids as string[] | undefined)?.[0] ?? 't1';
+                if (reqId === 't1-new' && createdPayload) {
+                  return ['CalendarEvent/get', {
+                    accountId: args.accountId,
+                    list: [{ ...createdPayload, id: 't1-new' }],
+                  }, callId];
+                }
                 if (props?.includes('iCalendar')) {
                   return ['CalendarEvent/get', {
                     accountId: args.accountId,
@@ -573,17 +582,21 @@ describe('batchSetTaskSortOrder read-before-write, ifInState retries, limits and
             batches.push(calls);
             return {
               methodResponses: calls.map(([method, args, callId]) => {
+                if (method === 'CalendarEvent/query') {
+                  return ['CalendarEvent/query', { accountId: args.accountId, ids: [] }, callId];
+                }
                 if (method === 'CalendarEvent/get') {
                   const reqId = (args.ids as string[] | undefined)?.[0] ?? 't1';
+                  const isDest = reqId === 't1-new';
                   if ((args.properties as string[] | undefined)?.includes('iCalendar')) {
                     return ['CalendarEvent/get', {
                       accountId: args.accountId,
-                      list: [{ id: reqId, '@type': 'Task', uid: 'u1', title: 'Move', calendarIds: { c2: true }, iCalendar: { name: 'vtodo', properties: [['x-apple-sort-order', {}, 'unknown', '50']] } }],
+                      list: [{ id: reqId, '@type': 'Task', uid: 'u1', title: 'Move', calendarIds: { [isDest ? 'c2' : 'c1']: true }, iCalendar: { name: 'vtodo', properties: [['x-apple-sort-order', {}, 'unknown', '50']] } }],
                     }, callId];
                   }
                   return ['CalendarEvent/get', {
                     accountId: args.accountId,
-                    list: [{ id: reqId, '@type': 'Task', uid: 'u1', title: 'Move', calendarIds: { c1: true } }],
+                    list: [{ id: reqId, '@type': 'Task', uid: 'u1', title: 'Move', calendarIds: { [isDest ? 'c2' : 'c1']: true } }],
                   }, callId];
                 }
                 if (method === 'CalendarEvent/set' && args.create) {

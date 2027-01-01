@@ -250,4 +250,31 @@ export class DemoCalendars extends DemoDomain {
   async deleteCalendarTask(taskId: string): Promise<void> {
     this.data.calendarTasks = this.data.calendarTasks.filter(t => t.id !== taskId);
   }
+
+  async getCalendarObjectFull(id: string): Promise<Record<string, unknown> | null> {
+    const found = this.data.calendarEvents.find(e => e.id === id)
+      ?? this.data.calendarTasks.find(t => t.id === id);
+    return found ? structuredClone(found) as unknown as Record<string, unknown> : null;
+  }
+
+  async findCalendarObjectIdsByUid(uid: string): Promise<string[]> {
+    const ids: string[] = [];
+    for (const e of this.data.calendarEvents) if (e.uid === uid) ids.push(e.id);
+    for (const t of this.data.calendarTasks) if (t.uid === uid) ids.push(t.id);
+    return ids;
+  }
+
+  async createCalendarObjectRaw(payload: Record<string, unknown>): Promise<{ id: string }> {
+    if (payload['@type'] === 'Task') {
+      const created = await this.createCalendarTask(payload as unknown as Partial<CalendarTask>);
+      return { id: created.id };
+    }
+    const created = await this.createCalendarEvent(payload as unknown as Partial<CalendarEvent>);
+    return { id: created.id };
+  }
+
+  async destroyCalendarObjectRaw(id: string): Promise<void> {
+    this.data.calendarEvents = this.data.calendarEvents.filter(e => e.id !== id);
+    this.data.calendarTasks = this.data.calendarTasks.filter(t => t.id !== id);
+  }
 }

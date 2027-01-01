@@ -8,6 +8,8 @@ import { taskHooks } from '@/lib/plugin-hooks';
 import { taskToView } from '@/lib/plugin-projection';
 import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
 import { buildCrossAccountIdPrefix, loginKeys, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
+import { scopedId, splitScopedId } from '@/lib/jmap/scoped-ids';
+import { moveCalendarObjectAcrossAccounts } from '@/lib/jmap/calendar-move';
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
 import { isPartialTaskUpdateError, markPartialTaskUpdateError } from '@/lib/jmap/calendars';
@@ -318,13 +320,26 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
       const dest = updates.calendarIds ? stripCalendarIds(updates.calendarIds) : null;
       const sourceClient = resolveAccountClient(client, source.localAccountId);
       if (dest?.localAccountId && dest.localAccountId !== source.localAccountId && before) {
-        // Into a list of another login: make it there, then remove it here.
-        // In that order, so a failed create leaves the task where it was.
-        const { id: _id, localAccountId: _l, originalId: _o, accountId: _a, isShared: _s, ...rest } = before;
-        const moved = applyPatchObject(rest, { ...updates, calendarIds: dest.calendarIds }) as Partial<CalendarTask>;
-        const created = await resolveAccountClient(client, dest.localAccountId).createCalendarTask(moved);
-        await sourceClient.deleteCalendarTask(source.raw);
-        newId = prefixTask(created, dest.localAccountId).id;
+        // Into a list of another login: use the safe 5-step cross-account move
+        // (fresh read, uid pre-check, attachment transfer, verification, rollback).
+        const destClient = resolveAccountClient(client, dest.localAccountId);
+        const srcScoped = splitScopedId(source.raw);
+        const srcAccountId = srcScoped?.accountId ?? sourceClient.getCalendarsAccountId();
+        const srcRawId = srcScoped?.id ?? source.raw;
+        const destCalKey = Object.entries(dest.calendarIds).find(([, v]) => v)?.[0];
+        if (!destCalKey) throw new Error('Destination calendar is required');
+        const dstScoped = splitScopedId(destCalKey);
+        const dstAccountId = dstScoped?.accountId ?? destClient.getCalendarsAccountId();
+        const dstRawCalId = dstScoped?.id ?? destCalKey;
+        const result = await moveCalendarObjectAcrossAccounts(
+          { client: sourceClient, accountId: srcAccountId, id: srcRawId },
+          { client: destClient, accountId: dstAccountId, calendarId: dstRawCalId },
+          { kind: 'task', patch: { ...updates, calendarIds: { [dstRawCalId]: true } } as Record<string, unknown> },
+        );
+        const scopedCreatedId = dstAccountId === destClient.getCalendarsAccountId()
+          ? result.createdId
+          : scopedId(dstAccountId, result.createdId);
+        newId = `${buildCrossAccountIdPrefix(dest.localAccountId)}${scopedCreatedId}`;
       } else {
         const raw = await sourceClient.updateCalendarTask(source.raw, dest ? { ...updates, calendarIds: dest.calendarIds } : updates);
         newId = !raw || raw === source.raw ? id : `${buildCrossAccountIdPrefix(source.localAccountId)}${raw}`;
