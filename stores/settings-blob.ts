@@ -249,6 +249,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       enableCalendarTasks: state.enableCalendarTasks,
       showTasksOnCalendar: state.showTasksOnCalendar,
       showTasksApp: state.showTasksApp,
+      taskSortOrder: state.taskSortOrder,
       showBirthdayCalendar: state.showBirthdayCalendar,
       birthdayAddressBooks: state.birthdayAddressBooks,
       hideUnsubscribedCalendars: state.hideUnsubscribedCalendars,

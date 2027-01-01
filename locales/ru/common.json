@@ -5685,7 +5685,9 @@
       "event_exported": "Событие экспортировано",
       "title_copied": "Название скопировано",
       "link_copied": "Ссылка скопирована",
-      "title_alert": "Напоминание: {title}"
+      "title_alert": "Напоминание: {title}",
+      "task_reordered": "Порядок задач обновлён",
+      "task_order_error": "Не удалось сохранить порядок задач"
     },
     "status": {
       "loading_calendars": "Загрузка календарей...",
@@ -5887,7 +5889,14 @@
       "subtask_of": "Подзадача задачи {title}",
       "due_today": "Сегодня",
       "due_tomorrow": "Завтра",
-      "overdue": "Просрочено"
+      "overdue": "Просрочено",
+      "sort_by": "Сортировка",
+      "sort_default": "Срок",
+      "sort_manual": "Свой порядок",
+      "move_up": "Переместить вверх",
+      "move_down": "Переместить вниз",
+      "drag_handle": "Изменить порядок: {title}",
+      "moved_position": "{title}: позиция {position} из {total}"
     },
     "months": {
       "jan": "янв.",

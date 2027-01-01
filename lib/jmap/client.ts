@@ -174,7 +174,7 @@ const CALENDAR_METHODS: readonly (keyof AsyncMethods<CalendarSteps> & string)[] 
   'createCalendarEvent', 'batchCreateCalendarEvents', 'updateCalendarEvent',
   'parseCalendarEvents', 'takeOverInvitation', 'takeOverGuestAnswer', 'deleteCalendarEvent', 'batchDeleteCalendarEvents',
   'getCalendarTasks', 'getCalendarTask', 'createCalendarTask', 'updateCalendarTask',
-  'deleteCalendarTask',
+  'batchSetTaskSortOrder', 'deleteCalendarTask',
 ];
 const PRINCIPAL_METHODS: readonly (keyof AsyncMethods<PrincipalSteps> & string)[] = [
   'listPrincipals', 'getPrincipals', 'mayGetAvailability', 'getPrincipalTypes',

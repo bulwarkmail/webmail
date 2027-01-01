@@ -5703,7 +5703,9 @@
       "event_exported": "Үйл явдал экспортлогдсон",
       "title_copied": "Гарчиг хуулсан",
       "link_copied": "Холбоос хуулсан",
-      "title_alert": "Сануулга: {title}"
+      "title_alert": "Сануулга: {title}",
+      "task_reordered": "Даалгаврын дараалал хадгалагдлаа",
+      "task_order_error": "Даалгаврын дарааллыг хадгалж чадсангүй"
     },
     "status": {
       "loading_calendars": "Хуанли ачаалж байна...",
@@ -5908,7 +5910,14 @@
       "subtask_of": "{title}-н дэд даалгавар",
       "due_today": "Өнөөдөр",
       "due_tomorrow": "Маргааш",
-      "overdue": "Хугацаа хэтэрсэн"
+      "overdue": "Хугацаа хэтэрсэн",
+      "sort_by": "Эрэмбэлэх",
+      "sort_default": "Дуусах хугацаа",
+      "sort_manual": "Миний дараалал",
+      "move_up": "Дээш зөөх",
+      "move_down": "Доош зөөх",
+      "drag_handle": "{title} дараалал өөрчлөх",
+      "moved_position": "{title} {total}-с {position}-р байрлалд шилжлээ"
     },
     "toolbar": {
       "more": "Бусад үйлдэл",

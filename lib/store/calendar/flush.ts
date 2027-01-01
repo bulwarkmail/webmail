@@ -22,7 +22,7 @@ import { isOverrideSeriesKeyRejection, withoutOverrideSeriesKeys } from '@/lib/r
 import type { SyncContext } from '../area';
 import { JmapMethodError, responseFor, TransportError } from '../engine/transport';
 import { holdsPatch, patchForServer } from './patches';
-import { calendarUsing, EVENT_PROPERTIES, eventRow, type CalendarObject } from './records';
+import { calendarUsing, EVENT_PROPERTIES, eventRow, hydrateTaskSortOrders, type CalendarObject } from './records';
 import { adoptStandIn, finishWrite, markSent, noteWaiting, pendingBySeq, recordConflict, type PendingRow } from './writes';
 
 export interface FlushTally {
@@ -107,7 +107,9 @@ async function findByUid(ctx: SyncContext, jmap: string, uid: string | null): Pr
 
 async function fetchEvent(ctx: SyncContext, jmap: string, id: string): Promise<CalendarObject | null> {
   const response = await ctx.transport.request([['CalendarEvent/get', { accountId: jmap, ids: [id], properties: EVENT_PROPERTIES }, 'g']], calendarUsing(ctx.session));
-  return (responseFor(response, 'g')[1].list as CalendarObject[])[0] ?? null;
+  const event = (responseFor(response, 'g')[1].list as CalendarObject[])[0] ?? null;
+  if (event) await hydrateTaskSortOrders(ctx, jmap, [event]);
+  return event;
 }
 
 function conflict(ctx: SyncContext, row: PendingRow, reason: 'refused' | 'destroyedOnServer', error: SetError): Outcome {

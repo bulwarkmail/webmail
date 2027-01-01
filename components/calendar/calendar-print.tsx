@@ -101,6 +101,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
   const { content, viewMode } = props;
   // The tasks view's own lists, as the list on screen (pim-1).
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const taskSortOrder = useSettingsStore((s) => s.taskSortOrder);
 
   const calendarMap = useCalendarMap(props.calendars);
 
@@ -214,7 +215,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
         <PrintRoot orientation="portrait" title={title}>
           {header(title)}
           <TaskListPrint
-            tasks={filterTasksForList(props.tasks, hiddenTaskListIds, props.taskFilter)}
+            tasks={filterTasksForList(props.tasks, hiddenTaskListIds, props.taskFilter, undefined, taskSortOrder)}
             calendars={props.calendars}
             timeFormat={props.timeFormat}
           />

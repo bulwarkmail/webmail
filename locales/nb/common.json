@@ -5705,7 +5705,9 @@
       "event_exported": "Hendelsen er eksportert",
       "title_copied": "Tittelen er kopiert",
       "link_copied": "Lenken er kopiert",
-      "title_alert": "Påminnelse: {title}"
+      "title_alert": "Påminnelse: {title}",
+      "task_reordered": "Oppgaverekkefølge lagret",
+      "task_order_error": "Kunne ikke lagre oppgaverekkefølgen"
     },
     "status": {
       "loading_calendars": "Laster inn kalendere...",
@@ -5910,7 +5912,14 @@
       "subtask_of": "Deloppgave av {title}",
       "due_today": "I dag",
       "due_tomorrow": "I morgen",
-      "overdue": "Forfalt"
+      "overdue": "Forfalt",
+      "sort_by": "Sorter etter",
+      "sort_default": "Forfallsdato",
+      "sort_manual": "Min rekkefølge",
+      "move_up": "Flytt opp",
+      "move_down": "Flytt ned",
+      "drag_handle": "Endre rekkefølge for {title}",
+      "moved_position": "Flyttet {title} til plass {position} av {total}"
     },
     "toolbar": {
       "more": "Flere handlinger",

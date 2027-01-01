@@ -5534,7 +5534,9 @@
       "event_exported": "אירוע ייצא",
       "title_copied": "כותרת הועתקה",
       "link_copied": "קישור הועתק",
-      "title_alert": "תזכורת: {title}"
+      "title_alert": "תזכורת: {title}",
+      "task_reordered": "סדר המשימות עודכן",
+      "task_order_error": "לא ניתן היה לשמור את סדר המשימות"
     },
     "status": {
       "loading_calendars": "טוען יומנים...",
@@ -5730,7 +5732,14 @@
       "subtask_of": "תת-משימה של {title}",
       "due_today": "היום",
       "due_tomorrow": "מחר",
-      "overdue": "באיחור"
+      "overdue": "באיחור",
+      "sort_by": "מיון לפי",
+      "sort_default": "תאריך יעד",
+      "sort_manual": "הסדר שלי",
+      "move_up": "הזז למעלה",
+      "move_down": "הזז למטה",
+      "drag_handle": "שינוי סדר של {title}",
+      "moved_position": "{title} הועברה למיקום {position} מתוך {total}"
     },
     "months": {
       "jan": "ינו׳",

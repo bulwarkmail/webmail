@@ -5705,7 +5705,9 @@
       "event_exported": "Begivenhed eksporteret",
       "title_copied": "Titel kopieret",
       "link_copied": "Link kopieret",
-      "title_alert": "Påmindelse: {title}"
+      "title_alert": "Påmindelse: {title}",
+      "task_reordered": "Opgaverækkefølge gemt",
+      "task_order_error": "Kunne ikke gemme opgaverækkefølgen"
     },
     "status": {
       "loading_calendars": "Indlæser kalendere...",
@@ -5907,7 +5909,14 @@
       "subtask_of": "Underopgave til {title}",
       "due_today": "I dag",
       "due_tomorrow": "I morgen",
-      "overdue": "Forfalden"
+      "overdue": "Forfalden",
+      "sort_by": "Sortér efter",
+      "sort_default": "Forfaldsdato",
+      "sort_manual": "Min rækkefølge",
+      "move_up": "Flyt op",
+      "move_down": "Flyt ned",
+      "drag_handle": "Omarranger {title}",
+      "moved_position": "Flyttede {title} til plads {position} af {total}"
     },
     "nav_open_menu": "Åbn menu",
     "nav_hide_sidebar": "Skjul sidepanel",

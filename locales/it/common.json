@@ -5684,7 +5684,9 @@
       "event_exported": "Evento esportato",
       "title_copied": "Titolo copiato",
       "link_copied": "Link copiato",
-      "title_alert": "Promemoria: {title}"
+      "title_alert": "Promemoria: {title}",
+      "task_reordered": "Ordine attività aggiornato",
+      "task_order_error": "Impossibile salvare l'ordine delle attività"
     },
     "status": {
       "loading_calendars": "Caricamento calendari...",
@@ -5886,7 +5888,14 @@
       "subtask_of": "Sottoattività di {title}",
       "due_today": "Scade oggi",
       "due_tomorrow": "Scade domani",
-      "overdue": "Scaduta"
+      "overdue": "Scaduta",
+      "sort_by": "Ordina per",
+      "sort_default": "Scadenza",
+      "sort_manual": "Il mio ordine",
+      "move_up": "Sposta su",
+      "move_down": "Sposta giù",
+      "drag_handle": "Riordina {title}",
+      "moved_position": "{title} spostata alla posizione {position} di {total}"
     },
     "months": {
       "jan": "gen",

@@ -5688,7 +5688,9 @@
       "event_exported": "Evento exportado",
       "title_copied": "Título copiado",
       "link_copied": "Enlace copiado",
-      "title_alert": "Recordatorio: {title}"
+      "title_alert": "Recordatorio: {title}",
+      "task_reordered": "Orden de tareas actualizado",
+      "task_order_error": "No se pudo guardar el orden de las tareas"
     },
     "status": {
       "loading_calendars": "Cargando calendarios...",
@@ -5890,7 +5892,14 @@
       "subtask_of": "Subtarea de {title}",
       "due_today": "Vence hoy",
       "due_tomorrow": "Vence mañana",
-      "overdue": "Vencida"
+      "overdue": "Vencida",
+      "sort_by": "Ordenar por",
+      "sort_default": "Fecha de vencimiento",
+      "sort_manual": "Mi orden",
+      "move_up": "Subir",
+      "move_down": "Bajar",
+      "drag_handle": "Reordenar {title}",
+      "moved_position": "{title} movida a la posición {position} de {total}"
     },
     "months": {
       "jan": "Ene",

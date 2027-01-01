@@ -5680,7 +5680,9 @@
       "event_exported": "Notikums eksportēts",
       "title_copied": "Nosaukums nokopēts",
       "link_copied": "Saite nokopēta",
-      "title_alert": "Atgādinājums: {title}"
+      "title_alert": "Atgādinājums: {title}",
+      "task_reordered": "Uzdevumu secība saglabāta",
+      "task_order_error": "Neizdevās saglabāt uzdevumu secību"
     },
     "status": {
       "loading_calendars": "Ielādē kalendārus...",
@@ -5882,7 +5884,14 @@
       "subtask_of": "Apakšuzdevums uzdevumam {title}",
       "due_today": "Šodien",
       "due_tomorrow": "Rīt",
-      "overdue": "Kavēts"
+      "overdue": "Kavēts",
+      "sort_by": "Kārtot pēc",
+      "sort_default": "Termiņš",
+      "sort_manual": "Mana secība",
+      "move_up": "Pārvietot uz augšu",
+      "move_down": "Pārvietot uz leju",
+      "drag_handle": "Mainīt secību: {title}",
+      "moved_position": "{title} pārvietots uz {position}. pozīciju no {total}"
     },
     "birthday_calendar": "Dzimšanas dienas",
     "months": {

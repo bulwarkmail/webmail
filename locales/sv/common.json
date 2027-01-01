@@ -5713,7 +5713,9 @@
       "event_exported": "Händelse exporterad",
       "title_copied": "Titel kopierad",
       "link_copied": "Länk kopierad",
-      "title_alert": "Påminnelse: {title}"
+      "title_alert": "Påminnelse: {title}",
+      "task_reordered": "Uppgiftsordningen sparad",
+      "task_order_error": "Kunde inte spara uppgiftsordningen"
     },
     "status": {
       "loading_calendars": "Läser in kalendrar…",
@@ -5918,7 +5920,14 @@
       "subtask_of": "Deluppgift till {title}",
       "due_today": "I dag",
       "due_tomorrow": "I morgon",
-      "overdue": "Förfallen"
+      "overdue": "Förfallen",
+      "sort_by": "Sortera efter",
+      "sort_default": "Förfallodatum",
+      "sort_manual": "Min ordning",
+      "move_up": "Flytta upp",
+      "move_down": "Flytta ned",
+      "drag_handle": "Ändra ordning för {title}",
+      "moved_position": "Flyttade {title} till plats {position} av {total}"
     },
     "toolbar": {
       "more": "Fler åtgärder",

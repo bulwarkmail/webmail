@@ -7,7 +7,8 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver, JmapTaskICalendar } from "./types";
+import { taskSortOrderPatch } from "@/lib/task-order";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -39,6 +40,21 @@ import { isAbort } from "@/lib/error-message";
 /** What Calendar/get can't say about a calendar: whether it holds only tasks, and whether it could take an event. */
 function taskFlags(tasksOnly: Map<string, boolean>, id: string): Pick<Calendar, 'isTasksOnly' | 'refusesEvents'> {
   return { isTasksOnly: tasksOnly.has(id), ...(tasksOnly.get(id) ? { refusesEvents: true } : {}) };
+}
+
+/**
+ * Marks a batch task-update failure where the server had already accepted one
+ * or more updates (in this batch or an earlier chunk), so callers re-read from
+ * the server instead of rolling every task back locally.
+ */
+export function markPartialTaskUpdateError(error: unknown): Error {
+  const err = error instanceof Error ? error : new Error(String(error));
+  (err as Error & { partialUpdate?: boolean }).partialUpdate = true;
+  return err;
+}
+
+export function isPartialTaskUpdateError(error: unknown): boolean {
+  return error instanceof Error && (error as Error & { partialUpdate?: boolean }).partialUpdate === true;
 }
 
 export class CalendarSteps {
@@ -1875,6 +1891,105 @@ export class CalendarSteps {
     await this.updateCalendarEvent(source.id, patch as unknown as Partial<CalendarEvent>, false, source.accountId);
     return taskId;
   }
+  /**
+   * Writes `X-APPLE-SORT-ORDER` for one or more tasks by reading each task's
+   * live `iCalendar` from the server immediately before writing, building the
+   * minimal `iCalendar/properties` (or whole `iCalendar` only when none exists)
+   * patch from that fresh copy, and guarding the `CalendarEvent/set` with
+   * `ifInState`. Retries up to 3 times on `stateMismatch` with a short pause,
+   * then performs one final fresh read and writes without `ifInState`.
+   *
+   * Respects both `maxObjectsInGet` and `maxObjectsInSet`. When the server
+   * accepts some updates before failing, the thrown error is marked partial so
+   * callers refresh from the server instead of rolling every task back locally.
+   */
+  async batchSetTaskSortOrder(
+    entries: Array<{ id: string; sortOrder: number | null }>,
+    targetAccountId?: string,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    const byAccount = new Map<string, Array<[string, number | null]>>();
+    for (const entry of entries) {
+      const source = targetAccountId
+        ? { accountId: targetAccountId, id: entry.id }
+        : this.#splitCalendarObjectId(entry.id);
+      const list = byAccount.get(source.accountId) ?? [];
+      list.push([source.id, entry.sortOrder]);
+      byAccount.set(source.accountId, list);
+    }
+    const maxBatch = Math.max(1, Math.min(this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet()));
+    const STATE_MISMATCH_RETRIES = 3;
+    const STATE_MISMATCH_PAUSE_MS = 50;
+    let updatedCount = 0;
+
+    const readFreshICalendar = async (
+      accountId: string,
+      ids: string[],
+    ): Promise<{ state: string | undefined; byId: Map<string, JmapTaskICalendar | null | undefined>; notFound: Set<string> }> => {
+      const res = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", {
+          accountId,
+          ids,
+          properties: ["id", "iCalendar"],
+        }),
+      ], this.c.calendarUsing(), { networkOnly: true });
+      const got = methodResult(res, "0", "CalendarEvent/get");
+      const list = (got.list as Array<{ id: string; iCalendar?: JmapTaskICalendar | null }> | undefined) ?? [];
+      const notFound = new Set<string>((got.notFound as string[] | undefined) ?? []);
+      const byId = new Map<string, JmapTaskICalendar | null | undefined>();
+      for (const item of list) byId.set(item.id, item.iCalendar);
+      const state = typeof got.state === "string" && got.state ? got.state : undefined;
+      return { state, byId, notFound };
+    };
+
+    try {
+      for (const [accountId, accountEntries] of byAccount) {
+        for (const batch of batched(accountEntries, maxBatch)) {
+          const ids = batch.map(([id]) => id);
+          for (let attempt = 0; attempt <= STATE_MISMATCH_RETRIES; attempt++) {
+            const { state, byId, notFound } = await readFreshICalendar(accountId, ids);
+            const update: Record<string, Record<string, unknown>> = {};
+            for (const [id, sortOrder] of batch) {
+              if (notFound.has(id) || !byId.has(id)) continue;
+              const patch = taskSortOrderPatch({ iCalendar: byId.get(id) }, sortOrder) as Record<string, unknown>;
+              if (Object.keys(patch).length > 0) update[id] = patch;
+            }
+            if (Object.keys(update).length === 0) break;
+
+            const useCondition = attempt < STATE_MISMATCH_RETRIES && state !== undefined;
+            const response = await sendBatch(this.c.transport, [
+              call("CalendarEvent/set", {
+                accountId,
+                ...(useCondition ? { ifInState: state } : {}),
+                sendSchedulingMessages: false,
+                update,
+              }),
+            ], this.c.calendarUsing(), { networkOnly: true });
+
+            const methodErr = methodErrorOf(answerAt(response, 0));
+            if (methodErr?.type === "stateMismatch" && attempt < STATE_MISMATCH_RETRIES) {
+              await new Promise((r) => setTimeout(r, STATE_MISMATCH_PAUSE_MS));
+              continue;
+            }
+
+            const result = methodResult(response, "0", "CalendarEvent/set");
+            if (result.updated && typeof result.updated === "object") {
+              updatedCount += Object.keys(result.updated as Record<string, unknown>).length;
+            }
+            const notUpdated = result.notUpdated as Record<string, { type?: string; description?: string; properties?: string[] }> | undefined;
+            if (notUpdated && Object.keys(notUpdated).length > 0) {
+              const first = Object.values(notUpdated)[0];
+              const err = jmapSetError(first?.description || "Failed to update tasks", first);
+              throw updatedCount > 0 ? markPartialTaskUpdateError(err) : err;
+            }
+            break;
+          }
+        }
+      }
+    } catch (error) {
+      throw updatedCount > 0 ? markPartialTaskUpdateError(error) : error;
+    }
+  }
   // JMAP has no cross-account CalendarEvent move: create the task in the
   // destination account, then destroy the original. Creating first means a
   // failed create leaves the task where it was.
@@ -1883,15 +1998,39 @@ export class CalendarSteps {
     destAccountId: string,
     patch: Partial<CalendarTask>,
   ): Promise<string> {
-    const sourceEvents = await invoke(this.c.transport,
-      call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }),
-      { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
-    );
-    const original = sourceEvents?.list?.[0];
+    // Stalwart omits `iCalendar` when `properties` is absent, so ask for it
+    // alongside the full object to keep X-APPLE-SORT-ORDER and any other
+    // unknown iCalendar properties across accounts (#2626).
+    let original: Record<string, unknown> | undefined;
+    let icalEntry: { iCalendar?: JmapTaskICalendar | null } | undefined;
+    if (this.c.api.getMaxCallsInRequest() >= 2) {
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }, "0"),
+        call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id], properties: ["id", "iCalendar"] }, "1"),
+      ], this.c.calendarUsing());
+      const sourceEvents = resultOf(answerAt(response, 0), "CalendarEvent/get");
+      original = sourceEvents?.list?.[0] as Record<string, unknown> | undefined;
+      const icalEvents = resultOf(answerAt(response, 1), "CalendarEvent/get");
+      icalEntry = icalEvents?.list?.[0] as { iCalendar?: JmapTaskICalendar | null } | undefined;
+    } else {
+      const fullRes = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }, "0"),
+      ], this.c.calendarUsing());
+      original = resultOf(answerAt(fullRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+      if (original) {
+        const icalRes = await sendBatch(this.c.transport, [
+          call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id], properties: ["id", "iCalendar"] }, "0"),
+        ], this.c.calendarUsing());
+        icalEntry = resultOf(answerAt(icalRes, 0), "CalendarEvent/get")?.list?.[0] as { iCalendar?: JmapTaskICalendar | null } | undefined;
+      }
+    }
     if (!original) throw new Error("Task not found");
 
     // Drop what the server sets itself; keep the uid so it stays the same task.
-    const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original as unknown as Record<string, unknown>;
+    const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original;
+    if (icalEntry?.iCalendar && rest.iCalendar === undefined) {
+      rest.iCalendar = icalEntry.iCalendar;
+    }
     // The patch may name members by path ("alerts/<id>/acknowledged").
     const task = applyPatchObject(rest, patch) as Partial<CalendarTask>;
 

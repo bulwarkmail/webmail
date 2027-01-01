@@ -5704,7 +5704,9 @@
       "event_exported": "Esemény exportálva",
       "title_copied": "Cím másolva",
       "link_copied": "Link másolva",
-      "title_alert": "Emlékeztető: {title}"
+      "title_alert": "Emlékeztető: {title}",
+      "task_reordered": "Feladatok sorrendje mentve",
+      "task_order_error": "Nem sikerült menteni a feladatok sorrendjét"
     },
     "status": {
       "loading_calendars": "Naptárak betöltése...",
@@ -5909,7 +5911,14 @@
       "subtask_of": "Részfeladat ehhez: {title}",
       "due_today": "Ma",
       "due_tomorrow": "Holnap",
-      "overdue": "Lejárt"
+      "overdue": "Lejárt",
+      "sort_by": "Rendezés",
+      "sort_default": "Határidő",
+      "sort_manual": "Saját sorrend",
+      "move_up": "Feljebb",
+      "move_down": "Lejjebb",
+      "drag_handle": "{title} átrendezése",
+      "moved_position": "{title} áthelyezve a(z) {position}. helyre ({total} közül)"
     },
     "toolbar": {
       "more": "További műveletek",

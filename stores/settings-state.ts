@@ -11,6 +11,7 @@ import type { FolderCountMode } from '@/lib/folder-counts';
 import type { FolderMode } from '@/lib/folder-modes';
 import { DEFAULT_FILES_SETTINGS, type FilesSettings } from '@/lib/files-settings';
 import type { MessageListOrderScope, SortLevel } from '@/lib/message-list-order';
+import type { TaskSortOrder } from '@/lib/task-order';
 import type { SearchDefaultScope } from '@/lib/search-default-scope';
 import { UNREAD_SECTION_SIZE } from '@/lib/unread-first';
 import { EMPTY_SIGNATURE_DETAILS, type SignatureDetails } from '@/lib/org-signature';
@@ -375,6 +376,8 @@ export interface SettingsState extends AccessibilitySettings {
   showTasksOnCalendar: boolean;
   /** Tasks get an app of their own in the app rail, at /tasks (#1698), and leave the calendar's views. */
   showTasksApp: boolean;
+  /** Task list sort order: 'default' (due date & priority) or 'manual' ("My order", #2626). */
+  taskSortOrder: TaskSortOrder;
 
   // Contact Birthday Calendar
   showBirthdayCalendar: boolean;
@@ -849,6 +852,7 @@ export const DEFAULT_SETTINGS = {
   enableCalendarTasks: true,
   showTasksOnCalendar: true,
   showTasksApp: false,
+  taskSortOrder: 'default' as TaskSortOrder,
 
   // Contact Birthday Calendar
   showBirthdayCalendar: false,

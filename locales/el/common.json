@@ -5710,7 +5710,9 @@
       "event_exported": "Εξαγωγή συμβάντος",
       "title_copied": "Ο τίτλος αντιγράφηκε",
       "link_copied": "Ο σύνδεσμος αντιγράφηκε",
-      "title_alert": "Υπενθύμιση: {title}"
+      "title_alert": "Υπενθύμιση: {title}",
+      "task_reordered": "Η σειρά εργασιών ενημερώθηκε",
+      "task_order_error": "Δεν ήταν δυνατή η αποθήκευση της σειράς εργασιών"
     },
     "status": {
       "loading_calendars": "Φόρτωση ημερολογίων…",
@@ -5915,7 +5917,14 @@
       "subtask_of": "Υποεργασία του {title}",
       "due_today": "Σήμερα",
       "due_tomorrow": "Αύριο",
-      "overdue": "Εκπρόθεσμη"
+      "overdue": "Εκπρόθεσμη",
+      "sort_by": "Ταξινόμηση κατά",
+      "sort_default": "Ημερομηνία λήξης",
+      "sort_manual": "Η σειρά μου",
+      "move_up": "Μετακίνηση πάνω",
+      "move_down": "Μετακίνηση κάτω",
+      "drag_handle": "Αναδιάταξη: {title}",
+      "moved_position": "Μετακινήθηκε το {title} στη θέση {position} από {total}"
     },
     "toolbar": {
       "more": "Περισσότερες ενέργειες",

@@ -5681,7 +5681,9 @@
       "event_exported": "日程已导出",
       "title_copied": "标题已复制",
       "link_copied": "链接已复制",
-      "title_alert": "提醒：{title}"
+      "title_alert": "提醒：{title}",
+      "task_reordered": "任务顺序已更新",
+      "task_order_error": "无法保存任务顺序"
     },
     "status": {
       "loading_calendars": "正在加载日历...",
@@ -5883,7 +5885,14 @@
       "subtask_of": "{title} 的子任务",
       "due_today": "今天",
       "due_tomorrow": "明天",
-      "overdue": "逾期"
+      "overdue": "逾期",
+      "sort_by": "排序方式",
+      "sort_default": "截止日期",
+      "sort_manual": "自定义顺序",
+      "move_up": "上移",
+      "move_down": "下移",
+      "drag_handle": "调整 {title} 的顺序",
+      "moved_position": "已将 {title} 移至第 {position} 位，共 {total} 项"
     },
     "months": {
       "jan": "1月",

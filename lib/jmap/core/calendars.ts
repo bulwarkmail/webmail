@@ -295,6 +295,20 @@ export interface JmapCalendarEvent {
   relatedTo: Record<string, JmapCalendarRelation> | null;
 }
 
+export type JcalProperty = [string, Record<string, unknown>, string, ...unknown[]];
+
+/**
+ * Unmapped iCalendar data kept by Stalwart (draft-ietf-calext-jscalendar-icalendar)
+ * when `iCalendar` is requested in CalendarEvent/get, used to read and write
+ * CalDAV-compatible task properties such as X-APPLE-SORT-ORDER.
+ */
+export interface JmapTaskICalendar {
+  name?: string;
+  properties?: JcalProperty[];
+  components?: unknown[];
+  convertedProperties?: Record<string, unknown>;
+}
+
 export interface JmapTask {
   id: string;
   calendarIds: Record<string, boolean>;
@@ -323,4 +337,5 @@ export interface JmapTask {
   alerts: Record<string, JmapCalendarEventAlert> | null;
   relatedTo: Record<string, JmapCalendarRelation> | null;
   links?: Record<string, JmapCalendarLink> | null;
+  iCalendar?: JmapTaskICalendar | null;
 }

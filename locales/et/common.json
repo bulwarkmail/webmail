@@ -5705,7 +5705,9 @@
       "event_exported": "Sündmus eksporditud",
       "title_copied": "Pealkiri kopeeritud",
       "link_copied": "Link kopeeritud",
-      "title_alert": "Meeldetuletus: {title}"
+      "title_alert": "Meeldetuletus: {title}",
+      "task_reordered": "Ülesannete järjekord salvestatud",
+      "task_order_error": "Ülesannete järjekorra salvestamine ebaõnnestus"
     },
     "status": {
       "loading_calendars": "Kalendrite laadimine...",
@@ -5910,7 +5912,14 @@
       "subtask_of": "Ülesande {title} alamülesanne",
       "due_today": "Täna",
       "due_tomorrow": "Homme",
-      "overdue": "Tähtaeg möödas"
+      "overdue": "Tähtaeg möödas",
+      "sort_by": "Järjesta",
+      "sort_default": "Tähtaeg",
+      "sort_manual": "Minu järjekord",
+      "move_up": "Liiguta üles",
+      "move_down": "Liiguta alla",
+      "drag_handle": "Muuda järjekorda: {title}",
+      "moved_position": "{title} liigutati kohale {position} / {total}"
     },
     "toolbar": {
       "more": "Rohkem toiminguid",

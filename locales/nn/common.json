@@ -5706,7 +5706,9 @@
       "event_exported": "Hending eksportert",
       "title_copied": "Tittel kopiert",
       "link_copied": "Lenkje kopiert",
-      "title_alert": "Påminning: {title}"
+      "title_alert": "Påminning: {title}",
+      "task_reordered": "Oppgåverekkefølgje lagra",
+      "task_order_error": "Kunne ikkje lagre oppgåverekkefølgja"
     },
     "status": {
       "loading_calendars": "Lastar inn kalendrar …",
@@ -5911,7 +5913,14 @@
       "subtask_of": "Deloppgåve av {title}",
       "due_today": "I dag",
       "due_tomorrow": "I morgon",
-      "overdue": "Forfalne"
+      "overdue": "Forfalne",
+      "sort_by": "Sorter etter",
+      "sort_default": "Forfallsdato",
+      "sort_manual": "Mi rekkjefølgje",
+      "move_up": "Flytt opp",
+      "move_down": "Flytt ned",
+      "drag_handle": "Endre rekkjefølgje for {title}",
+      "moved_position": "Flytte {title} til plass {position} av {total}"
     },
     "toolbar": {
       "more": "Fleire handlingar",
