@@ -1094,3 +1094,160 @@ describe('the app badge with the app closed (#1516)', () => {
     });
   });
 });
+
+describe('push for an unregistered login label', () => {
+  it('writes no address into worker cache or tag, deduplicates by account id, leaves badge alone, and opens inbox on click', async () => {
+    const { FakeCaches, loadWorker: loadSw } = await import('./sw-harness');
+    const caches = new FakeCaches();
+    const cache = await caches.open('bulwark-push-state-v1');
+    await cache.put(
+      'https://mail.example.com/__push-state/app-badge',
+      new Response(JSON.stringify({
+        enabled: true,
+        total: 3,
+        logins: { 'bob@two.example': { accountId: 'b', unread: 3 } },
+      }), { headers: { 'Content-Type': 'application/json' } }),
+    );
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 401 }));
+    const opened: string[] = [];
+    const sw = loadSw({
+      buildId: 'b',
+      caches,
+      clients: [],
+      fetch: fetchMock as never,
+      openWindow: async (url) => { opened.push(url); },
+    });
+    const payload = { kind: 'jmap-email-push', accountId: 'a', emailIds: ['m1'], accountLabel: 'alice@one.example' };
+
+    await sw.dispatch('push', { data: { json: () => payload } });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sw.shown).toHaveLength(1);
+    expect(sw.shown[0].title).toBe('New mail');
+    expect(sw.shown[0].options.tag).toBe('bulwark-mail:a');
+    expect(sw.shown[0].options.data).toEqual({ kind: 'mail-list' });
+
+    const dumped: string[] = [];
+    for (const r of await cache.keys()) {
+      const u = typeof r === 'string' ? r : r.url;
+      dumped.push(`${u} ${await (await cache.match(r))!.text()}`);
+    }
+    expect(decodeURIComponent(dumped.join('\n'))).not.toContain('alice');
+    expect(await (await cache.match('https://mail.example.com/__push-state/notified/a'))!.json()).toEqual({ ids: ['m1'] });
+    expect(await (await cache.match('https://mail.example.com/__push-state/last-alert'))!.json()).toMatchObject({ accountId: 'bulwark-mail:a' });
+    expect(await (await cache.match('https://mail.example.com/__push-state/app-badge'))!.json()).toEqual({
+      enabled: true,
+      total: 3,
+      logins: { 'bob@two.example': { accountId: 'b', unread: 3 } },
+    });
+
+    // Redelivering the same message id does not show another real mail notification.
+    await sw.dispatch('push', { data: { json: () => payload } });
+    expect(sw.shown.filter((n) => n.options.tag === 'bulwark-mail:a')).toHaveLength(1);
+    expect(sw.shown[1].options.silent).toBe(true);
+    expect(decodeURIComponent(String(sw.shown[1].options.tag))).not.toContain('alice');
+
+    // Clicking the notification opens the default unread inbox without switching accounts.
+    await sw.dispatch('notificationclick', {
+      notification: { title: sw.shown[0].title, tag: sw.shown[0].options.tag, data: sw.shown[0].options.data, close() {} },
+    });
+    expect(opened).toEqual(['/?openLatestUnread=1']);
+  });
+
+  it('keeps the fallback notification tag free of an unregistered label when notifyAccount throws', async () => {
+    const { FakeCaches, loadWorker: loadSw } = await import('./sw-harness');
+    const caches = new FakeCaches();
+    let firstCall = true;
+    const sw = loadSw({
+      buildId: 'b',
+      caches,
+      clients: [],
+      showNotification: async () => {
+        if (firstCall) {
+          firstCall = false;
+          throw new Error('simulated failure');
+        }
+      },
+    });
+
+    await sw.dispatch('push', {
+      data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['m1'], accountLabel: 'alice@one.example' }) },
+    });
+
+    const fallback = sw.shown[sw.shown.length - 1];
+    expect(fallback.title).toBe('New mail');
+    expect(fallback.options.tag).toBe('bulwark-mail:a');
+    expect(decodeURIComponent(String(fallback.options.tag))).not.toContain('alice');
+  });
+
+  it('stays quiet for a login with do not disturb on whose registration carries another name', async () => {
+    const { FakeCaches, loadWorker: loadSw } = await import('./sw-harness');
+    const caches = new FakeCaches();
+    const cache = await caches.open('bulwark-push-state-v1');
+    const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } });
+    await cache.put('https://mail.example.com/__push-state/quiet-logins', json({ 'alice@one.example': true }));
+    await cache.put('https://mail.example.com/__push-state/relay-registrations', json({
+      entries: { a: { relay: 'https://relay.example', subscriptionId: 'sub-1', accountLabel: 'bob@two.example' } },
+    }));
+    const sw = loadSw({ buildId: 'b', caches, clients: [], fetch: vi.fn() as never });
+
+    await sw.dispatch('push', {
+      data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['m1'], accountLabel: 'alice@one.example' }) },
+    });
+
+    // A browser wants a notification for every push: this one is silent and goes again.
+    expect(sw.shown.filter((n) => n.options.silent !== true)).toHaveLength(0);
+    const kept: string[] = [];
+    for (const r of await cache.keys()) {
+      const url = decodeURIComponent(typeof r === 'string' ? r : r.url);
+      if (!url.endsWith('/quiet-logins')) kept.push(`${url} ${await (await cache.match(r))!.text()}`);
+    }
+    expect(kept.join('\n')).not.toContain('alice');
+  });
+
+  it('leaves behaviour unchanged when the push label matches a registered login', async () => {
+    const { FakeCaches, loadWorker: loadSw } = await import('./sw-harness');
+    const caches = new FakeCaches();
+    const cache = await caches.open('bulwark-push-state-v1');
+    await cache.put(
+      'https://mail.example.com/__push-state/relay-registrations',
+      new Response(JSON.stringify({
+        legacyLeft: false,
+        entries: {
+          'alice@one.example@one': {
+            relay: 'https://relay.example',
+            subscriptionId: 'sub-1',
+            accountLabel: 'alice@one.example',
+            perLogin: true,
+          },
+        },
+      }), { headers: { 'Content-Type': 'application/json' } }),
+    );
+    const seenUrls: string[] = [];
+    const fetchMock = vi.fn(async (input: string) => {
+      seenUrls.push(String(input));
+      return new Response(JSON.stringify({
+        slot: 0,
+        unreadTotal: 1,
+        email: { id: 'm1', threadId: 't1', from: [{ name: 'Bob' }], subject: 'Hello' },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    const sw = loadSw({ buildId: 'b', caches, clients: [], fetch: fetchMock as never });
+
+    await sw.dispatch('push', {
+      data: { json: () => ({ kind: 'jmap-email-push', accountId: 'a', emailIds: ['m1'], accountLabel: 'alice@one.example' }) },
+    });
+
+    expect(seenUrls).toHaveLength(1);
+    const params = new URL(seenUrls[0], 'https://mail.example.com').searchParams;
+    expect(params.get('login')).toBe('alice@one.example');
+    expect(params.get('scope')).toBe('login');
+    expect(sw.shown).toHaveLength(1);
+    expect(sw.shown[0].title).toBe('Bob (alice@one.example)');
+    expect(sw.shown[0].options.tag).toBe('bulwark-mail:alice%40one.example:a');
+    expect(await (await cache.match('https://mail.example.com/__push-state/notified/alice%40one.example/a'))!.json()).toEqual({ ids: ['m1'] });
+    expect(await (await cache.match('https://mail.example.com/__push-state/last-alert'))!.json()).toMatchObject({
+      accountId: 'bulwark-mail:alice%40one.example:a',
+    });
+  });
+});
