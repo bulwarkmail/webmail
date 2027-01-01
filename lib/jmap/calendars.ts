@@ -296,6 +296,7 @@ export class CalendarSteps {
 
     const tasksOnly = new Map<string, boolean>();
     const refusesTasks = new Set<string>();
+    const davVtodoOnly = new Set<string>();
     const calendarsToScan: string[] = [];
 
     try {
@@ -312,9 +313,18 @@ export class CalendarSteps {
           ? davComponentsFor(cal, davComponents, named)
           : (ownerName ? davComponentsFor(cal, davComponents, named, ownerName) : undefined);
         if (comps && comps.includes('VTODO') && !comps.includes('VEVENT')) {
-          tasksOnly.set(id, true);
+          if (ownAccount) {
+            tasksOnly.set(id, true);
+          } else {
+            // Check whether this VTODO-only share holds events (e.g. Stalwart 1.3.2) before hiding it.
+            davVtodoOnly.add(id);
+            calendarsToScan.push(id);
+          }
         } else if (comps && comps.includes('VEVENT') && !comps.includes('VTODO')) {
           refusesTasks.add(id);
+        } else if (comps && comps.includes('VEVENT') && !ownAccount) {
+          // CalDAV says this shared calendar takes events, so keep it an events calendar even while it holds only tasks.
+          continue;
         } else {
           calendarsToScan.push(id);
         }
@@ -428,16 +438,17 @@ export class CalendarSteps {
         const next: string[] = [];
         for (const [calId, ids] of pageIds) {
           const start = position.get(calId) ?? 0;
+          const strictTasksOnly = davVtodoOnly.has(calId);
           if (ids.length === 0) {
-            // End of the calendar. Only mark it if earlier pages held tasks.
-            if (start > 0) tasksOnly.set(calId, false);
+            // End of the calendar. Mark it if earlier pages held tasks, or CalDAV said VTODO-only and it is empty.
+            if (start > 0 || strictTasksOnly) tasksOnly.set(calId, strictTasksOnly);
             continue;
           }
           const calObjects = ids.map((id) => objectMap.get(id)).filter(Boolean) as ScannedCalendarObject[];
           if (calObjects.length === 0) continue;
           if (calObjects.some((obj) => !isTaskLikeObject(obj))) continue; // holds an event
           if (ids.length < QUERY_PAGE) {
-            tasksOnly.set(calId, false);
+            tasksOnly.set(calId, strictTasksOnly);
             continue;
           }
           const nextPosition = start + ids.length;

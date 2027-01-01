@@ -349,6 +349,97 @@ describe('CalDAV component sets for shared accounts', () => {
     expect(webdav.davComponentsFor({ id: 'default', name: 'Team' }, parsed, [{ name: 'Team' }], 'team@example.org')).toEqual(['VEVENT', 'VTODO']);
     expect(webdav.davComponentsFor({ id: 'default', name: 'Bob' }, parsed, [{ name: 'Bob' }], 'bob@example.org')).toBeUndefined();
   });
+
+  it('keeps a shared VEVENT+VTODO calendar as an events calendar even with only tasks, and keeps a shared VTODO-only calendar holding events visible', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({
+      capabilities: { 'urn:ietf:params:jmap:core': {}, 'urn:ietf:params:jmap:calendars': {} },
+      accounts: {
+        e: { name: 'carol@example.org', isPersonal: true, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+        f: { name: 'team@example.org', isPersonal: false, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+        c: { name: 'alice@example.org', isPersonal: false, accountCapabilities: { 'urn:ietf:params:jmap:calendars': {} } },
+      },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'e', 'urn:ietf:params:jmap:calendars': 'e' },
+      apiUrl: 'https://mail.example.org/jmap/api',
+      downloadUrl: '',
+      uploadUrl: '',
+      eventSourceUrl: '',
+    }), { status: 200 }));
+    const client = new JMAPClient('https://mail.example.org', 'carol@example.org', 'pw');
+    await client.connect();
+
+    const davXml = `<?xml version="1.0"?>
+<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+  <D:response>
+    <D:href>/dav/cal/team%40example.org/default/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Team Calendar</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VEVENT"/><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/cal/alice%40example.org/legacy-todo/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Legacy Todo With Event</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+  <D:response>
+    <D:href>/dav/cal/alice%40example.org/empty-todo/</D:href>
+    <D:propstat><D:prop>
+      <D:displayname>Empty Todo</D:displayname>
+      <D:resourcetype><D:collection/><C:calendar/></D:resourcetype>
+      <C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>
+    </D:prop></D:propstat>
+  </D:response>
+</D:multistatus>`;
+    vi.spyOn(webdav, 'fetchCalendarCollectionComponents').mockResolvedValue(
+      webdav.parseCalendarCollectionComponents(davXml, '/dav/cal/carol%40example.org/'),
+    );
+
+    const queriedCalendars: string[] = [];
+    fetchSpy.mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      const methodResponses = (body.methodCalls as [string, Record<string, unknown>, string][]).map(([method, args, tag]) => {
+        if (method === 'Calendar/get') {
+          const list = args.accountId === 'f'
+            ? [{ id: 'b', name: 'Team Calendar', isDefault: true }]
+            : args.accountId === 'c'
+              ? [{ id: 'h1', name: 'Legacy Todo With Event' }, { id: 'h2', name: 'Empty Todo' }]
+              : [{ id: 'b', name: 'Carol Calendar', isDefault: true }];
+          return ['Calendar/get', { list }, tag];
+        }
+        if (method === 'CalendarEvent/query') {
+          const calId = (args.filter as { inCalendar?: string } | undefined)?.inCalendar;
+          queriedCalendars.push(`${args.accountId}:${calId}`);
+          if (args.accountId === 'f' && calId === 'b') return ['CalendarEvent/query', { ids: ['t1'] }, tag];
+          if (args.accountId === 'c' && calId === 'h1') return ['CalendarEvent/query', { ids: ['e1'] }, tag];
+          return ['CalendarEvent/query', { ids: [] }, tag];
+        }
+        if (method === 'CalendarEvent/get') {
+          const list = (args.ids as string[]).map((id) =>
+            id === 'e1' ? { id: 'e1', '@type': 'Event', calendarIds: { h1: true } } : { id: 't1', '@type': 'Task', calendarIds: { b: true } },
+          );
+          return ['CalendarEvent/get', { list }, tag];
+        }
+        return [method, { ids: [], list: [] }, tag];
+      });
+      return new Response(JSON.stringify({ methodResponses }), { status: 200 });
+    });
+
+    const cals = await client.getAllCalendars();
+    const byId = Object.fromEntries(cals.map((c) => [c.id, c]));
+    // Shared VEVENT+VTODO was not even scanned and stays an events calendar.
+    expect(queriedCalendars).not.toContain('f:b');
+    expect(byId['f:b']).toMatchObject({ isTasksOnly: false });
+    // Shared VTODO-only holding an event (Stalwart 1.3.2) stays visible as on main.
+    expect(byId['c:h1']).toMatchObject({ isTasksOnly: false });
+    // Empty shared VTODO-only is still recognized as tasks-only.
+    expect(byId['c:h2']).toMatchObject({ isTasksOnly: true, refusesEvents: true });
+    client.disconnect();
+  });
 });
 
 describe('two logins with identical JMAP account ids never mix', () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
@@ -19,7 +19,7 @@ import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
 import { useAccountStore } from "@/stores/account-store";
-import { accountAddress } from "@/lib/calendar-targets";
+import { accountAddress, takesEvents } from "@/lib/calendar-targets";
 import { BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
 import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import { toast } from "@/stores/toast-store";
@@ -142,8 +142,13 @@ export function CalendarSidebarPanel({
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
 
   // Tasks-only calendars (VTODO, no events) are kept in the store for the tasks
-  // view but hidden from the event calendar list here.
-  const eventCalendars = useMemo(() => calendars.filter(c => !c.isTasksOnly), [calendars]);
+  // view but hidden from the event calendar list here. A shared events calendar
+  // that happens to hold only tasks so far stays here.
+  const staysEventCalendar = useCallback(
+    (c: Calendar) => !c.isTasksOnly || (!!c.isShared && takesEvents(c, calendars)),
+    [calendars],
+  );
+  const eventCalendars = useMemo(() => calendars.filter(staysEventCalendar), [calendars, staysEventCalendar]);
 
   const calendarDefaults = useCollectionDefaults('calendar', eventCalendars);
   const personalCalendars = useMemo(() => eventCalendars.filter(c => !c.isShared && !c.isCompany), [eventCalendars]);
@@ -305,9 +310,9 @@ export function CalendarSidebarPanel({
       if (inTasksView) return taskListsOf(calendars, tasks);
       if (!tasksOnGrid) return [];
       const holding = new Set(tasks.flatMap((task) => Object.keys(task.calendarIds ?? {})));
-      return calendars.filter((c) => c.isTasksOnly && (!c.isShared || holding.has(c.id)));
+      return calendars.filter((c) => !staysEventCalendar(c) && (!c.isShared || holding.has(c.id)));
     },
-    [inTasksView, tasksOnGrid, calendars, tasks],
+    [inTasksView, tasksOnGrid, calendars, tasks, staysEventCalendar],
   );
   const accountLabel = (localAccountId: string) => {
     const acct = localAccounts.find(a => a.id === localAccountId);
@@ -487,7 +492,7 @@ export function CalendarSidebarPanel({
     }
 
     const isBirthday = cal.id === BIRTHDAY_CALENDAR_ID;
-    const canCreate = onCreateEvent && !isBirthday && !cal.isTasksOnly && cal.myRights?.mayWriteOwn !== false;
+    const canCreate = onCreateEvent && !isBirthday && staysEventCalendar(cal) && cal.myRights?.mayWriteOwn !== false;
     // The owner names a calendar: a sharee renaming it would rename it for everyone (pim-20).
     const canRename = !!client && !isBirthday && !cal.isShared;
     // A calendar shared with the user can be shared on when they hold the share right, like mail folders (#1939).
