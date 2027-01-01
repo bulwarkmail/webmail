@@ -259,7 +259,8 @@ describe('before the config is known (#903 review)', () => {
       const { fetchConfig } = await import('@/hooks/use-config');
       expect((await fetchConfig()).noThirdPartyTraffic).toBe(true);
       expect(mode.thirdPartyModeState()).toBe('on');
-      expect(String(warn.mock.calls[0]?.[0])).toMatch(/no third-party traffic/);
+      // Among others: the theme store reads its list meanwhile and gets the same answer.
+      expect(warn.mock.calls.map(([message]) => String(message))).toContainEqual(expect.stringMatching(/no third-party traffic/));
     } finally {
       vi.doUnmock('@/lib/lite');
       warn.mockRestore();
