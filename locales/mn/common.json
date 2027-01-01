@@ -6459,7 +6459,18 @@
     "any_size": "Ямар ч хэмжээ",
     "larger_than_mb": "{size} MB-аас их",
     "custom_size": "Өөрийн хэмжээ",
-    "name_or_address": "Нэр эсвэл хаяг"
+    "name_or_address": "Нэр эсвэл хаяг",
+    "older_than_days": "{count, plural, one {# хоногоос өмнөх} other {# хоногоос өмнөх}}",
+    "older_than_weeks": "{count, plural, one {# долоо хоногоос өмнөх} other {# долоо хоногоос өмнөх}}",
+    "older_than_months": "{count, plural, one {# сараас өмнөх} other {# сараас өмнөх}}",
+    "older_than_years": "{count, plural, one {# жилээс өмнөх} other {# жилээс өмнөх}}",
+    "older_than_other": "Өмнөх...",
+    "older_than_amount": "Тоо",
+    "older_than_unit": "Нэгж",
+    "unit_days": "{count, plural, one {хоног} other {хоног}}",
+    "unit_weeks": "{count, plural, one {долоо хоног} other {долоо хоног}}",
+    "unit_months": "{count, plural, one {сар} other {сар}}",
+    "unit_years": "{count, plural, one {жил} other {жил}}"
   },
   "welcome": {
     "title": "Таны шуудангийн хайрцагт тавтай морил",

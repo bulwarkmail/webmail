@@ -5951,7 +5951,18 @@
     "any_size": "כל גודל",
     "larger_than_mb": "גדול מ-{size} MB",
     "custom_size": "גודל מותאם",
-    "name_or_address": "שם או כתובת"
+    "name_or_address": "שם או כתובת",
+    "older_than_days": "{count, plural, one {ישן יותר מיום אחד} two {ישן יותר מיומיים} other {ישן יותר מ-# ימים}}",
+    "older_than_weeks": "{count, plural, one {ישן יותר משבוע אחד} two {ישן יותר משבועיים} other {ישן יותר מ-# שבועות}}",
+    "older_than_months": "{count, plural, one {ישן יותר מחודש אחד} two {ישן יותר מחודשיים} other {ישן יותר מ-# חודשים}}",
+    "older_than_years": "{count, plural, one {ישן יותר משנה אחת} two {ישן יותר משנתיים} other {ישן יותר מ-# שנים}}",
+    "older_than_other": "ישן יותר מ...",
+    "older_than_amount": "מספר",
+    "older_than_unit": "יחידה",
+    "unit_days": "{count, plural, one {יום} two {יומיים} other {ימים}}",
+    "unit_weeks": "{count, plural, one {שבוע} two {שבועיים} other {שבועות}}",
+    "unit_months": "{count, plural, one {חודש} two {חודשיים} other {חודשים}}",
+    "unit_years": "{count, plural, one {שנה} two {שנתיים} other {שנים}}"
   },
   "welcome": {
     "title": "ברוך הבא לתיבת הדואר שלך",

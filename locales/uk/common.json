@@ -6101,7 +6101,18 @@
     "any_size": "Будь-який розмір",
     "larger_than_mb": "Більше {size} МБ",
     "custom_size": "Власний розмір",
-    "name_or_address": "Ім'я або адреса"
+    "name_or_address": "Ім'я або адреса",
+    "older_than_days": "{count, plural, one {Старше # дня} few {Старше # днів} many {Старше # днів} other {Старше # днів}}",
+    "older_than_weeks": "{count, plural, one {Старше # тижня} few {Старше # тижнів} many {Старше # тижнів} other {Старше # тижнів}}",
+    "older_than_months": "{count, plural, one {Старше # місяця} few {Старше # місяців} many {Старше # місяців} other {Старше # місяців}}",
+    "older_than_years": "{count, plural, one {Старше # року} few {Старше # років} many {Старше # років} other {Старше # років}}",
+    "older_than_other": "Старше...",
+    "older_than_amount": "Кількість",
+    "older_than_unit": "Одиниця",
+    "unit_days": "{count, plural, one {день} few {дні} many {днів} other {днів}}",
+    "unit_weeks": "{count, plural, one {тиждень} few {тижні} many {тижнів} other {тижнів}}",
+    "unit_months": "{count, plural, one {місяць} few {місяці} many {місяців} other {місяців}}",
+    "unit_years": "{count, plural, one {рік} few {роки} many {років} other {років}}"
   },
   "welcome": {
     "title": "Ласкаво просимо до вашої поштової скриньки",

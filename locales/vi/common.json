@@ -6466,7 +6466,18 @@
     "any_size": "Mọi kích thước",
     "larger_than_mb": "Lớn hơn {size} MB",
     "custom_size": "Kích thước tùy chỉnh",
-    "name_or_address": "Tên hoặc địa chỉ"
+    "name_or_address": "Tên hoặc địa chỉ",
+    "older_than_days": "{count, plural, other {Cũ hơn # ngày}}",
+    "older_than_weeks": "{count, plural, other {Cũ hơn # tuần}}",
+    "older_than_months": "{count, plural, other {Cũ hơn # tháng}}",
+    "older_than_years": "{count, plural, other {Cũ hơn # năm}}",
+    "older_than_other": "Cũ hơn...",
+    "older_than_amount": "Số lượng",
+    "older_than_unit": "Đơn vị",
+    "unit_days": "{count, plural, other {ngày}}",
+    "unit_weeks": "{count, plural, other {tuần}}",
+    "unit_months": "{count, plural, other {tháng}}",
+    "unit_years": "{count, plural, other {năm}}"
   },
   "welcome": {
     "title": "Chào mừng đến với hộp thư của bạn",

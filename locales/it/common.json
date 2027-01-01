@@ -6101,7 +6101,18 @@
     "any_size": "Qualsiasi dimensione",
     "larger_than_mb": "Più di {size} MB",
     "custom_size": "Dimensione personalizzata",
-    "name_or_address": "Nome o indirizzo"
+    "name_or_address": "Nome o indirizzo",
+    "older_than_days": "{count, plural, one {Più vecchio di # giorno} other {Più vecchio di # giorni}}",
+    "older_than_weeks": "{count, plural, one {Più vecchio di # settimana} other {Più vecchio di # settimane}}",
+    "older_than_months": "{count, plural, one {Più vecchio di # mese} other {Più vecchio di # mesi}}",
+    "older_than_years": "{count, plural, one {Più vecchio di # anno} other {Più vecchio di # anni}}",
+    "older_than_other": "Più vecchio di...",
+    "older_than_amount": "Numero",
+    "older_than_unit": "Unità",
+    "unit_days": "{count, plural, one {giorno} other {giorni}}",
+    "unit_weeks": "{count, plural, one {settimana} other {settimane}}",
+    "unit_months": "{count, plural, one {mese} other {mesi}}",
+    "unit_years": "{count, plural, one {anno} other {anni}}"
   },
   "welcome": {
     "title": "Benvenuto nella tua casella di posta",

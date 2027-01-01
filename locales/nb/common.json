@@ -6461,7 +6461,18 @@
     "any_size": "Alle størrelser",
     "larger_than_mb": "Større enn {size} MB",
     "custom_size": "Egendefinert størrelse",
-    "name_or_address": "Navn eller adresse"
+    "name_or_address": "Navn eller adresse",
+    "older_than_days": "{count, plural, one {Eldre enn # dag} other {Eldre enn # dager}}",
+    "older_than_weeks": "{count, plural, one {Eldre enn # uke} other {Eldre enn # uker}}",
+    "older_than_months": "{count, plural, one {Eldre enn # måned} other {Eldre enn # måneder}}",
+    "older_than_years": "{count, plural, one {Eldre enn # år} other {Eldre enn # år}}",
+    "older_than_other": "Eldre enn...",
+    "older_than_amount": "Antall",
+    "older_than_unit": "Enhet",
+    "unit_days": "{count, plural, one {dag} other {dager}}",
+    "unit_weeks": "{count, plural, one {uke} other {uker}}",
+    "unit_months": "{count, plural, one {måned} other {måneder}}",
+    "unit_years": "{count, plural, one {år} other {år}}"
   },
   "welcome": {
     "title": "Velkommen til postkassen din",

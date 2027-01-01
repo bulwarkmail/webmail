@@ -6465,7 +6465,18 @@
     "any_size": "Herhangi bir boyut",
     "larger_than_mb": "{size} MB'tan büyük",
     "custom_size": "Özel boyut",
-    "name_or_address": "Ad veya adres"
+    "name_or_address": "Ad veya adres",
+    "older_than_days": "{count, plural, one {# günden eski} other {# günden eski}}",
+    "older_than_weeks": "{count, plural, one {# haftadan eski} other {# haftadan eski}}",
+    "older_than_months": "{count, plural, one {# aydan eski} other {# aydan eski}}",
+    "older_than_years": "{count, plural, one {# yıldan eski} other {# yıldan eski}}",
+    "older_than_other": "Şundan eski...",
+    "older_than_amount": "Sayı",
+    "older_than_unit": "Birim",
+    "unit_days": "{count, plural, one {gün} other {gün}}",
+    "unit_weeks": "{count, plural, one {hafta} other {hafta}}",
+    "unit_months": "{count, plural, one {ay} other {ay}}",
+    "unit_years": "{count, plural, one {yıl} other {yıl}}"
   },
   "welcome": {
     "title": "Posta kutunuza hoş geldiniz",

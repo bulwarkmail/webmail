@@ -6460,7 +6460,18 @@
     "any_size": "Bármilyen méret",
     "larger_than_mb": "Nagyobb mint {size} MB",
     "custom_size": "Egyéni méret",
-    "name_or_address": "Név vagy cím"
+    "name_or_address": "Név vagy cím",
+    "older_than_days": "{count, plural, one {# napnál régebbi} other {# napnál régebbi}}",
+    "older_than_weeks": "{count, plural, one {# hétnél régebbi} other {# hétnél régebbi}}",
+    "older_than_months": "{count, plural, one {# hónapnál régebbi} other {# hónapnál régebbi}}",
+    "older_than_years": "{count, plural, one {# évnél régebbi} other {# évnél régebbi}}",
+    "older_than_other": "Régebbi, mint...",
+    "older_than_amount": "Szám",
+    "older_than_unit": "Egység",
+    "unit_days": "{count, plural, one {nap} other {nap}}",
+    "unit_weeks": "{count, plural, one {hét} other {hét}}",
+    "unit_months": "{count, plural, one {hónap} other {hónap}}",
+    "unit_years": "{count, plural, one {év} other {év}}"
   },
   "welcome": {
     "title": "Üdvözlünk a postafiókodban",

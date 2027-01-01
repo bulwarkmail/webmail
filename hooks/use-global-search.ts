@@ -66,6 +66,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
   const [raised, setRaised] = useState({ searchKey, limit: remoteLimit });
   const mailLimit = raised.searchKey === searchKey ? raised.limit : remoteLimit;
   const searchIdRef = useRef(0);
+  const searchAsOfRef = useRef<Date>(new Date());
   const controllerRef = useRef<AbortController | null>(null);
   const outcomeRef = useRef(outcome);
   outcomeRef.current = outcome;
@@ -109,6 +110,8 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
 
     const timer = setTimeout(() => {
       if (controller.signal.aborted) return;
+      const asOf = new Date();
+      searchAsOfRef.current = asOf;
       void runGlobalSearch({
         parsed,
         accounts,
@@ -116,6 +119,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
         localLimit,
         remoteLimit: mailLimit > remoteLimit ? mailLimit : remoteLimit,
         signal: controller.signal,
+        asOf,
         onUpdate: (next) => {
           if (searchId !== searchIdRef.current) return;
           setOutcome(next);
@@ -146,6 +150,7 @@ export function useGlobalSearch(options: UseGlobalSearchOptions): UseGlobalSearc
       remoteLimit: nextLimit,
       includeLocal: false,
       signal: controller.signal,
+      asOf: searchAsOfRef.current,
       onUpdate: (next) => {
         if (searchId !== searchIdRef.current) return;
         const current = outcomeRef.current;

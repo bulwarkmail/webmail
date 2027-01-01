@@ -6466,7 +6466,18 @@
     "any_size": "Any size",
     "larger_than_mb": "Larger than {size} MB",
     "custom_size": "Custom size",
-    "name_or_address": "Name or address"
+    "name_or_address": "Name or address",
+    "older_than_days": "{count, plural, one {Older than # day} other {Older than # days}}",
+    "older_than_weeks": "{count, plural, one {Older than # week} other {Older than # weeks}}",
+    "older_than_months": "{count, plural, one {Older than # month} other {Older than # months}}",
+    "older_than_years": "{count, plural, one {Older than # year} other {Older than # years}}",
+    "older_than_other": "Older than...",
+    "older_than_amount": "Number",
+    "older_than_unit": "Unit",
+    "unit_days": "{count, plural, one {day} other {days}}",
+    "unit_weeks": "{count, plural, one {week} other {weeks}}",
+    "unit_months": "{count, plural, one {month} other {months}}",
+    "unit_years": "{count, plural, one {year} other {years}}"
   },
   "welcome": {
     "title": "Welcome to your mailbox",

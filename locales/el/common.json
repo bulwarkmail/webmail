@@ -6466,7 +6466,18 @@
     "any_size": "Οποιοδήποτε μέγεθος",
     "larger_than_mb": "Μεγαλύτερο από {size} MB",
     "custom_size": "Προσαρμοσμένο μέγεθος",
-    "name_or_address": "Όνομα ή διεύθυνση"
+    "name_or_address": "Όνομα ή διεύθυνση",
+    "older_than_days": "{count, plural, one {Παλαιότερα από # ημέρα} other {Παλαιότερα από # ημέρες}}",
+    "older_than_weeks": "{count, plural, one {Παλαιότερα από # εβδομάδα} other {Παλαιότερα από # εβδομάδες}}",
+    "older_than_months": "{count, plural, one {Παλαιότερα από # μήνα} other {Παλαιότερα από # μήνες}}",
+    "older_than_years": "{count, plural, one {Παλαιότερα από # έτος} other {Παλαιότερα από # έτη}}",
+    "older_than_other": "Παλαιότερα από...",
+    "older_than_amount": "Αριθμός",
+    "older_than_unit": "Μονάδα",
+    "unit_days": "{count, plural, one {ημέρα} other {ημέρες}}",
+    "unit_weeks": "{count, plural, one {εβδομάδα} other {εβδομάδες}}",
+    "unit_months": "{count, plural, one {μήνας} other {μήνες}}",
+    "unit_years": "{count, plural, one {έτος} other {έτη}}"
   },
   "welcome": {
     "title": "Καλώς ήρθατε στο γραμματοκιβώτιό σας",

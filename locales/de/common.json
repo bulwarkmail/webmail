@@ -6100,7 +6100,18 @@
     "any_size": "Beliebig",
     "larger_than_mb": "Größer als {size} MB",
     "custom_size": "Eigene Größe",
-    "name_or_address": "Name oder Adresse"
+    "name_or_address": "Name oder Adresse",
+    "older_than_days": "{count, plural, one {Älter als # Tag} other {Älter als # Tage}}",
+    "older_than_weeks": "{count, plural, one {Älter als # Woche} other {Älter als # Wochen}}",
+    "older_than_months": "{count, plural, one {Älter als # Monat} other {Älter als # Monate}}",
+    "older_than_years": "{count, plural, one {Älter als # Jahr} other {Älter als # Jahre}}",
+    "older_than_other": "Älter als...",
+    "older_than_amount": "Anzahl",
+    "older_than_unit": "Einheit",
+    "unit_days": "{count, plural, one {Tag} other {Tage}}",
+    "unit_weeks": "{count, plural, one {Woche} other {Wochen}}",
+    "unit_months": "{count, plural, one {Monat} other {Monate}}",
+    "unit_years": "{count, plural, one {Jahr} other {Jahre}}"
   },
   "welcome": {
     "title": "Willkommen in Ihrem Postfach",

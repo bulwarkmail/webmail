@@ -6099,7 +6099,18 @@
     "any_size": "サイズ指定なし",
     "larger_than_mb": "{size} MB より大きい",
     "custom_size": "サイズを指定",
-    "name_or_address": "名前またはアドレス"
+    "name_or_address": "名前またはアドレス",
+    "older_than_days": "{count, plural, other {#日以上前}}",
+    "older_than_weeks": "{count, plural, other {#週間以上前}}",
+    "older_than_months": "{count, plural, other {#か月以上前}}",
+    "older_than_years": "{count, plural, other {#年以上前}}",
+    "older_than_other": "次の期間より前...",
+    "older_than_amount": "数値",
+    "older_than_unit": "単位",
+    "unit_days": "{count, plural, other {日}}",
+    "unit_weeks": "{count, plural, other {週間}}",
+    "unit_months": "{count, plural, other {か月}}",
+    "unit_years": "{count, plural, other {年}}"
   },
   "welcome": {
     "title": "メールボックスへようこそ",

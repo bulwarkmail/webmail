@@ -6105,7 +6105,18 @@
     "any_size": "Cualquier tamaño",
     "larger_than_mb": "Más de {size} MB",
     "custom_size": "Tamaño personalizado",
-    "name_or_address": "Nombre o dirección"
+    "name_or_address": "Nombre o dirección",
+    "older_than_days": "{count, plural, one {Más de # día} other {Más de # días}}",
+    "older_than_weeks": "{count, plural, one {Más de # semana} other {Más de # semanas}}",
+    "older_than_months": "{count, plural, one {Más de # mes} other {Más de # meses}}",
+    "older_than_years": "{count, plural, one {Más de # año} other {Más de # años}}",
+    "older_than_other": "Más antiguo que...",
+    "older_than_amount": "Número",
+    "older_than_unit": "Unidad",
+    "unit_days": "{count, plural, one {día} other {días}}",
+    "unit_weeks": "{count, plural, one {semana} other {semanas}}",
+    "unit_months": "{count, plural, one {mes} other {meses}}",
+    "unit_years": "{count, plural, one {año} other {años}}"
   },
   "welcome": {
     "title": "Bienvenido a tu buzón",

@@ -1610,7 +1610,18 @@
     "any_size": "ทุกขนาด",
     "larger_than_mb": "ใหญ่กว่า {size} MB",
     "custom_size": "กำหนดขนาดเอง",
-    "name_or_address": "ชื่อหรือที่อยู่"
+    "name_or_address": "ชื่อหรือที่อยู่",
+    "older_than_days": "{count, plural, other {เก่ากว่า # วัน}}",
+    "older_than_weeks": "{count, plural, other {เก่ากว่า # สัปดาห์}}",
+    "older_than_months": "{count, plural, other {เก่ากว่า # เดือน}}",
+    "older_than_years": "{count, plural, other {เก่ากว่า # ปี}}",
+    "older_than_other": "เก่ากว่า...",
+    "older_than_amount": "จำนวน",
+    "older_than_unit": "หน่วย",
+    "unit_days": "{count, plural, other {วัน}}",
+    "unit_weeks": "{count, plural, other {สัปดาห์}}",
+    "unit_months": "{count, plural, other {เดือน}}",
+    "unit_years": "{count, plural, other {ปี}}"
   },
   "global_search": {
     "title": "ค้นหาทุกรายการ",

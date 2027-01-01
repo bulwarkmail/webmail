@@ -6464,7 +6464,18 @@
     "any_size": "Qualsevol mida",
     "larger_than_mb": "Més de {size} MB",
     "custom_size": "Mida personalitzada",
-    "name_or_address": "Nom o adreça"
+    "name_or_address": "Nom o adreça",
+    "older_than_days": "{count, plural, one {Més antic de # dia} other {Més antic de # dies}}",
+    "older_than_weeks": "{count, plural, one {Més antic de # setmana} other {Més antic de # setmanes}}",
+    "older_than_months": "{count, plural, one {Més antic de # mes} other {Més antic de # mesos}}",
+    "older_than_years": "{count, plural, one {Més antic de # any} other {Més antic de # anys}}",
+    "older_than_other": "Més antic de...",
+    "older_than_amount": "Número",
+    "older_than_unit": "Unitat",
+    "unit_days": "{count, plural, one {dia} other {dies}}",
+    "unit_weeks": "{count, plural, one {setmana} other {setmanes}}",
+    "unit_months": "{count, plural, one {mes} other {mesos}}",
+    "unit_years": "{count, plural, one {any} other {anys}}"
   },
   "welcome": {
     "title": "Us donem la benvinguda a la bústia",

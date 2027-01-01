@@ -6099,7 +6099,18 @@
     "any_size": "Libovolná velikost",
     "larger_than_mb": "Větší než {size} MB",
     "custom_size": "Vlastní velikost",
-    "name_or_address": "Jméno nebo adresa"
+    "name_or_address": "Jméno nebo adresa",
+    "older_than_days": "{count, plural, one {Starší než # den} few {Starší než # dny} other {Starší než # dní}}",
+    "older_than_weeks": "{count, plural, one {Starší než # týden} few {Starší než # týdny} other {Starší než # týdnů}}",
+    "older_than_months": "{count, plural, one {Starší než # měsíc} few {Starší než # měsíce} other {Starší než # měsíců}}",
+    "older_than_years": "{count, plural, one {Starší než # rok} few {Starší než # roky} other {Starší než # let}}",
+    "older_than_other": "Starší než...",
+    "older_than_amount": "Počet",
+    "older_than_unit": "Jednotka",
+    "unit_days": "{count, plural, one {den} few {dny} other {dní}}",
+    "unit_weeks": "{count, plural, one {týden} few {týdny} other {týdnů}}",
+    "unit_months": "{count, plural, one {měsíc} few {měsíce} other {měsíců}}",
+    "unit_years": "{count, plural, one {rok} few {roky} other {let}}"
   },
   "welcome": {
     "title": "Vítejte ve své poštovní schránce",

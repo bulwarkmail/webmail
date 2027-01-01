@@ -6102,7 +6102,18 @@
     "any_size": "Любой размер",
     "larger_than_mb": "Больше {size} МБ",
     "custom_size": "Свой размер",
-    "name_or_address": "Имя или адрес"
+    "name_or_address": "Имя или адрес",
+    "older_than_days": "{count, plural, one {Старше # дня} few {Старше # дней} many {Старше # дней} other {Старше # дней}}",
+    "older_than_weeks": "{count, plural, one {Старше # недели} few {Старше # недель} many {Старше # недель} other {Старше # недель}}",
+    "older_than_months": "{count, plural, one {Старше # месяца} few {Старше # месяцев} many {Старше # месяцев} other {Старше # месяцев}}",
+    "older_than_years": "{count, plural, one {Старше # года} few {Старше # лет} many {Старше # лет} other {Старше # лет}}",
+    "older_than_other": "Старше...",
+    "older_than_amount": "Число",
+    "older_than_unit": "Единица",
+    "unit_days": "{count, plural, one {день} few {дня} many {дней} other {дней}}",
+    "unit_weeks": "{count, plural, one {неделя} few {недели} many {недель} other {недель}}",
+    "unit_months": "{count, plural, one {месяц} few {месяца} many {месяцев} other {месяцев}}",
+    "unit_years": "{count, plural, one {год} few {года} many {лет} other {лет}}"
   },
   "welcome": {
     "title": "Добро пожаловать в ваш почтовый ящик",

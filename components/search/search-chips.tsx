@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { X } from "@/components/icons";
 import { cn } from "@/lib/cn";
-import { SearchFilters, sizeFilterBytes } from "@/lib/jmap/search-utils";
+import { SearchFilters, sanitizeOlderThan, sizeFilterBytes } from "@/lib/jmap/search-utils";
+import { olderThanLabelKey } from "./search-date-filter";
 
 interface SearchChipsProps {
   filters: SearchFilters;
@@ -42,11 +43,20 @@ export function SearchChips({
       value: filters.hasAttachment ? t("yes") : t("no"),
     });
   }
-  if (filters.dateAfter) {
-    chips.push({ key: "dateAfter", label: t("date_after"), value: filters.dateAfter });
-  }
-  if (filters.dateBefore) {
-    chips.push({ key: "dateBefore", label: t("date_before"), value: filters.dateBefore });
+  const olderThan = sanitizeOlderThan(filters.olderThan);
+  if (olderThan) {
+    chips.push({
+      key: "olderThan",
+      label: t(olderThanLabelKey(olderThan.unit), { count: olderThan.value }),
+      value: "",
+    });
+  } else {
+    if (filters.dateAfter) {
+      chips.push({ key: "dateAfter", label: t("date_after"), value: filters.dateAfter });
+    }
+    if (filters.dateBefore) {
+      chips.push({ key: "dateBefore", label: t("date_before"), value: filters.dateBefore });
+    }
   }
   if (filters.isUnread !== null) {
     chips.push({

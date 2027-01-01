@@ -1,5 +1,34 @@
-import { fromZonedDisplayDate, getBrowserTimeZone } from '@/lib/timezone-core';
+import { fromWallClock, fromZonedDisplayDate, getBrowserTimeZone, getWallClock } from '@/lib/timezone-core';
 import { wordStarts } from './word-starts';
+
+export const OLDER_THAN_UNITS = ["days", "weeks", "months", "years"] as const;
+export type OlderThanUnit = (typeof OLDER_THAN_UNITS)[number];
+
+/** Relative age filter: messages received before the start of the day this far back. */
+export interface OlderThanFilter {
+  value: number;
+  unit: OlderThanUnit;
+}
+
+export const OLDER_THAN_PRESETS = [
+  { key: "older_1m", value: 1, unit: "months" },
+  { key: "older_3m", value: 3, unit: "months" },
+  { key: "older_6m", value: 6, unit: "months" },
+] as const;
+
+export const MAX_OLDER_THAN_BY_UNIT: Record<OlderThanUnit, number> = {
+  days: 9999,
+  weeks: 9999,
+  months: 9999,
+  years: 999,
+};
+
+const OLDER_THAN_SHORTHAND_UNITS: Record<string, OlderThanUnit> = {
+  d: "days",
+  w: "weeks",
+  m: "months",
+  y: "years",
+};
 
 export interface SearchFilters {
   from: string;
@@ -9,6 +38,8 @@ export interface SearchFilters {
   hasAttachment: boolean | null;
   dateAfter: string;
   dateBefore: string;
+  /** Relative age bound, mutually exclusive with fixed dateAfter/dateBefore. */
+  olderThan: OlderThanFilter | null;
   isUnread: boolean | null;
   isStarred: boolean | null;
   /** Message size bounds in KB (RFC 8621 §4.4.1 minSize / maxSize); "" = unset. */
@@ -97,6 +128,7 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   hasAttachment: null,
   dateAfter: "",
   dateBefore: "",
+  olderThan: null,
   isUnread: null,
   isStarred: null,
   minSizeKb: "",
@@ -105,6 +137,26 @@ export const DEFAULT_SEARCH_FILTERS: SearchFilters = {
   pluginFilter: null,
   quick: null,
 };
+
+/** Validates an `olderThan` criterion and returns a plain-data copy, or null. */
+export function sanitizeOlderThan(value: unknown): OlderThanFilter | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { value: amount, unit } = value as { value?: unknown; unit?: unknown };
+  if (typeof unit !== "string" || !(OLDER_THAN_UNITS as readonly string[]).includes(unit)) return null;
+  const validUnit = unit as OlderThanUnit;
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1 || amount > MAX_OLDER_THAN_BY_UNIT[validUnit]) {
+    return null;
+  }
+  return { value: amount, unit: validUnit };
+}
+
+/** Parses Gmail-style shorthand such as `3m`, `10d`, `2w`, `1y` into an OlderThanFilter. */
+export function parseOlderThanShorthand(raw: string): OlderThanFilter | null {
+  const match = /^(\d+)([dwmy])$/i.exec(raw.trim());
+  if (!match) return null;
+  const unit = OLDER_THAN_SHORTHAND_UNITS[match[2].toLowerCase()];
+  return sanitizeOlderThan({ value: Number(match[1]), unit });
+}
 
 /** Settings can come from another client or an imported file. */
 export function sanitizeSavedSearches(value: unknown): Record<string, SavedSearch[]> {
@@ -122,9 +174,14 @@ export function sanitizeSavedSearches(value: unknown): Record<string, SavedSearc
         || !filters || typeof filters !== "object" || Array.isArray(filters) || filters.pluginFilter) continue;
       const criteria = Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
         const field = filters[key];
+        if (key === "olderThan") return [key, sanitizeOlderThan(field)];
         const valid = fallback === null ? typeof field === "boolean" : typeof field === typeof fallback;
         return [key, valid ? field : fallback];
       })) as SearchCriteria["filters"];
+      if (criteria.olderThan) {
+        criteria.dateAfter = "";
+        criteria.dateBefore = "";
+      }
       if (!query.trim() && isFilterEmpty(criteria)) continue;
       ids.add(id);
       searches.push({ id, name: name.trim(), query, mailboxId, filters: criteria });
@@ -206,6 +263,49 @@ export function startOfSearchDay(value: string, timeZone = getBrowserTimeZone())
 /** The last millisecond of a search day in `timeZone`, or null for no date. */
 export function endOfSearchDay(value: string, timeZone = getBrowserTimeZone()): Date | null {
   return searchInstant(value, "23:59:59.999", timeZone);
+}
+
+/**
+ * The start of the calendar day `olderThan` ago in `timeZone` as seen at `now`.
+ * A message counts as older when `receivedAt` is strictly before this instant.
+ * Months and years follow the calendar, clamping past the end of a shorter month
+ * (31 March minus 1 month is the last day of February).
+ */
+export function olderThanCutoff(
+  olderThan: OlderThanFilter | null | undefined,
+  timeZone = getBrowserTimeZone(),
+  now = new Date(),
+): Date | null {
+  const valid = sanitizeOlderThan(olderThan);
+  if (!valid || Number.isNaN(now.getTime())) return null;
+  const today = getWallClock(now, timeZone);
+  let targetYear: number;
+  let targetMonth = today.month;
+  let targetDay: number;
+
+  if (valid.unit === "days" || valid.unit === "weeks") {
+    const days = valid.unit === "weeks" ? valid.value * 7 : valid.value;
+    const shifted = new Date(Date.UTC(today.year, today.month - 1, today.day - days));
+    targetYear = shifted.getUTCFullYear();
+    targetMonth = shifted.getUTCMonth() + 1;
+    targetDay = shifted.getUTCDate();
+  } else if (valid.unit === "months") {
+    const totalMonths = today.year * 12 + (today.month - 1) - valid.value;
+    targetYear = Math.floor(totalMonths / 12);
+    targetMonth = ((totalMonths % 12) + 12) % 12 + 1;
+    const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+    targetDay = Math.min(today.day, lastDay);
+  } else {
+    targetYear = today.year - valid.value;
+    const lastDay = new Date(Date.UTC(targetYear, today.month, 0)).getUTCDate();
+    targetDay = Math.min(today.day, lastDay);
+  }
+
+  if (targetYear < 1) return null;
+  return fromWallClock(
+    { year: targetYear, month: targetMonth, day: targetDay, hour: 0, minute: 0, second: 0 },
+    timeZone,
+  );
 }
 
 /** The KB size field as a positive byte count, or null when unset/invalid. */
@@ -340,6 +440,7 @@ export function buildJMAPFilter(
   mailboxId?: string,
   tagIds: readonly string[] = [],
   timeZone?: string,
+  now?: Date,
 ): Record<string, unknown> {
   const conditions: Record<string, unknown>[] = [];
 
@@ -372,14 +473,19 @@ export function buildJMAPFilter(
     conditions.push({ hasAttachment: false });
   }
 
-  if (filters.dateAfter) {
-    const start = startOfSearchDay(filters.dateAfter, timeZone);
-    if (start) conditions.push({ after: start.toISOString() });
-  }
+  const olderCutoff = olderThanCutoff(filters.olderThan, timeZone, now);
+  if (olderCutoff) {
+    conditions.push({ before: olderCutoff.toISOString() });
+  } else {
+    if (filters.dateAfter) {
+      const start = startOfSearchDay(filters.dateAfter, timeZone);
+      if (start) conditions.push({ after: start.toISOString() });
+    }
 
-  if (filters.dateBefore) {
-    const end = endOfSearchDay(filters.dateBefore, timeZone);
-    if (end) conditions.push({ before: end.toISOString() });
+    if (filters.dateBefore) {
+      const end = endOfSearchDay(filters.dateBefore, timeZone);
+      if (end) conditions.push({ before: end.toISOString() });
+    }
   }
 
   if (filters.isUnread === true) {
@@ -453,6 +559,7 @@ export function isFilterEmpty(filters: SearchFilters): boolean {
     filters.hasAttachment === null &&
     !filters.dateAfter &&
     !filters.dateBefore &&
+    !sanitizeOlderThan(filters.olderThan) &&
     filters.isUnread === null &&
     filters.isStarred === null &&
     sizeFilterBytes(filters.minSizeKb) === null &&
@@ -472,6 +579,7 @@ export function activeFilterCount(filters: SearchFilters): number {
   if (filters.hasAttachment !== null) count++;
   if (filters.dateAfter) count++;
   if (filters.dateBefore) count++;
+  if (sanitizeOlderThan(filters.olderThan)) count++;
   if (filters.isUnread !== null) count++;
   if (filters.isStarred !== null) count++;
   if (sizeFilterBytes(filters.minSizeKb) !== null) count++;

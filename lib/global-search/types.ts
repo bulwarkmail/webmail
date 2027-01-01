@@ -97,6 +97,8 @@ export interface SearchAccount {
 export interface RemoteSearchOptions {
   limit: number;
   signal: AbortSignal;
+  /** Reference instant pinned when the search started, so pagination keeps the same relative cutoff. */
+  asOf?: Date;
 }
 
 export interface RemoteSearchResult {
