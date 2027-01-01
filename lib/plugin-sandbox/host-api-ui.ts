@@ -29,7 +29,7 @@ import { setSidePanel } from './side-panels';
 import { closeNotice, showNotice } from './notices';
 import { requestPanel } from './panel-requests';
 import { actedRecentlyOrSoon, opensFullScreen, UserActionRequiredError } from './user-actions';
-import { requestPageNavigation } from './page-navigation';
+import { requestPageClose, requestPageNavigation } from './page-navigation';
 import { requestCalendarView } from './calendar-navigation';
 import { requestOpenEmail } from './open-email';
 import { requestOpenEvent } from './open-event';
@@ -436,6 +436,8 @@ export const UI_METHODS: ApiMethods = {
   'ui.setPageBadge': { permission: 'ui:app-page', run: (plugin, args) => { setPluginPageBadge(plugin.id, args[0], args[1]); } },
   // Move the tab to one of the plugin's own pages (never anywhere else).
   'ui.openPage': { permission: 'ui:app-page', run: (plugin, args) => requestPageNavigation(plugin.id, args[0], args[1]) },
+  // Close this plugin's own page tab in the Tabs layout (no-op when not open or outside Tabs).
+  'ui.closePage': { permission: 'ui:app-page', run: (plugin, args) => { requestPageClose(plugin.id, args[0]); } },
   // A view of the calendar; the view's own permission is checked per call
   // (the task view: ui:tasks or tasks:read; the others: ui:calendar-action
   // or calendar:read).

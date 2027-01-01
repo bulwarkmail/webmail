@@ -5,7 +5,7 @@
 // the handler PluginPageNavigator sets; without one (nothing mounted yet)
 // the request resolves to false and the plugin can open a tab instead.
 
-import { findPage } from './pages';
+import { findPage, isRememberedOnly } from './pages';
 import { pluginPageHref } from '@/hooks/use-plugin-pages';
 import { latestHandler } from './latest-handler';
 
@@ -13,16 +13,20 @@ import { latestHandler } from './latest-handler';
 export const MAX_PAGE_PATH_LENGTH = 2000;
 
 export type PageNavigationHandler = (href: string) => void;
+export type PageCloseHandler = (pluginId: string, pageId: string) => void;
 
 // The Pro shell opens a tab where the router would leave the page, so it answers while it
 // is up, whichever of the two came first.
 const handlers = latestHandler<PageNavigationHandler>();
 const routers = latestHandler<PageNavigationHandler>();
+const closeHandlers = latestHandler<PageCloseHandler>();
 const current = () => handlers.current() ?? routers.current();
 
 export const onPageNavigation = handlers.add;
 /** The app's router, for when nothing above takes the page. */
 export const onRouterNavigation = routers.add;
+/** The Tabs layout shell closes one of a plugin's own page tabs while it is up. */
+export const onPageClose = closeHandlers.add;
 
 /**
  * The in-app href of a plugin's page and a path below it, each segment
@@ -44,6 +48,22 @@ export function pagePathHref(pluginId: string, pageId: unknown, path: unknown): 
 /** Checks the request and moves the tab: true when it went, false when nothing could take it. */
 export function requestPageNavigation(pluginId: string, pageId: unknown, path: unknown): boolean {
   return navigateInApp(pagePathHref(pluginId, pageId, path));
+}
+
+/**
+ * Checks that `pageId` is a page this plugin registered itself via setPages,
+ * then asks the Tabs layout to close that page's tab if it is open. Always
+ * returns void so a plugin cannot tell whether the tab was open or whether
+ * the Tabs layout is active.
+ */
+export function requestPageClose(pluginId: string, pageId: unknown): void {
+  if (typeof pageId !== 'string' || !pageId) {
+    throw new Error('ui.closePage: pageId must be a non-empty string');
+  }
+  if (isRememberedOnly(pluginId) || !findPage(pluginId, pageId)) {
+    throw new Error(`ui.closePage: "${pageId.slice(0, 64)}" is not a page of this plugin`);
+  }
+  closeHandlers.current()?.(pluginId, pageId);
 }
 
 /** Whether something can move the tab now (the router is mounted). */
@@ -70,4 +90,4 @@ export function goInApp(routerHref: string, fullHref: string): void {
 }
 
 /** Test helper. */
-export const resetPageNavigation = () => { handlers.clear(); routers.clear(); };
+export const resetPageNavigation = () => { handlers.clear(); routers.clear(); closeHandlers.clear(); };

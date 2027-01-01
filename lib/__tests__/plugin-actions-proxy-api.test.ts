@@ -15,9 +15,9 @@ vi.mock('../plugin-sandbox/registry', async (orig) => ({
 import { dispatchApiCall } from '../plugin-sandbox/host-api';
 import { actionsFor, resetActions, runAction, checkActions } from '../plugin-sandbox/actions';
 import { dayLabelsByDate, resetDayLabels } from '../plugin-sandbox/day-labels';
-import { allPages, resetPages } from '../plugin-sandbox/pages';
+import { allPages, resetPages, showRememberedPages } from '../plugin-sandbox/pages';
 import { onPanelRequest, resetPanelRequests } from '../plugin-sandbox/panel-requests';
-import { onPageNavigation, resetPageNavigation } from '../plugin-sandbox/page-navigation';
+import { onPageClose, onPageNavigation, resetPageNavigation } from '../plugin-sandbox/page-navigation';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import type { StreamSink } from '../plugin-sandbox/proxy-client';
@@ -234,6 +234,55 @@ describe('day labels and pages', () => {
 
     it('answers false while nothing can move the tab', async () => {
       await expect(dispatchApiCall(paged, 'ui.openPage', ['files'])).resolves.toBe(false);
+    });
+  });
+
+  describe('ui.closePage', () => {
+    const paged = plugin({ permissions: ['ui:app-page'] });
+    const closed: Array<[string, string]> = [];
+    beforeEach(async () => {
+      resetPageNavigation();
+      closed.length = 0;
+      await dispatchApiCall(paged, 'ui.setPages', [[{ id: 'loader', title: 'Loader' }]]);
+    });
+
+    it('closes the plugin\'s own page tab and always resolves to undefined', async () => {
+      onPageClose((pluginId, pageId) => { closed.push([pluginId, pageId]); });
+      await expect(dispatchApiCall(paged, 'ui.closePage', ['loader'])).resolves.toBeUndefined();
+      expect(closed).toEqual([['p1', 'loader']]);
+    });
+
+    it('does nothing and resolves to undefined when no Tabs layout handler is active', async () => {
+      await expect(dispatchApiCall(paged, 'ui.closePage', ['loader'])).resolves.toBeUndefined();
+      expect(closed).toEqual([]);
+    });
+
+    it('needs ui:app-page and refuses pages the plugin did not register itself', async () => {
+      onPageClose((pluginId, pageId) => { closed.push([pluginId, pageId]); });
+      await expect(dispatchApiCall(plugin(), 'ui.closePage', ['loader'])).rejects.toThrow(/lacks permission/);
+      await expect(dispatchApiCall(plugin({ id: 'p2', permissions: ['ui:app-page'] }), 'ui.closePage', ['loader']))
+        .rejects.toThrow(/not a page of this plugin/);
+      await expect(dispatchApiCall(paged, 'ui.closePage', ['other'])).rejects.toThrow(/not a page of this plugin/);
+      // Remembered pages from an earlier session are not yet registered by this plugin instance.
+      showRememberedPages('p3', 'P3', [{ id: 'stale', title: 'Stale' }]);
+      await expect(dispatchApiCall(plugin({ id: 'p3', permissions: ['ui:app-page'] }), 'ui.closePage', ['stale']))
+        .rejects.toThrow(/not a page of this plugin/);
+      // After unregistering its page via setPages([]), closePage refuses the old id.
+      await dispatchApiCall(paged, 'ui.setPages', [[]]);
+      await expect(dispatchApiCall(paged, 'ui.closePage', ['loader'])).rejects.toThrow(/not a page of this plugin/);
+      expect(closed).toEqual([]);
+    });
+
+    it('refuses invalid or hostile pageId arguments without calling toString', async () => {
+      onPageClose((pluginId, pageId) => { closed.push([pluginId, pageId]); });
+      const throwing = { toString() { throw new Error('boom'); } };
+      for (const bad of [undefined, null, '', 42, {}, [], throwing]) {
+        await expect(dispatchApiCall(paged, 'ui.closePage', [bad])).rejects.toThrow(/non-empty string/);
+      }
+      for (const proto of ['__proto__', 'constructor', 'toString', 'x'.repeat(200)]) {
+        await expect(dispatchApiCall(paged, 'ui.closePage', [proto])).rejects.toThrow(/not a page of this plugin/);
+      }
+      expect(closed).toEqual([]);
     });
   });
 
