@@ -3,6 +3,7 @@
 // (the view types below are type-only).
 
 import type { EmailSummary } from '../../plugin-types';
+import type { OlderThanFilter } from '../../jmap/search-utils';
 
 /** Flags this area adds to api.host.features (missing on older webmails: read them as `=== true`). */
 export interface AreaHostFeaturesL {
@@ -39,6 +40,8 @@ export interface MailQueryOptions {
   after?: string;
   /** Received before this instant. */
   before?: string;
+  /** Relative age bound (received before the start of the day this far back in the user's time zone). Cannot be combined with `after` or `before`. */
+  olderThan?: OlderThanFilter;
   hasAttachment?: boolean;
   /** true: unread only; false: read only. */
   unread?: boolean;
@@ -89,6 +92,8 @@ export interface MailListSearch {
   /** Dates as the user picked them, YYYY-MM-DD. */
   after?: string;
   before?: string;
+  /** Relative age filter as the user picked it (e.g. 3 months). */
+  olderThan?: OlderThanFilter;
   unread?: boolean;
   starred?: boolean;
   hasAttachment?: boolean;

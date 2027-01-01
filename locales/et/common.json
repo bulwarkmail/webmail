@@ -6452,7 +6452,18 @@
     "any_size": "Iga suurus",
     "larger_than_mb": "Suurem kui {size} MB",
     "custom_size": "Kohandatud suurus",
-    "name_or_address": "Nimi või aadress"
+    "name_or_address": "Nimi või aadress",
+    "older_than_days": "{count, plural, one {Vanem kui # päev} other {Vanem kui # päeva}}",
+    "older_than_weeks": "{count, plural, one {Vanem kui # nädal} other {Vanem kui # nädalat}}",
+    "older_than_months": "{count, plural, one {Vanem kui # kuu} other {Vanem kui # kuud}}",
+    "older_than_years": "{count, plural, one {Vanem kui # aasta} other {Vanem kui # aastat}}",
+    "older_than_other": "Vanem kui...",
+    "older_than_amount": "Arv",
+    "older_than_unit": "Ühik",
+    "unit_days": "{count, plural, one {päev} other {päeva}}",
+    "unit_weeks": "{count, plural, one {nädal} other {nädalat}}",
+    "unit_months": "{count, plural, one {kuu} other {kuud}}",
+    "unit_years": "{count, plural, one {aasta} other {aastat}}"
   },
   "welcome": {
     "title": "Tere tulemast sinu postkasti",

@@ -118,6 +118,25 @@ describe('api.email.query', () => {
     await expect(query({ after: 'last week' })).rejects.toThrow(/after must be a date/);
   });
 
+  it('filters by relative olderThan and refuses bad values or mixing with after/before', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-03-31T12:00:00Z'));
+      const { useSettingsStore } = await import('@/stores/settings-store');
+      useSettingsStore.setState({ timeZone: 'UTC' } as never);
+      await query({ olderThan: { value: 1, unit: 'months' } });
+      expect(asked().filter).toEqual({ before: '2026-02-28T00:00:00.000Z' });
+      await expect(query({ olderThan: { value: 3, unit: 'months' }, before: '2026-01-01' }))
+        .rejects.toThrow(/olderThan cannot be combined with after or before/);
+      await expect(query({ olderThan: { value: 0, unit: 'months' } }))
+        .rejects.toThrow(/olderThan\.value/);
+      await expect(query({ olderThan: { value: 3, unit: 'centuries' } }))
+        .rejects.toThrow(/olderThan\.unit/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('filters by a tag or another keyword', async () => {
     await query({ keyword: '$label:work' });
     expect(asked().filter).toEqual({ hasKeyword: '$label:work' });

@@ -6455,7 +6455,18 @@
     "any_size": "Orice dimensiune",
     "larger_than_mb": "Mai mare de {size} MB",
     "custom_size": "Dimensiune personalizată",
-    "name_or_address": "Nume sau adresă"
+    "name_or_address": "Nume sau adresă",
+    "older_than_days": "{count, plural, one {Mai vechi de # zi} few {Mai vechi de # zile} other {Mai vechi de # de zile}}",
+    "older_than_weeks": "{count, plural, one {Mai vechi de # săptămână} few {Mai vechi de # săptămâni} other {Mai vechi de # de săptămâni}}",
+    "older_than_months": "{count, plural, one {Mai vechi de # lună} few {Mai vechi de # luni} other {Mai vechi de # de luni}}",
+    "older_than_years": "{count, plural, one {Mai vechi de # an} few {Mai vechi de # ani} other {Mai vechi de # de ani}}",
+    "older_than_other": "Mai vechi de...",
+    "older_than_amount": "Număr",
+    "older_than_unit": "Unitate",
+    "unit_days": "{count, plural, one {zi} few {zile} other {de zile}}",
+    "unit_weeks": "{count, plural, one {săptămână} few {săptămâni} other {de săptămâni}}",
+    "unit_months": "{count, plural, one {lună} few {luni} other {de luni}}",
+    "unit_years": "{count, plural, one {an} few {ani} other {de ani}}"
   },
   "welcome": {
     "title": "Bine ați venit în căsuța dvs. poștală",

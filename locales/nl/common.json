@@ -6090,7 +6090,18 @@
     "any_size": "Elke grootte",
     "larger_than_mb": "Groter dan {size} MB",
     "custom_size": "Aangepaste grootte",
-    "name_or_address": "Naam of adres"
+    "name_or_address": "Naam of adres",
+    "older_than_days": "{count, plural, one {Ouder dan # dag} other {Ouder dan # dagen}}",
+    "older_than_weeks": "{count, plural, one {Ouder dan # week} other {Ouder dan # weken}}",
+    "older_than_months": "{count, plural, one {Ouder dan # maand} other {Ouder dan # maanden}}",
+    "older_than_years": "{count, plural, one {Ouder dan # jaar} other {Ouder dan # jaar}}",
+    "older_than_other": "Ouder dan...",
+    "older_than_amount": "Aantal",
+    "older_than_unit": "Eenheid",
+    "unit_days": "{count, plural, one {dag} other {dagen}}",
+    "unit_weeks": "{count, plural, one {week} other {weken}}",
+    "unit_months": "{count, plural, one {maand} other {maanden}}",
+    "unit_years": "{count, plural, one {jaar} other {jaar}}"
   },
   "welcome": {
     "title": "Welkom bij uw mailbox",

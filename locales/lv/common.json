@@ -6089,7 +6089,18 @@
     "any_size": "Jebkurš izmērs",
     "larger_than_mb": "Lielāks par {size} MB",
     "custom_size": "Pielāgots izmērs",
-    "name_or_address": "Vārds vai adrese"
+    "name_or_address": "Vārds vai adrese",
+    "older_than_days": "{count, plural, zero {Vecākas par # dienām} one {Vecākas par # dienu} other {Vecākas par # dienām}}",
+    "older_than_weeks": "{count, plural, zero {Vecākas par # nedēļām} one {Vecākas par # nedēļu} other {Vecākas par # nedēļām}}",
+    "older_than_months": "{count, plural, zero {Vecākas par # mēnešiem} one {Vecākas par # mēnesi} other {Vecākas par # mēnešiem}}",
+    "older_than_years": "{count, plural, zero {Vecākas par # gadiem} one {Vecākas par # gadu} other {Vecākas par # gadiem}}",
+    "older_than_other": "Vecākas par...",
+    "older_than_amount": "Skaits",
+    "older_than_unit": "Vienība",
+    "unit_days": "{count, plural, zero {dienu} one {diena} other {dienas}}",
+    "unit_weeks": "{count, plural, zero {nedēļu} one {nedēļa} other {nedēļas}}",
+    "unit_months": "{count, plural, zero {mēnešu} one {mēnesis} other {mēneši}}",
+    "unit_years": "{count, plural, zero {gadu} one {gads} other {gadi}}"
   },
   "welcome": {
     "title": "Laipni lūdzam jūsu pastkastē",

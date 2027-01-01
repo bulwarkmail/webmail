@@ -2,13 +2,31 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { format, subDays } from "date-fns";
 import { Check, Mail, MailOpen, Paperclip, RotateCcw, Star, Tag } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
-import { activeFilterCount, type SearchFilters } from "@/lib/jmap/search-utils";
+import {
+  MAX_OLDER_THAN_BY_UNIT,
+  OLDER_THAN_PRESETS,
+  OLDER_THAN_UNITS,
+  activeFilterCount,
+  type OlderThanUnit,
+  type SearchFilters,
+} from "@/lib/jmap/search-utils";
 import { cn } from "@/lib/cn";
+import {
+  DATE_PRESETS,
+  datePresetOf,
+  daysAgo,
+  olderThanLabelKey,
+  olderThanUnitKey,
+  parseOlderThanInput,
+  sameOlderThan,
+  type DateFilterMode,
+} from "./search-date-filter";
+
+export { daysAgo };
 
 /** How a change runs the search: straight away, or after typing pauses. */
 export type FilterChangeMode = "now" | "debounced";
@@ -28,30 +46,10 @@ interface SearchFilterPanelProps {
   footerStart?: ReactNode;
 }
 
-const DATE_PRESETS = [
-  { key: "past_week", days: 7 },
-  { key: "past_month", days: 30 },
-  { key: "past_year", days: 365 },
-] as const;
-
 const SIZE_PRESETS_MB = [1, 5, 10, 25] as const;
 
 export const SELECT_CLASS =
   "w-full h-8 text-sm rounded-md border border-input bg-background px-2 text-foreground focus:outline-hidden";
-
-/** `days` before today as the yyyy-mm-dd a date input holds, in local time. */
-export function daysAgo(days: number, now = new Date()): string {
-  return format(subDays(now, days), "yyyy-MM-dd");
-}
-
-function datePresetOf(filters: SearchFilters): string {
-  if (!filters.dateAfter && !filters.dateBefore) return "any";
-  if (!filters.dateBefore) {
-    const preset = DATE_PRESETS.find((p) => daysAgo(p.days) === filters.dateAfter);
-    if (preset) return preset.key;
-  }
-  return "custom";
-}
 
 function sizePresetOf(filters: SearchFilters): string {
   if (!filters.minSizeKb && !filters.maxSizeKb) return "any";
@@ -72,12 +70,29 @@ function sizePresetOf(filters: SearchFilters): string {
 export function SearchFilterPanel({ filters, onChange, query, onQueryChange, onClearAll, onDone, folderSelect, footerStart }: SearchFilterPanelProps) {
   const t = useTranslations("advanced_search");
   const id = useId();
-  // "Custom" with nothing typed yet has no value to tell it from "Any".
-  const [customDate, setCustomDate] = useState(false);
+  // "Custom" / "Older than..." with nothing typed yet has no value to tell it from "Any".
+  const [dateMode, setDateMode] = useState<DateFilterMode>(null);
+  const [olderAmount, setOlderAmount] = useState(() => (filters.olderThan ? String(filters.olderThan.value) : ""));
+  const [olderUnit, setOlderUnit] = useState<OlderThanUnit>(() => filters.olderThan?.unit ?? "months");
+  const [prevPropOlder, setPrevPropOlder] = useState(filters.olderThan);
   const [customSize, setCustomSize] = useState(false);
-  const datePreset = customDate ? "custom" : datePresetOf(filters);
+
+  if (!sameOlderThan(filters.olderThan, prevPropOlder)) {
+    setPrevPropOlder(filters.olderThan);
+    if (filters.olderThan) {
+      setOlderAmount(String(filters.olderThan.value));
+      setOlderUnit(filters.olderThan.unit);
+      if (dateMode !== "older_custom") setDateMode(null);
+    } else if (dateMode !== "custom" && !(dateMode === "older_custom" && !parseOlderThanInput(olderAmount, olderUnit))) {
+      setOlderAmount("");
+      setDateMode(null);
+    }
+  }
+
+  const datePreset = dateMode ?? datePresetOf(filters);
   const sizePreset = customSize ? "custom" : sizePresetOf(filters);
   const count = activeFilterCount(filters);
+  const parsedAmount = parseOlderThanInput(olderAmount, olderUnit)?.value ?? 2;
 
   const row = (key: string, label: string, field: ReactNode) => (
     <>
@@ -161,10 +176,46 @@ export function SearchFilterPanel({ filters, onChange, query, onQueryChange, onC
             value={datePreset}
             onChange={(e) => {
               const key = e.target.value;
-              setCustomDate(key === "custom");
-              if (key === "custom") return;
+              if (key === "custom") {
+                setDateMode("custom");
+                if (filters.olderThan) {
+                  setOlderAmount("");
+                  onChange({ olderThan: null }, "now");
+                }
+                return;
+              }
+              if (key === "older_custom") {
+                setDateMode("older_custom");
+                if (filters.olderThan) {
+                  setOlderAmount(String(filters.olderThan.value));
+                  setOlderUnit(filters.olderThan.unit);
+                } else {
+                  setOlderAmount("");
+                }
+                if (filters.dateAfter || filters.dateBefore) {
+                  onChange({ dateAfter: "", dateBefore: "" }, "now");
+                }
+                return;
+              }
+              setDateMode(null);
+              const olderPreset = OLDER_THAN_PRESETS.find((p) => p.key === key);
+              if (olderPreset) {
+                const next = { value: olderPreset.value, unit: olderPreset.unit };
+                setOlderAmount(String(next.value));
+                setOlderUnit(next.unit);
+                onChange({ dateAfter: "", dateBefore: "", olderThan: next }, "now");
+                return;
+              }
               const preset = DATE_PRESETS.find((p) => p.key === key);
-              onChange({ dateAfter: preset ? daysAgo(preset.days) : "", dateBefore: "" }, "now");
+              const patch: Partial<SearchFilters> = {
+                dateAfter: preset ? daysAgo(preset.days) : "",
+                dateBefore: "",
+                ...(filters.olderThan ? { olderThan: null } : {}),
+              };
+              if (filters.olderThan) {
+                setOlderAmount("");
+              }
+              onChange(patch, "now");
             }}
             className={SELECT_CLASS}
           >
@@ -172,16 +223,70 @@ export function SearchFilterPanel({ filters, onChange, query, onQueryChange, onC
             {DATE_PRESETS.map((p) => (
               <option key={p.key} value={p.key}>{t(p.key)}</option>
             ))}
+            {OLDER_THAN_PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>{t(olderThanLabelKey(p.unit), { count: p.value })}</option>
+            ))}
+            <option value="older_custom">{t("older_than_other")}</option>
             <option value="custom">{t("custom_range")}</option>
           </select>
         ))}
+        {datePreset === "older_custom" && (
+          <div className="col-start-2 grid grid-cols-[minmax(0,5rem)_minmax(0,1fr)] gap-2">
+            <Input
+              type="number"
+              min={1}
+              max={MAX_OLDER_THAN_BY_UNIT[olderUnit]}
+              inputMode="numeric"
+              aria-label={t("older_than_amount")}
+              placeholder="3"
+              value={olderAmount}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setOlderAmount(raw);
+                const next = parseOlderThanInput(raw, olderUnit);
+                if (!sameOlderThan(next, filters.olderThan)) {
+                  onChange(
+                    next ? { dateAfter: "", dateBefore: "", olderThan: next } : { olderThan: null },
+                    "debounced",
+                  );
+                }
+              }}
+              className="h-8 text-sm"
+              data-testid="advanced-search-older-than-value"
+            />
+            <select
+              aria-label={t("older_than_unit")}
+              value={olderUnit}
+              onChange={(e) => {
+                const nextUnit = e.target.value as OlderThanUnit;
+                setOlderUnit(nextUnit);
+                const trimmed = olderAmount.trim();
+                let nextRaw = olderAmount;
+                if (/^\d+$/.test(trimmed) && Number(trimmed) > MAX_OLDER_THAN_BY_UNIT[nextUnit]) {
+                  nextRaw = String(MAX_OLDER_THAN_BY_UNIT[nextUnit]);
+                  setOlderAmount(nextRaw);
+                }
+                const next = parseOlderThanInput(nextRaw, nextUnit);
+                if (next) {
+                  onChange({ dateAfter: "", dateBefore: "", olderThan: next }, "now");
+                }
+              }}
+              className={SELECT_CLASS}
+              data-testid="advanced-search-older-than-unit"
+            >
+              {OLDER_THAN_UNITS.map((u) => (
+                <option key={u} value={u}>{t(olderThanUnitKey(u), { count: parsedAmount })}</option>
+              ))}
+            </select>
+          </div>
+        )}
         {datePreset === "custom" && (
           <div className="col-start-2 grid grid-cols-2 gap-2">
             <DateField
               aria-label={t("date_after")}
               title={t("date_after")}
               value={filters.dateAfter}
-              onChange={(dateAfter) => onChange({ dateAfter }, "now")}
+              onChange={(dateAfter) => onChange(filters.olderThan ? { dateAfter, olderThan: null } : { dateAfter }, "now")}
               className="h-8 min-w-0"
               inputClassName="px-2 py-1"
             />
@@ -189,7 +294,7 @@ export function SearchFilterPanel({ filters, onChange, query, onQueryChange, onC
               aria-label={t("date_before")}
               title={t("date_before")}
               value={filters.dateBefore}
-              onChange={(dateBefore) => onChange({ dateBefore }, "now")}
+              onChange={(dateBefore) => onChange(filters.olderThan ? { dateBefore, olderThan: null } : { dateBefore }, "now")}
               className="h-8 min-w-0"
               inputClassName="px-2 py-1"
             />
@@ -256,7 +361,8 @@ export function SearchFilterPanel({ filters, onChange, query, onQueryChange, onC
             variant="ghost"
             size="sm"
             onClick={() => {
-              setCustomDate(false);
+              setDateMode(null);
+              setOlderAmount("");
               setCustomSize(false);
               onClearAll();
             }}
