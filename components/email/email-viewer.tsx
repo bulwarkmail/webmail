@@ -142,7 +142,7 @@ import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { useThemeStore } from "@/stores/theme-store";
 
 import { NotesAfter, NotesSummaryLine, TeamNoteArea, TeamNotesProvider } from "@/components/team-mailboxes/team-conversation";
-import { ConversationFolderProvider } from "./conversation-message-chips";
+import { ConversationFolderContext, useMixedFolders } from "./conversation-message-chips";
 import { requestNoteField, useTeamOf, useTeamState } from "@/components/team-mailboxes/use-team";
 import { TeamAssigneeLine, useTeamActions } from "@/components/team-mailboxes/team-actions";
 
@@ -549,6 +549,7 @@ export function EmailViewer({
   const bottomBarRef = useBottomControls(isMobile && !mvMobileViewer);
   // The open conversation around the open message, split at it.
   const mvOpenIndex = conversationViewer && mvConversation && email ? mvConversation.findIndex((e) => e.id === email.id) : -1;
+  const mixedFolders = useMixedFolders(mvOpenIndex >= 0 ? mvConversation : undefined);
   const mvBefore = mvOpenIndex > 0 ? mvConversation!.slice(0, mvOpenIndex) : [];
   const mvAfter = mvOpenIndex >= 0 ? mvConversation!.slice(mvOpenIndex + 1) : [];
   const mvConversationIds = mvOpenIndex >= 0 ? mvConversation!.map((e) => e.id).join(',') : '';
@@ -1574,11 +1575,12 @@ export function EmailViewer({
     : null;
   // `top` is the row above the message row; by default the one holding only
   // the panel button (none without a panel or on a phone).
-  // In the same provider as the loaded reader below, so React keeps the row
+  // In the same providers as the loaded reader below, so React keeps the row
   // (and the side panel's frame) from no message to a message and back.
   const shell = (content: React.ReactNode, top: React.ReactNode = toggleOnlyToolbar) => (
     <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={null} messages={teamMessages}>
+    <ConversationFolderContext.Provider value={null}>
     <div
       ref={setViewerRootEl}
       className={cn("flex-1 flex flex-col h-full bg-background overflow-hidden relative", className)}
@@ -1594,6 +1596,7 @@ export function EmailViewer({
         {null}
       </div>
     </div>
+    </ConversationFolderContext.Provider>
     </TeamNotesProvider>
     </SourceViewContext.Provider>
   );
@@ -1757,7 +1760,7 @@ export function EmailViewer({
   return (
     <SourceViewContext.Provider value={sourceView}>
     <TeamNotesProvider email={email} messages={teamMessages}>
-    <ConversationFolderProvider emails={mvOpenIndex >= 0 ? mvConversation : undefined}>
+    <ConversationFolderContext.Provider value={mixedFolders}>
     <div
       ref={setViewerRootEl}
       data-tour="email-viewer"
@@ -2428,7 +2431,7 @@ export function EmailViewer({
     </>
     </div>
     </div>
-    </ConversationFolderProvider>
+    </ConversationFolderContext.Provider>
     </TeamNotesProvider>
     </SourceViewContext.Provider>
   );

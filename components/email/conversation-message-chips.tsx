@@ -22,7 +22,7 @@ import { TAG_GROUP_CLASS, TagBadge } from "./tag-badge";
 type FolderEmail = Pick<Email, "mailboxIds" | "sourceClientAccountId" | "sourceAccountId">;
 
 /** Whether the conversation on screen spans different folders (null outside a provider). */
-const ConversationFolderContext = createContext<boolean | null>(null);
+export const ConversationFolderContext = createContext<boolean | null>(null);
 const EMPTY: string[] = [];
 
 function foldersFor(state: EmailStore, email: FolderEmail): Mailbox[] {
@@ -47,14 +47,18 @@ function sameFolderSet(state: EmailStore, a: FolderEmail, b: FolderEmail): boole
   return ia.length === ib.length && ia.every((id) => ib.includes(id));
 }
 
-/** Provides once per conversation whether its messages live in different folders. */
-export function ConversationFolderProvider({ emails, children }: { emails?: readonly FolderEmail[]; children: ReactNode }) {
+/** Whether a conversation's messages live in different folders, worked out once for all of them. */
+export function useMixedFolders(emails: readonly FolderEmail[] | undefined): boolean | null {
   useAuthStore(useShallow((s) => [s.activeAccountId, s.connectedAccountsRevision]));
   const mixed = useEmailStore((state) => {
     if (!emails || emails.length < 2 || removalFolder(state)) return false;
     return emails.some((email, i) => i > 0 && !sameFolderSet(state, emails[0], email));
   });
-  return <ConversationFolderContext.Provider value={emails ? mixed : null}>{children}</ConversationFolderContext.Provider>;
+  return emails ? mixed : null;
+}
+
+export function ConversationFolderProvider({ emails, children }: { emails: readonly FolderEmail[]; children: ReactNode }) {
+  return <ConversationFolderContext.Provider value={useMixedFolders(emails)}>{children}</ConversationFolderContext.Provider>;
 }
 
 const MessageTagChips = memo(function MessageTagChips({ email, tagIds }: { email: FolderEmail; tagIds: string[] }) {
