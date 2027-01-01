@@ -31,6 +31,8 @@ const UNSTAMPED_BLOB_KEYS = new Set<string>([
   'deletedSubscriptionIds',
   // Stamped per entry inside (lib/plugin-sync.ts).
   'pluginSync',
+  // Stamped per pair inside (lib/contacts/not-duplicates.ts).
+  'dismissedContactDuplicates',
 ]);
 
 export function isStampedBlobKey(key: string): boolean {

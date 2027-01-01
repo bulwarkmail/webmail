@@ -19,6 +19,7 @@ import { ACCESSIBILITY_DEFAULTS, type AccessibilitySettings, type FontSize } fro
 import { DEFAULT_SUB_ADDRESS_DELIMITER } from '@/lib/sub-addressing';
 import type { SavedSearch } from '@/lib/jmap/search-utils';
 import type { CustomFolders } from '@/lib/custom-unified';
+import type { DismissedDuplicatesByLogin } from '@/lib/contacts/not-duplicates';
 import { DEFAULT_KEYWORDS, DEV_KEYWORDS, type KeywordDefinition } from './settings-keywords';
 
 // The settings: their types, the state shape and the built-in defaults.
@@ -150,7 +151,7 @@ export const DEVICE_LOCAL_SETTING_KEYS = new Set<string>([
  * Maps keyed by account id. Every account's server copy carries one, and a
  * server load takes only the loading account's entry.
  */
-export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'birthdayAddressBooks', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames']);
+export const PER_ACCOUNT_MAP_KEYS = new Set<string>(['preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities', 'customUnifiedFolders', 'allMailFolderIds', 'hiddenSharedMailAccounts', 'sharedMailAccountOrder', 'unifiedExcludedSharedAccounts', 'calendarVisibility', 'birthdayAddressBooks', 'savedSearches', 'favoriteFolders', 'favoriteFolderNames', 'dismissedContactDuplicates']);
 
 /** A map of plugin id → boolean, whatever came in (sync, import, storage). */
 export function booleanRecord(value: unknown): Record<string, boolean> {
@@ -554,6 +555,8 @@ export interface SettingsState extends AccessibilitySettings {
   folderIcons: Record<string, string>; // mailboxId -> icon name
   folderCountModes: Record<string, FolderCountMode>; // mailboxId -> counter override (#982)
   savedSearches: Record<string, SavedSearch[]>; // AccountEntry.id -> saved searches
+  // Pairs of contacts the user marked "Not a duplicate" (#2654), per login.
+  dismissedContactDuplicates: DismissedDuplicatesByLogin;
   // Favourite folders at the top of the folder list, keyed by AccountEntry.id
   // -> the folders' sidebar ids in display order (#1965).
   favoriteFolders: Record<string, string[]>;
@@ -959,6 +962,7 @@ export const DEFAULT_SETTINGS = {
   hiddenSharedMailAccounts: {} as Record<string, string[]>,
   sharedMailAccountOrder: {} as Record<string, string[]>,
   savedSearches: {} as Record<string, SavedSearch[]>,
+  dismissedContactDuplicates: {} as DismissedDuplicatesByLogin,
   unifiedExcludedSharedAccounts: {} as Record<string, string[]>,
 
   // Folders

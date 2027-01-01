@@ -85,11 +85,17 @@ type CardsLoadResult =
   | { ok: true; contacts: ContactCard[]; startedAt: number }
   | { ok: false; error: unknown; startedAt: number };
 
+/** Whether the last `loadCards` for each client came from the device's offline copy rather than the server. */
+const cardsFromDevice = new WeakMap<IJMAPClient, boolean>();
+
 /** Every contact of a login. With photos that is hundreds of MB, so nobody asks for it beside a load that is running. */
 const loadCards = sharedLoad(async (client: IJMAPClient, options: { background?: boolean }): Promise<CardsLoadResult> => {
   const startedAt = ++contactOrderSeq;
+  const offlineBefore = Boolean(client.isOfflineOnly?.() || isLoginOffline(client));
   try {
-    return { ok: true, contacts: await client.getAllContacts({ ...options, batch: true }), startedAt };
+    const contacts = await client.getAllContacts({ ...options, batch: true });
+    cardsFromDevice.set(client, offlineBefore || Boolean(client.isOfflineOnly?.() || client.answeredFromDevice?.() || isLoginOffline(client)));
+    return { ok: true, contacts, startedAt };
   } catch (error) {
     return { ok: false, error, startedAt };
   }
@@ -159,6 +165,14 @@ export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
   if (!client) return false;
   const open = openAccounts(client);
   return !open.has(EVERY) && !open.has('');
+}
+
+/** Whether every contact account of `client` answered from the server in full in this epoch (no failed account, no offline copy). */
+export function hasAllServerContacts(client: IJMAPClient | null): boolean {
+  if (!client || client.isOfflineOnly?.() || isLoginOffline(client)) return false;
+  if (client.supportsContacts && !client.supportsContacts()) return false;
+  if (cardsFromDevice.get(client) !== false) return false;
+  return openAccounts(client).size === 0;
 }
 
 /** The server of this login can't be reached; another login's may be. */
