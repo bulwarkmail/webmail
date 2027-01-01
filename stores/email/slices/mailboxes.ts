@@ -20,7 +20,7 @@ import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/delete
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { isClientOnScreen, listRowSource, loginClient, loginOfChange, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { dropSourceMailboxSnapshots, isClientOnScreen, listRowSource, loginClient, loginOfChange, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -243,7 +243,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // fetch that finished while this one was in flight.
         set((state) => ({
           accountMailboxes: {
-            ...state.accountMailboxes,
+            ...(hasOwnLogin ? dropSourceMailboxSnapshots(state.accountMailboxes, accountId) : state.accountMailboxes),
             [accountId]: mailboxes,
             ...(clientAccountId ? { [sourceMailboxesKey(clientAccountId, accountId)]: mailboxes } : {}),
           },
@@ -356,7 +356,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           // the folder's behind it.
           const folderGone = !isInitialLoad && !!currentSelectedMailbox && nextSelected !== currentSelectedMailbox && !get().selectedKeyword;
           set((state) => ({
-            mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch,
+            mailboxes,
+            accountMailboxes: dropSourceMailboxSnapshots(state.accountMailboxes, useAuthStore.getState().activeAccountId),
+            selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch,
             ...(folderGone ? withoutGoneFolder(state) : {}),
           }));
           turn.wrote();
@@ -494,12 +496,12 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         set((s) => ({
           // It can be the active login by now.
           ...(targetLoginId === useAuthStore.getState().activeAccountId ? { mailboxes: s.mailboxes.map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)) } : {}),
-          ...(s.accountMailboxes[targetLoginId] ? {
-            accountMailboxes: {
-              ...s.accountMailboxes,
-              [targetLoginId]: s.accountMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)),
-            },
-          } : {}),
+          accountMailboxes: {
+            ...dropSourceMailboxSnapshots(s.accountMailboxes, targetLoginId),
+            ...(s.accountMailboxes[targetLoginId]
+              ? { [targetLoginId]: s.accountMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)) }
+              : {}),
+          },
           ...(s.accountSharedMailboxes[targetLoginId] ? {
             accountSharedMailboxes: {
               ...s.accountSharedMailboxes,
@@ -548,18 +550,19 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (viewingId) {
           set((state) => ({
             accountMailboxes: {
-              ...state.accountMailboxes,
+              ...dropSourceMailboxSnapshots(state.accountMailboxes, viewingId),
               [viewingId]: (state.accountMailboxes[viewingId] ?? []).map(mb =>
                 mb.id === mailboxId ? { ...mb, name } : mb
               ),
             },
           }));
         } else {
-          set({
-            mailboxes: get().mailboxes.map(mb =>
+          set((state) => ({
+            mailboxes: state.mailboxes.map(mb =>
               mb.id === mailboxId ? { ...mb, name } : mb
             ),
-          });
+            accountMailboxes: dropSourceMailboxSnapshots(state.accountMailboxes, useAuthStore.getState().activeAccountId),
+          }));
         }
       } catch (error) {
         if (isCurrentContext()) set({ error: error instanceof Error ? error.message : 'Failed to rename folder' });
@@ -596,7 +599,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (viewingId) {
           const updatedList = (get().accountMailboxes[viewingId] ?? []).filter(mb => mb.id !== mailboxId);
           const patch: Partial<EmailStore> = {
-            accountMailboxes: { ...get().accountMailboxes, [viewingId]: updatedList },
+            accountMailboxes: { ...dropSourceMailboxSnapshots(get().accountMailboxes, viewingId), [viewingId]: updatedList },
             ...left,
           };
           if (wasOpen) {
@@ -606,7 +609,11 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           setHere(patch);
         } else {
           const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
-          const updates: Partial<EmailStore> = { mailboxes: newMailboxes, ...left };
+          const updates: Partial<EmailStore> = {
+            mailboxes: newMailboxes,
+            accountMailboxes: dropSourceMailboxSnapshots(get().accountMailboxes, useAuthStore.getState().activeAccountId),
+            ...left,
+          };
           if (wasOpen) {
             const inbox = newMailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) updates.selectedMailbox = inbox.id;

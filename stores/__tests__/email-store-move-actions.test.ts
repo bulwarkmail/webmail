@@ -9,7 +9,7 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { RequestSlots } from '@/lib/jmap/core/request-slots';
 import { type CrossAccountMoveReceipt, type EmailRestoreBatch } from '@/stores/email/types';
-import { moveFoldersFor } from '@/stores/email/routing';
+import { moveFoldersFor, sourceMailboxesKey } from '@/stores/email/routing';
 import { useAccountStore } from '@/stores/account-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Mailbox, Email } from '@/lib/jmap/types';
@@ -1700,5 +1700,53 @@ describe('remove from folder', () => {
 
       await expect(jmap.removeEmailsFromMailbox(['e1'], 'inbox')).rejects.toThrow();
     });
+  });
+});
+
+describe('stale unified folder cache on source move', () => {
+  beforeAll(freshStores);
+
+  const folder = (id: string, name: string, extra: Partial<Mailbox> = {}): Mailbox => ({
+    id, name, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
+    isSubscribed: true, isShared: false, accountId: 'acc-a', ...extra,
+  } as Mailbox);
+
+  it('moves to a newly created folder after fetchMailboxes drops an older unified snapshot', async () => {
+    const inbox = folder('inbox', 'Inbox', { role: 'inbox' });
+    const archive = folder('archive', 'Archive', { role: 'archive' });
+    const projects = folder('projects', 'Projects');
+    const ownClient = {
+      getAccountId: () => 'acc-a',
+      getAllMailboxesWithState: vi.fn().mockResolvedValue({ mailboxes: [inbox, archive, projects], states: {} }),
+      moveEmail: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IJMAPClient;
+    const msg = emailIn('m1', 'inbox');
+
+    useAuthStore.setState({
+      activeAccountId: 'login-a',
+      client: ownClient,
+      getClientForAccount: (id: string) => (id === 'login-a' ? ownClient : undefined),
+      getAllConnectedClients: () => new Map([['login-a', ownClient]]),
+    } as never);
+    useEmailStore.setState({
+      mailboxes: [inbox, archive],
+      accountMailboxes: {
+        // Stale snapshot left behind by an earlier Unified Inbox visit.
+        [sourceMailboxesKey('login-a', 'acc-a')]: [inbox, archive],
+      },
+      viewingAccountId: null,
+      selectedMailbox: 'inbox',
+      emails: [msg],
+      selectedEmail: msg,
+    });
+
+    await useEmailStore.getState().fetchMailboxes(ownClient);
+
+    const moved = await useEmailStore.getState().moveToMailbox(
+      ownClient, 'm1', 'projects', undefined, { clientAccountId: 'login-a', email: msg },
+    );
+
+    expect(moved).toBe(true);
+    expect(ownClient.moveEmail).toHaveBeenCalledWith('m1', 'projects', undefined);
   });
 });
