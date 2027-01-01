@@ -12,7 +12,8 @@ import { CalendarTeamView } from "@/components/calendar/calendar-team-view";
 import { useCalendarPlaceMenu } from "@/components/calendar/calendar-place-menu";
 import { TaskChipMenuContext } from "@/components/calendar/task-chip";
 import { TaskListView, useTaskMenu, type TaskMenuActions } from "@/components/calendar/task-list-view";
-import { canCreateEventsIn } from "@/lib/calendar-editability";
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import { defaultTaskList } from "@/lib/calendar-targets";
 import { CalendarLoadErrorNotice } from "@/components/calendar/calendar-load-error-notice";
 import { TaskToolbar } from "@/components/calendar/task-toolbar";
@@ -29,11 +30,8 @@ function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDe
   const { handleToggleTaskComplete, handleSetTaskDue, handleMoveTask } = page.tasks;
   const { isSubscriptionCalendar } = page.data;
   const { displayCalendars } = page.visible;
-  const isReadOnly = (task: import("@/lib/jmap/types").CalendarTask) => Object.keys(task.calendarIds ?? {}).some((id) => {
-    if (!task.calendarIds[id]) return false;
-    const cal = displayCalendars.find((c) => c.id === id);
-    return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
-  });
+  const isReadOnly = (task: import("@/lib/jmap/types").CalendarTask) =>
+    isTaskReadOnly(task, displayCalendars, isSubscriptionCalendar, getDuplicateCalendar);
   return {
     onSelectTask: page.openEditors.openEditTaskModal,
     onToggleComplete: handleToggleTaskComplete,

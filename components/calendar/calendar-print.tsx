@@ -9,6 +9,7 @@ import type { Calendar, CalendarEvent, CalendarTask } from "@/lib/jmap/types";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { useAccountStore } from "@/stores/account-store";
 import { disambiguateCalendarLabel } from "@/lib/calendar-targets";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
@@ -658,7 +659,7 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
       {tasks.map((task) => {
         const done = task.progress === "completed";
         const calId = Object.keys(task.calendarIds).find((id) => task.calendarIds[id]);
-        const calendar = calId ? calendarsById.get(calId) : undefined;
+        const calendar = calId ? (calendarsById.get(calId) ?? getDuplicateCalendar(calId)) : undefined;
         const due = taskDueDisplayDate(task);
         const dueLabel = due && !isNaN(due.getTime())
           ? intlFormatter.dateTime(due, task.showWithoutTime

@@ -6,7 +6,9 @@ import { cn } from "@/lib/cn";
 import { Check } from "@/components/icons";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCvdColor } from "@/hooks/use-cvd-color";
-import { canCreateEventsIn } from "@/lib/calendar-editability";
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { useCalendarStore } from "@/stores/calendar-store";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 
 interface CalendarTaskChipProps {
   task: CalendarTask;
@@ -31,8 +33,9 @@ export function CalendarTaskChip({ task, calendar, onToggleComplete, onSelect, t
   const t = useTranslations("calendar");
   const paint = useCvdColor();
   const menuTarget = useContext(TaskChipMenuContext);
+  const isSubscriptionCalendar = useCalendarStore((s) => s.isSubscriptionCalendar);
   const isCompleted = task.progress === "completed";
-  const readOnly = !!calendar && (calendar.isCompany || !canCreateEventsIn(calendar));
+  const readOnly = isTaskReadOnly(task, calendar ? [calendar] : [], isSubscriptionCalendar, getDuplicateCalendar);
   const color = paint(calendar?.color || "#3b82f6");
   const title = task.title || t("tasks.no_title");
 

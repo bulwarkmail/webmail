@@ -37,7 +37,8 @@ import { useSettingsStore } from "@/stores/settings-store";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
-import { canCreateEventsIn } from "@/lib/calendar-editability";
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import { defaultTaskList, disambiguateCalendarLabel } from "@/lib/calendar-targets";
 import { SeriesScopeField, useScopeSeen, useSeriesSaveLabel } from "@/components/calendar/series-scope";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
@@ -210,13 +211,9 @@ function useTaskFields({
   const savedAccounts = useAccountStore((s) => s.accounts);
   const tasks = useTaskStore((s) => s.tasks);
   const taskCalendarId = task ? Object.keys(task.calendarIds)[0] : undefined;
-  const taskCalendar = taskCalendarId ? calendars.find((c) => c.id === taskCalendarId) : undefined;
+  const taskCalendar = taskCalendarId ? (calendars.find((c) => c.id === taskCalendarId) ?? getDuplicateCalendar(taskCalendarId)) : undefined;
   const isReadOnly = Boolean(
-    isEdit && task && Object.keys(task.calendarIds ?? {}).some((cid) => {
-      if (!task.calendarIds[cid]) return false;
-      const cal = calendars.find((c) => c.id === cid);
-      return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
-    }),
+    isEdit && task && isTaskReadOnly(task, calendars, isSubscriptionCalendar, getDuplicateCalendar),
   );
   const writableCalendars = useWritableTaskLists(calendars, tasks, isSubscriptionCalendar);
   // A new task goes to the first writable own task list of the active login.

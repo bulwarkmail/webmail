@@ -25,7 +25,8 @@ import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
 import { defaultTaskList, disambiguateCalendarLabel } from "@/lib/calendar-targets";
 export { defaultTaskList };
-import { canCreateEventsIn } from "@/lib/calendar-editability";
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -472,18 +473,13 @@ export function TaskListView({
     };
   }, [canReorderTask, rowInfo, groups, moveTaskTo]);
 
-  const isTaskReadOnly = useCallback((task: CalendarTask): boolean => {
-    if (isReadOnlyProp?.(task)) return true;
-    return Object.keys(task.calendarIds ?? {}).some((id) => {
-      if (!task.calendarIds[id]) return false;
-      const cal = calendarsById.get(id);
-      return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
-    });
-  }, [isReadOnlyProp, calendarsById, isSubscriptionCalendar]);
+  const isRowReadOnly = useCallback((task: CalendarTask): boolean => (
+    Boolean(isReadOnlyProp?.(task)) || isTaskReadOnly(task, calendarsById, isSubscriptionCalendar, getDuplicateCalendar)
+  ), [isReadOnlyProp, calendarsById, isSubscriptionCalendar]);
 
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(
     tasks,
-    { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask, isReadOnly: isTaskReadOnly },
+    { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask, isReadOnly: isRowReadOnly },
     orderControlFor,
   );
 
@@ -718,7 +714,7 @@ export function TaskListView({
       moveTaskTo(task.id, nextIndex, true);
       return;
     }
-    if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask || isTaskReadOnly(task)) return;
+    if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask || isRowReadOnly(task)) return;
     e.preventDefault();
     e.stopPropagation();
     onDeleteTask(task);
@@ -770,8 +766,9 @@ export function TaskListView({
           )}
           <div className="divide-y divide-border">
             {section.rows.map(({ task, depth, parent }) => {
-              const cal = calendarsById.get(primaryTaskCalendarId(task));
-              const readOnly = isTaskReadOnly(task);
+              const primaryId = primaryTaskCalendarId(task);
+              const cal = calendarsById.get(primaryId) ?? getDuplicateCalendar(primaryId);
+              const readOnly = isRowReadOnly(task);
               const question = asking?.taskId === task.id ? asking.question : null;
               const isCompleted = task.progress === "completed";
               const priorityIcon = getTaskPriorityIcon(task.priority);

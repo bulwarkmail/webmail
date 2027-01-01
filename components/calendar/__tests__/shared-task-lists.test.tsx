@@ -15,6 +15,8 @@ import * as webdav from '@/lib/webdav/calendar-collection';
 import { TaskModal } from '../task-modal';
 import { CalendarSidebarPanel } from '../calendar-sidebar-panel';
 import { TaskListView, defaultTaskList, taskListsOf, useTaskMenu } from '../task-list-view';
+import { CalendarTaskChip } from '../task-chip';
+import { filterTasksByCalendars } from '@/lib/calendar-tasks';
 import { useCalendarErrorMessage } from '@/hooks/use-calendar-error-message';
 import { jmapSetError } from '@/lib/jmap/core/errors';
 import { useAccountStore } from '@/stores/account-store';
@@ -793,5 +795,76 @@ describe('Read-only and mayWriteOwn shared task lists', () => {
     render(<ErrorHarness />);
     expect(message).toBe('task_own_only');
     expect(fallbackMessage).toBe('Failed to update task');
+  });
+
+  it('renders a task seen only through a lower-rights duplicate calendar read-only with its list name', async () => {
+    const carolAliceRo = makeCal({ id: 'a:b', originalId: 'b', name: 'Alice', isShared: true, accountId: 'a', accountName: 'alice@example.org', myRights: readOnly });
+    const bobAliceRw = makeCal({ id: 'a:b', originalId: 'b', name: 'Alice', isShared: true, accountId: 'a', accountName: 'alice@example.org', myRights: writeAll });
+    const sharedTask = makeTask('a:t1', 'a:b', { originalId: 't1', accountId: 'a', isShared: true, title: 'Only Carol saw this' });
+
+    const clientCarol = {
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => 'carol@example.org',
+      getCalendarsAccountId: () => 'e',
+      getAllCalendarsWithFailures: vi.fn(async () => ({ calendars: [carolAliceRo], failedAccountIds: [] })),
+      getCalendarTasks: vi.fn(async () => [sharedTask]),
+    } as unknown as IJMAPClient;
+    const clientBob = {
+      getServerUrl: () => 'https://mail.example.org',
+      getUsername: () => 'bob@example.org',
+      getCalendarsAccountId: () => 'd',
+      getAllCalendarsWithFailures: vi.fn(async () => ({ calendars: [bobAliceRw], failedAccountIds: [] })),
+      getCalendarTasks: vi.fn(async () => []),
+    } as unknown as IJMAPClient;
+
+    const accounts = [
+      { localAccountId: 'login-carol', client: clientCarol },
+      { localAccountId: 'login-bob', client: clientBob },
+    ];
+    useTaskStore.getState().setAccountClients(accounts);
+    useCalendarStore.getState().setAccountClients(accounts, 'login-carol');
+    await useCalendarStore.getState().fetchAllAccountsCalendars(accounts, 'login-carol');
+    await useTaskStore.getState().fetchTasks(clientCarol);
+
+    const calendars = useCalendarStore.getState().calendars;
+    const tasks = useTaskStore.getState().tasks;
+    expect(calendars.map((c) => c.id)).toEqual(['login-bob::a:b']);
+    expect(tasks.map((t) => t.id)).toEqual(['login-carol::a:t1']);
+
+    const { unmount } = render(
+      <TaskListView tasks={tasks} calendars={calendars} filter="all" onSelectTask={vi.fn()} onToggleComplete={vi.fn()} />,
+    );
+    expect(screen.getByText('Alice')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /mark complete/i })).not.toBeInTheDocument();
+    unmount();
+
+    const { container } = render(
+      <TaskModal task={tasks[0]} calendars={calendars} onSave={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(screen.getByText('Alice')).toBeInTheDocument();
+    expect(container.querySelectorAll('input, textarea, select')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
+  });
+
+  it('disables completion toggle on CalendarTaskChip for a subscribed iCal feed', () => {
+    const feed = makeCal({ id: 'feed-cal', name: 'Holidays feed', isTasksOnly: true, myRights: writeAll });
+    const feedTask = makeTask('t-feed', 'feed-cal', { title: 'Holiday reminder', due: '2026-12-25' });
+    useCalendarStore.setState({
+      icalSubscriptions: [{ id: 'sub-1', calendarId: 'feed-cal', name: 'Holidays feed', url: 'https://example.org/holidays.ics', color: '#3b82f6' }],
+    } as never);
+
+    render(<CalendarTaskChip task={feedTask} calendar={feed} onToggleComplete={vi.fn()} onSelect={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /mark complete/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Holiday reminder' })).toBeInTheDocument();
+    useCalendarStore.setState({ icalSubscriptions: [] } as never);
+  });
+
+  it('hides tasks of a CalDAV-down shared events calendar when unticked on the Calendar grid', () => {
+    const own = makeCal({ id: 'b', name: 'Calendar', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const teamCalDavDown = makeCal({ id: 'f:b', originalId: 'b', name: 'Team', isDefault: true, isShared: true, isTasksOnly: true, accountId: 'f', accountName: 'team@example.org' });
+    const teamTask = makeTask('f:t1', 'f:b', { due: '2026-12-10', title: 'Team due' });
+
+    expect(filterTasksByCalendars([teamTask], ['b', 'f:b'], [own, teamCalDavDown], [])).toHaveLength(1);
+    expect(filterTasksByCalendars([teamTask], ['b'], [own, teamCalDavDown], [])).toHaveLength(0);
   });
 });

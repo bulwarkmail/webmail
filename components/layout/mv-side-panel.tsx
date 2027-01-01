@@ -517,11 +517,13 @@ function TasksPanel({ onClose }: { onClose?: () => void }) {
             e.preventDefault();
             const title = draft.trim();
             if (!title) return;
-            setDraft("");
             if (!taskCalendar) {
-              void openPanelNewTask(title, tasksApp);
+              const opened = await openPanelNewTask(title, tasksApp);
+              if (opened) setDraft("");
+              else toast.error(tCal("status.tasks_load_failed"));
               return;
             }
+            setDraft("");
             const created = await createTask(client, { "@type": "Task", title, progress: "needs-action", calendarIds: { [taskCalendar.id]: true } })
               .catch((error: unknown) => {
                 toast.error(describeError(error, tCal("notifications.task_save_error")));

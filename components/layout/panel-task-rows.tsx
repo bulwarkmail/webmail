@@ -8,7 +8,8 @@ import { isRecurringTask } from "@/lib/calendar-task-scope";
 import { useBuiltInAppsShown } from "@/hooks/use-built-in-apps-shown";
 import { useCalendarErrorMessage } from "@/hooks/use-calendar-error-message";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
-import { canCreateEventsIn } from "@/lib/calendar-editability";
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import { asListedTask, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import type { CalendarTask } from "@/lib/jmap/types";
 import { openPanelTask } from "@/lib/open-from-panel";
@@ -44,11 +45,7 @@ export function PanelTaskRows() {
     if (client) void fetchTasks(client);
   }, [client, fetchTasks]);
 
-  const isReadOnly = (task: CalendarTask) => Object.keys(task.calendarIds ?? {}).some((id) => {
-    if (!task.calendarIds[id]) return false;
-    const cal = calendars.find((c) => c.id === id);
-    return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
-  });
+  const isReadOnly = (task: CalendarTask) => isTaskReadOnly(task, calendars, isSubscriptionCalendar, getDuplicateCalendar);
   const ownOnlyOption = (task: CalendarTask) => ({
     ownOnlyList: calendars.some((c) => task.calendarIds?.[c.id] && c.myRights?.mayWriteOwn === true && !c.myRights?.mayWriteAll),
   });
