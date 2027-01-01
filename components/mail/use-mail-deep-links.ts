@@ -43,6 +43,8 @@ export interface MailDeepLinksInput {
   t: ReturnType<typeof useTranslations>;
   /** Declared further down the page; called once it has rendered, each as that render's. */
   later: {
+    beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<void>;
+    closeComposerThen?: (proceed: () => void | Promise<void>) => Promise<void>;
     handleLinkedFolderSelect: (mailboxId: string, activeClient?: IJMAPClient) => Promise<void>;
     loadMvConversation: (ref: Email, fallback: IJMAPClient, source?: EmailBlobContext | undefined) => Promise<Email[] | null>;
     showListOnPhone: () => void;
@@ -62,7 +64,7 @@ export function useMailDeepLinks({
 }: MailDeepLinksInput) {
   const emailStore = useEmailStoreApi();
   const isFolderTab = useIsFolderTab();
-  const { handleLinkedFolderSelect, loadMvConversation, showListOnPhone, withLoadedBodies } = later;
+  const { beforeLeaveList, closeComposerThen, handleLinkedFolderSelect, loadMvConversation, showListOnPhone, withLoadedBodies } = later;
   // The page's newest, for a link that switched logins on the way: the one of
   // the render it started in still reads through the login before.
   const openFolderRef = useRef(handleLinkedFolderSelect);
@@ -112,13 +114,8 @@ export function useMailDeepLinks({
     selectEmail(email);
   };
   const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
-    // The folder list before an account switch, if one happened: until the
-    // new mailbox's folders arrive the store still holds these (or nothing).
-    let switchedFrom: Mailbox[] | null = null;
     // One that opens in a tab of its own takes nothing from the one before.
     const opensTab = isEmbedded && link.kind === 'message' && !link.folderRef;
-    const linkSeq = opensTab ? linkSeqRef.current : ++linkSeqRef.current;
-    const isNewest = () => linkSeq === linkSeqRef.current;
     // A permalink can name the account it belongs to. Ids are only meaningful
     // within their account, so switch first - but only to a login that is
     // actually connected; we can't authenticate on someone's behalf. A push
@@ -137,6 +134,29 @@ export function useMailDeepLinks({
       toast.error(t('account_routing.link_names_no_account'));
       return;
     }
+    // Live deep links close any non-floating composer (and save its draft in
+    // its own login) before switching accounts or folders.
+    const gate = !opts?.onLoad && !opensTab
+      ? (link.kind === 'folder' ? beforeLeaveList : closeComposerThen)
+      : undefined;
+    if (gate) {
+      await gate(() => applyDeepLinkAfterComposer(link, linkAccountId, opensTab, opts));
+      return;
+    }
+    await applyDeepLinkAfterComposer(link, linkAccountId, opensTab, opts);
+  };
+
+  const applyDeepLinkAfterComposer = async (
+    link: MailDeepLink,
+    linkAccountId: string | undefined,
+    opensTab: boolean,
+    opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean },
+  ) => {
+    // The folder list before an account switch, if one happened: until the
+    // new mailbox's folders arrive the store still holds these (or nothing).
+    let switchedFrom: Mailbox[] | null = null;
+    const linkSeq = opensTab ? linkSeqRef.current : ++linkSeqRef.current;
+    const isNewest = () => linkSeq === linkSeqRef.current;
     const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
     if (switchesAccount) {
       const startedOn = useAuthStore.getState().activeAccountId;

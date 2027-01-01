@@ -1144,6 +1144,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
     showPhoneConversation, switchAccount, t,
     later: {
+      beforeLeaveList: (proceed) => leaveListAfterComposer(proceed),
+      closeComposerThen: (proceed) => closeComposerThen(proceed),
       handleLinkedFolderSelect: (...args) => handleLinkedFolderSelect(...args),
       loadMvConversation: (...args) => loadMvConversation(...args),
       showListOnPhone: () => showListOnPhone(),
@@ -1650,12 +1652,17 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setShowComposer(true);
   });
 
+  const setComposerVisible = (show: boolean) => {
+    showComposerRef.current = show;
+    setShowComposer(show);
+  };
+
   const {
     handleEmailSend, handleDiscardDraft, handleSaveQuickReplyDraft, handleQuickReply, rescheduleListEmail,
     announceRescheduled, cancelScheduledForEdit, handleCancelScheduledSend, reportDraftOpenFailure,
   } = useOutgoingMail({
     client, isMobile, hasConversation: !!conversationThread, selectedEmail, identities, isScheduledView, sendDelaySeconds, pendingUndoSend, activeAccountId,
-    pendingDraft, composerMode, setShowComposer, setPendingDraft, openFreshComposer, answeredEmailId,
+    pendingDraft, composerMode, setShowComposer: setComposerVisible, setPendingDraft, openFreshComposer, answeredEmailId,
     answeredEmailSource, composerSourceEmail, composerFileTargets, confirmDialog, handleEditDraft, handleReply,
     applyMailDeepLinkRef, setActiveView,
     // Defined further down, with the reader and its conversation.
@@ -1804,9 +1811,45 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     }
   }, [activeAccountId, viewingAccountId, setViewingAccount]);
 
+  // Under Mountain View on desktop the composer floats over the list in a
+  // docked window instead of taking the reading pane. A reply, and a reply
+  // draft resumed on its message (#1937), opens in the conversation.
+  const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
+    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
+    && Boolean(selectedEmail && !cursorOnly);
+  const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
+
+  // Closes a non-floating composer through its own close (keeping the draft,
+  // asking when saving fails) before running `proceed`. When saving fails or
+  // is cancelled, `proceed` does not run so the user stays where they are.
+  // Mountain View's floating window stays open across navigation (#1229); with
+  // `keepInline`, an inline reply there also stays open so folder navigation
+  // moves it into the floating window.
+  const closeComposerThen = (
+    proceed: () => void | Promise<void>,
+    opts?: { keepInline?: boolean },
+  ): Promise<void> => {
+    const staysOpen = floatingComposer || (opts?.keepInline && mvInlineReply);
+    if (!showComposerRef.current || staysOpen) {
+      return Promise.resolve(proceed());
+    }
+    const requestClose = composerRequestCloseRef.current;
+    if (!requestClose) {
+      clearComposer();
+      return Promise.resolve(proceed());
+    }
+    return new Promise<void>((resolve, reject) => {
+      requestClose(() => {
+        Promise.resolve(proceed()).then(resolve, reject);
+      });
+    });
+  };
+  const leaveListAfterComposer = (proceed: () => void | Promise<void>) =>
+    closeComposerThen(proceed, { keepInline: true });
+
   const { handleMailboxSelect, handleLinkedFolderSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone } = useMailboxNavigation({
     client, isMobile, setSidebarOpen, setActiveView, closePhoneConversation, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
-    delayedSendSupported, buildPopulatedUnifiedAccounts,
+    delayedSendSupported, buildPopulatedUnifiedAccounts, beforeLeaveList: leaveListAfterComposer,
   });
 
   const {
@@ -1818,6 +1861,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useFolderActions({
     client, mailboxes: viewMailboxes, selectedMailbox, ask, buildPopulatedUnifiedAccounts, showListOnPhone,
     openFolder: (mailboxId) => (isEmbedded && !isUnifiedMailboxId(mailboxId) ? handleAccountMailboxSelect(null, mailboxId) : handleMailboxSelect(mailboxId)),
+    beforeLeaveList: leaveListAfterComposer,
   });
 
   const handleLogout = logout;
@@ -1835,7 +1879,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
     searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
-    buildPopulatedUnifiedAccounts, ask,
+    buildPopulatedUnifiedAccounts, ask, beforeLeaveList: leaveListAfterComposer,
   });
   // Save and Update. Not in the unified view, whose results span several logins.
   const saveSearchButtons = isUnifiedView ? null : (
@@ -1871,14 +1915,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     phoneConversationOpen: isMobile && !!conversationThread, readerConversationView, replyDraft, replyDraftLookedRef, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
     showComposer, tComposeUx, viewTrashIds,
   });
-
-  // Under Mountain View on desktop the composer floats over the list in a
-  // docked window instead of taking the reading pane. A reply, and a reply
-  // draft resumed on its message (#1937), opens in the conversation.
-  const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
-    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
-    && Boolean(selectedEmail && !cursorOnly);
-  const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
 
   const previewInArea = usePreviewInArea(!!previewAttachment, !isMobile || isPaneScoped);
   const previewPlace = JSON.stringify([
@@ -2321,16 +2357,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   };
 
   const handleMobileBack = () => {
-    if (showComposerRef.current && !floatingComposer) {
-      const requestClose = composerRequestCloseRef.current;
-      if (requestClose) requestClose(leaveToList);
-      else {
-        clearComposer();
-        leaveToList();
-      }
-      return;
-    }
-    leaveToList();
+    void closeComposerThen(leaveToList);
   };
 
   // A double click opened the message elsewhere: the list its first click covered is back.

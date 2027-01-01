@@ -40,7 +40,11 @@ interface FolderActionsOptions {
   /** On a phone the folder drawer closes over the list. */
   showListOnPhone: () => void;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
+  /** Closes a non-floating composer before bringing up a folder for a destructive prompt. */
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<void>;
 }
+
+const runDirectly = (proceed: () => void | Promise<void>): Promise<void> => Promise.resolve(proceed());
 
 /**
  * What a folder's context menu does (the sidebar's, the list header's ⋮, the
@@ -49,6 +53,7 @@ interface FolderActionsOptions {
  */
 export function useFolderActions({
   client, mailboxes, selectedMailbox, ask, openFolder, showListOnPhone, buildPopulatedUnifiedAccounts,
+  beforeLeaveList = runDirectly,
 }: FolderActionsOptions) {
   const emailStore = useEmailStoreApi();
   const t = useTranslations();
@@ -216,98 +221,103 @@ export function useFolderActions({
     if (!fromFolderList && mailboxId === UNIFIED_MAILBOX_IDS.trash) return handleEmptyUnifiedMailbox('trash');
     const mailbox = folderOf(mailboxId, fromFolderList);
     if (!mailbox) return;
+    const run = async () => {
+      // "Empty Trash", with how many messages go (p2-14); any other folder
+      // by its name too (#1785).
+      const epoch = currentStoreEpoch();
+      // The other login's folder can have the same id, and another number of messages.
+      const storeState = emailStore.getState();
+      const onScreen = storeState.selectedMailbox === mailboxId && isPlainFolder(storeState) && !(fromFolderList && isOtherLoginShown());
+      const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
+      const emptyCount = Math.max(
+        mailbox.totalEmails ?? 0,
+        onScreen ? storeState.totalEmails : 0,
+        onScreen ? storeState.emails.length : 0,
+      );
+      const opened = !fromFolderList || bringUp(mailboxId, onScreen);
+      const folders = fromFolderList ? storeState.mailboxes : mailboxes;
+      const children = trashChildren(mailbox, folders);
+      const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
+      if (!isFullCatalogReady()) await waitForFullCatalog();
+      // Another folder was opened meanwhile: the question went with this one.
+      if (opened && emailStore.getState().selectedMailbox !== mailboxId) return;
+      const confirmed = await ask.confirm({
+        at: listPlace(mailboxId),
+        title: t(prompt.title, prompt.values),
+        message: children.length
+          ? emptyTrashTreeMessage(t, children.length, children.reduce((sum, m) => sum + m.totalEmails, emptyCount))
+          : t(prompt.message, prompt.values),
+        messageOnly: true,
+        confirmText: t(prompt.confirm),
+        variant: "destructive",
+      });
+      if (!confirmed || currentStoreEpoch() !== epoch) return;
 
-    // "Empty Trash", with how many messages go (p2-14); any other folder
-    // by its name too (#1785).
-    const epoch = currentStoreEpoch();
-    // The other login's folder can have the same id, and another number of messages.
-    const storeState = emailStore.getState();
-    const onScreen = storeState.selectedMailbox === mailboxId && isPlainFolder(storeState) && !(fromFolderList && isOtherLoginShown());
-    const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
-    const emptyCount = Math.max(
-      mailbox.totalEmails ?? 0,
-      onScreen ? storeState.totalEmails : 0,
-      onScreen ? storeState.emails.length : 0,
-    );
-    const opened = !fromFolderList || bringUp(mailboxId, onScreen);
-    const folders = fromFolderList ? storeState.mailboxes : mailboxes;
-    const children = trashChildren(mailbox, folders);
-    const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
-    if (!isFullCatalogReady()) await waitForFullCatalog();
-    // Another folder was opened meanwhile: the question went with this one.
-    if (opened && emailStore.getState().selectedMailbox !== mailboxId) return;
-    const confirmed = await ask.confirm({
-      at: listPlace(mailboxId),
-      title: t(prompt.title, prompt.values),
-      message: children.length
-        ? emptyTrashTreeMessage(t, children.length, children.reduce((sum, m) => sum + m.totalEmails, emptyCount))
-        : t(prompt.message, prompt.values),
-      messageOnly: true,
-      confirmText: t(prompt.confirm),
-      variant: "destructive",
-    });
-    if (!confirmed || currentStoreEpoch() !== epoch) return;
-
-    try {
-      const emptied = mailbox.role === 'trash'
-        ? await emptyMailbox(client, mailboxId, children, emptyCount) : await emptyMailbox(client, mailboxId);
-      if (emptied && currentStoreEpoch() === epoch) toast.success(t('mailbox_context_menu.toast_emptied'));
-    } catch (error) {
-      if (currentStoreEpoch() === epoch) toast.error(t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
-    }
+      try {
+        const emptied = mailbox.role === 'trash'
+          ? await emptyMailbox(client, mailboxId, children, emptyCount) : await emptyMailbox(client, mailboxId);
+        if (emptied && currentStoreEpoch() === epoch) toast.success(t('mailbox_context_menu.toast_emptied'));
+      } catch (error) {
+        if (currentStoreEpoch() === epoch) toast.error(t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
+      }
+    };
+    if (fromFolderList) await beforeLeaveList(run);
+    else await run();
   };
 
   const handleEmptyUnifiedMailbox = async (role: UnifiedMailboxRole) => {
-    const viewId = UNIFIED_MAILBOX_IDS[role];
-    const opened = bringUp(viewId, emailStore.getState().selectedMailbox === viewId);
-    let accounts: UnifiedAccountClient[];
-    try {
-      accounts = await buildPopulatedUnifiedAccounts();
-    } catch {
-      toast.error(t('mailbox_context_menu.toast_error_empty_all'));
-      return;
-    }
-    // The user's own logins, and the group and delegated accounts whose Trash
-    // they may delete from: the question names those, and the ones it keeps (#1738).
-    const { count, folders, shared, kept } = unifiedEmptySummary(accounts, role);
-    if (!isFullCatalogReady()) await waitForFullCatalog();
-    if (opened && emailStore.getState().selectedMailbox !== viewId) return;
-    const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
-    const message = [
-      folders ? emptyTrashTreeMessage(t, folders, count) : t('mailbox_context_menu.empty_all_confirm_message', { count }),
-      shared.length > 0 ? t('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
-      kept.length > 0 ? t('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
-    ].filter(Boolean).join(' ');
+    await beforeLeaveList(async () => {
+      const viewId = UNIFIED_MAILBOX_IDS[role];
+      const opened = bringUp(viewId, emailStore.getState().selectedMailbox === viewId);
+      let accounts: UnifiedAccountClient[];
+      try {
+        accounts = await buildPopulatedUnifiedAccounts();
+      } catch {
+        toast.error(t('mailbox_context_menu.toast_error_empty_all'));
+        return;
+      }
+      // The user's own logins, and the group and delegated accounts whose Trash
+      // they may delete from: the question names those, and the ones it keeps (#1738).
+      const { count, folders, shared, kept } = unifiedEmptySummary(accounts, role);
+      if (!isFullCatalogReady()) await waitForFullCatalog();
+      if (opened && emailStore.getState().selectedMailbox !== viewId) return;
+      const names = (list: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(list);
+      const message = [
+        folders ? emptyTrashTreeMessage(t, folders, count) : t('mailbox_context_menu.empty_all_confirm_message', { count }),
+        shared.length > 0 ? t('mailbox_context_menu.empty_all_confirm_shared', { accounts: names(shared) }) : '',
+        kept.length > 0 ? t('mailbox_context_menu.empty_all_confirm_kept', { accounts: names(kept) }) : '',
+      ].filter(Boolean).join(' ');
 
-    const confirmed = await ask.confirm({
-      at: listPlace(viewId),
-      title: t('mailbox_context_menu.empty_folder_all_accounts'),
-      message,
-      messageOnly: true,
-      confirmText: t('mail_p2_folders.empty_folder_delete'),
-      variant: "destructive",
+      const confirmed = await ask.confirm({
+        at: listPlace(viewId),
+        title: t('mailbox_context_menu.empty_folder_all_accounts'),
+        message,
+        messageOnly: true,
+        confirmText: t('mail_p2_folders.empty_folder_delete'),
+        variant: "destructive",
+      });
+      if (!confirmed) return;
+
+      try {
+        const { errors, emptied } = await emptyUnifiedMailbox(accounts, role, true);
+        if (errors.size > 0) {
+          toast.error(t(emptied.length > 0
+            ? 'mailbox_context_menu.toast_error_empty_all_partial'
+            : 'mailbox_context_menu.toast_error_empty_all'));
+        } else if (emptied.length > 0) {
+          toast.success(t('mailbox_context_menu.toast_emptied_all'));
+        }
+        // The badge on All Trash comes from the cached folder lists, which
+        // still hold the old totals. An account that failed may have lost part
+        // of its Trash before the server refused the rest.
+        if (emptied.length > 0 || errors.size > 0) {
+          invalidateUnifiedMailboxes();
+          void buildPopulatedUnifiedAccounts().then(refreshUnifiedCounts).catch(() => {});
+        }
+      } catch {
+        toast.error(t('mailbox_context_menu.toast_error_empty_all'));
+      }
     });
-    if (!confirmed) return;
-
-    try {
-      const { errors, emptied } = await emptyUnifiedMailbox(accounts, role, true);
-      if (errors.size > 0) {
-        toast.error(t(emptied.length > 0
-          ? 'mailbox_context_menu.toast_error_empty_all_partial'
-          : 'mailbox_context_menu.toast_error_empty_all'));
-      } else if (emptied.length > 0) {
-        toast.success(t('mailbox_context_menu.toast_emptied_all'));
-      }
-      // The badge on All Trash comes from the cached folder lists, which
-      // still hold the old totals. An account that failed may have lost part
-      // of its Trash before the server refused the rest.
-      if (emptied.length > 0 || errors.size > 0) {
-        invalidateUnifiedMailboxes();
-        void buildPopulatedUnifiedAccounts().then(refreshUnifiedCounts).catch(() => {});
-      }
-    } catch {
-      toast.error(t('mailbox_context_menu.toast_error_empty_all'));
-    }
   };
 
   // New folder, new subfolder and rename: a field in the folder list, where the folder is or will be.

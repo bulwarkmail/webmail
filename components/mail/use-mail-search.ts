@@ -37,7 +37,11 @@ interface MailSearchOptions {
   handleMailboxSelect: (mailboxId: string) => Promise<void>;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
   ask: MailAsk;
+  /** Closes a non-floating composer before switching the list to a saved search. */
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<void>;
 }
+
+const runDirectly = (proceed: () => void | Promise<void>): Promise<void> => Promise.resolve(proceed());
 
 /**
  * The mail search: the text query, a contact picked from its suggestions,
@@ -47,7 +51,7 @@ interface MailSearchOptions {
 export function useMailSearch({
   client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
   searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
-  buildPopulatedUnifiedAccounts, ask,
+  buildPopulatedUnifiedAccounts, ask, beforeLeaveList = runDirectly,
 }: MailSearchOptions) {
   const emailStore = useEmailStoreApi();
   const tSaved = useTranslations("saved_searches");
@@ -244,19 +248,21 @@ export function useMailSearch({
     const folder = mailboxes.find((mailbox) => mailbox.id === selectedMailbox)
       ?? mailboxes.find((mailbox) => mailbox.role === "inbox" && !mailbox.isShared);
     if (!folder) return;
-    selectAccountMailbox(null, folder.id);
-    setScheduledView(false);
-    setSearchMailboxId(search.mailboxId);
-    setSearchQuery(search.query);
-    setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
-    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
-    showListOnPhone();
-    if (isFilterEmpty(search.filters)) {
-      clearPendingDebounce();
-      await searchEmails(client, search.query);
-    } else {
-      await handleAdvancedSearch();
-    }
+    await beforeLeaveList(async () => {
+      selectAccountMailbox(null, folder.id);
+      setScheduledView(false);
+      setSearchMailboxId(search.mailboxId);
+      setSearchQuery(search.query);
+      setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
+      setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
+      showListOnPhone();
+      if (isFilterEmpty(search.filters)) {
+        clearPendingDebounce();
+        await searchEmails(client, search.query);
+      } else {
+        await handleAdvancedSearch();
+      }
+    });
   };
 
   const renameSavedSearch = (search: SavedSearch, name: string) => {

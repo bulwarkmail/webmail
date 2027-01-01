@@ -499,4 +499,55 @@ describe('composer close guard with a follow-up', () => {
       consoleError.mockRestore();
     }
   });
+
+  it('lets a message that is already being sent go out when requestClose is called', async () => {
+    savingClient();
+    let finishSend!: () => void;
+    const onSend = vi.fn(() => new Promise<void>((resolve) => { finishSend = resolve; }));
+    const { requestCloseRef, afterClose, onClose } = renderWithCloseRef({ onSend });
+    draftToast.showDraftSavedToast.mockClear();
+
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+
+    // Clicking a folder (requestClose) while onSend is in flight must close
+    // without prompting or showing "Draft saved" and must not cancel the send.
+    act(() => requestCloseRef.current!(afterClose));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(afterClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(draftToast.showDraftSavedToast).not.toHaveBeenCalled();
+
+    await act(async () => { finishSend(); });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the draft in the composer account before afterClose switches to another account', async () => {
+    const clientA = { createDraft: vi.fn().mockResolvedValue('draft-a'), getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 };
+    const clientB = { createDraft: vi.fn().mockResolvedValue('draft-b'), getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 };
+    useAuthStore.setState({
+      client: clientA as never,
+      activeAccountId: 'acct-A' as never,
+      getClientForAccount: ((id: string) => (id === 'acct-A' ? clientA : id === 'acct-B' ? clientB : undefined)) as never,
+    });
+    draftToast.showDraftSavedToast.mockClear();
+    const switchedToB = vi.fn(() => {
+      useAuthStore.setState({ client: clientB as never, activeAccountId: 'acct-B' as never });
+    });
+
+    const { requestCloseRef, onClose } = renderWithCloseRef();
+    act(() => requestCloseRef.current!(switchedToB));
+
+    await waitFor(() => expect(switchedToB).toHaveBeenCalledTimes(1));
+    expect(clientA.createDraft).toHaveBeenCalledTimes(1);
+    expect(clientB.createDraft).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(clientA.createDraft.mock.invocationCallOrder[0]).toBeLessThan(switchedToB.mock.invocationCallOrder[0]);
+    expect(draftToast.showDraftSavedToast).toHaveBeenCalledTimes(1);
+    const [, , openDraft] = draftToast.showDraftSavedToast.mock.calls[0];
+    draftToast.openKeptDraft.mockClear();
+    openDraft();
+    expect(draftToast.openKeptDraft).toHaveBeenCalledWith('draft-a', expect.objectContaining({ localAccountId: 'acct-A' }));
+  });
 });

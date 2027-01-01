@@ -80,7 +80,7 @@ export function useComposerClose(
   };
 
   const cleanClose = () => {
-    cancelSendAttempt();
+    if (!sentRef.current) cancelSendAttempt();
     explicitCloseRef.current = true;
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
@@ -248,7 +248,7 @@ export function useComposerClose(
   // back with its text where the host can; elsewhere the last saved draft
   // stays in Drafts. A window of its own has the main window say it.
   const handleDiscardClick = () => {
-    if (saveCloseAttemptRef.current?.saving) return;
+    if (saveCloseAttemptRef.current?.saving || sentRef.current) return;
     cancelSaveAndClose();
     if (!isDirtyRef.current && !draftIdRef.current) {
       cleanClose();
