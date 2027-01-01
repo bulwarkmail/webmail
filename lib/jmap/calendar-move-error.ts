@@ -17,6 +17,8 @@ export type CalendarMoveErrorCode =
   | 'delete_uncertain'
   | 'not_found'
   | 'changed_elsewhere'
+  | 'removed_elsewhere'
+  | 'move_uncertain'
   | 'custom_timezone'
   | 'private_in_shared';
 
@@ -24,6 +26,8 @@ export interface CalendarMoveErrorDetails {
   kind?: 'event' | 'task';
   attachmentName?: string;
   missing?: string[];
+  sourceCalendarName?: string;
+  destCalendarName?: string;
   cause?: unknown;
 }
 
@@ -32,6 +36,8 @@ export class CalendarMoveError extends Error {
   readonly kind: 'event' | 'task';
   readonly attachmentName?: string;
   readonly missing?: string[];
+  readonly sourceCalendarName?: string;
+  readonly destCalendarName?: string;
 
   constructor(code: CalendarMoveErrorCode, details: CalendarMoveErrorDetails = {}) {
     super(defaultErrorMessage(code, details));
@@ -40,6 +46,8 @@ export class CalendarMoveError extends Error {
     this.kind = details.kind ?? 'event';
     this.attachmentName = details.attachmentName;
     this.missing = details.missing;
+    this.sourceCalendarName = details.sourceCalendarName;
+    this.destCalendarName = details.destCalendarName;
     if (details.cause !== undefined) this.cause = details.cause;
   }
 }
@@ -47,6 +55,8 @@ export class CalendarMoveError extends Error {
 function defaultErrorMessage(code: CalendarMoveErrorCode, details: CalendarMoveErrorDetails): string {
   const what = details.kind === 'task' ? 'task' : 'event';
   const plural = details.kind === 'task' ? 'Tasks' : 'Events';
+  const place = details.kind === 'task' ? 'list' : 'calendar';
+  const places = details.kind === 'task' ? 'lists' : 'calendars';
   switch (code) {
     case 'guests': return 'Events with guests cannot be moved to another account';
     case 'invitation': return 'Invitations cannot be moved to another account';
@@ -61,14 +71,30 @@ function defaultErrorMessage(code: CalendarMoveErrorCode, details: CalendarMoveE
       : 'Could not copy an attachment to the other account';
     case 'verification_failed': return `Moved ${what} did not match the original (${(details.missing ?? []).join(', ') || 'data missing'})`;
     case 'delete_refused': return `Could not remove the original ${what}; the move was cancelled`;
-    case 'both_exist': return `The ${what} was copied to the other calendar, but the original could not be removed; it now exists in both calendars`;
-    case 'create_uncertain': return `Could not confirm whether the ${what} arrived in the other calendar; the original was not touched`;
-    case 'delete_uncertain': return `The ${what} is in the new calendar, and may still be in the old one`;
+    case 'both_exist': return `The ${what} was copied to the other ${place}, but the original could not be removed; it now exists in both ${places}`;
+    case 'create_uncertain': return `Could not confirm whether the ${what} arrived in the other ${place}; the original was not touched`;
+    case 'delete_uncertain': return `The ${what} is in the new ${place}, and may still be in the old one`;
     case 'not_found': return `This ${what} no longer exists on the server`;
     case 'changed_elsewhere': return `This ${what} was just changed elsewhere; the move was cancelled`;
+    case 'removed_elsewhere': return `The original ${what} was removed or moved elsewhere meanwhile; the ${what} is in the new ${place}`;
+    case 'move_uncertain':
+      return details.sourceCalendarName && details.destCalendarName
+        ? `Could not confirm whether the ${what} is in "${details.sourceCalendarName}" or "${details.destCalendarName}"; check both ${places}`
+        : `Could not confirm whether the ${what} is in the old or the new ${place}; check both ${places}`;
     case 'custom_timezone': return `${plural} with a custom time zone cannot be moved to another account`;
     case 'private_in_shared': return 'This shared calendar does not allow private events';
   }
+}
+
+/** Whether a move error leaves server state needing a refresh of both accounts. */
+export function isUnclearMoveOutcome(error: unknown): boolean {
+  return error instanceof CalendarMoveError && (
+    error.code === 'both_exist'
+    || error.code === 'create_uncertain'
+    || error.code === 'delete_uncertain'
+    || error.code === 'removed_elsewhere'
+    || error.code === 'move_uncertain'
+  );
 }
 
 /** Marker on errors thrown when the server explicitly refused a JMAP write (method error or notCreated/notDestroyed). */

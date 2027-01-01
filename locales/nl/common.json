@@ -5713,7 +5713,13 @@
       "task_move_create_uncertain": "Kon niet bevestigen of de taak in de andere lijst is aangekomen. Het origineel is ongewijzigd.",
       "task_move_delete_uncertain": "De taak staat in de nieuwe lijst en mogelijk nog steeds in de oude.",
       "task_move_not_found": "Deze taak bestaat niet meer op de server. Er is niets verplaatst.",
-      "task_move_changed_elsewhere": "Deze taak is zojuist elders gewijzigd, dus het verplaatsen is geannuleerd. Er is niets verloren gegaan."
+      "task_move_changed_elsewhere": "Deze taak is zojuist elders gewijzigd, dus het verplaatsen is geannuleerd. Er is niets verloren gegaan.",
+      "event_move_removed_elsewhere": "De oorspronkelijke afspraak is intussen ergens anders verwijderd of verplaatst. De afspraak staat in de nieuwe agenda.",
+      "event_move_uncertain": "Kon niet bevestigen of de afspraak in de oude of de nieuwe agenda staat. Controleer beide agenda's.",
+      "event_move_uncertain_named": "Kon niet bevestigen of de afspraak in {source} of {dest} staat. Controleer beide agenda's.",
+      "task_move_removed_elsewhere": "De oorspronkelijke taak is intussen ergens anders verwijderd of verplaatst. De taak staat in de nieuwe lijst.",
+      "task_move_uncertain": "Kon niet bevestigen of de taak in de oude of de nieuwe lijst staat. Controleer beide lijsten.",
+      "task_move_uncertain_named": "Kon niet bevestigen of de taak in {source} of {dest} staat. Controleer beide lijsten."
     },
     "status": {
       "loading_calendars": "Agenda's laden...",

@@ -5719,7 +5719,13 @@
       "task_move_create_uncertain": "No se pudo confirmar si la tarea llegó a la otra lista. El original no se modificó.",
       "task_move_delete_uncertain": "La tarea está en la nueva lista y puede que siga en la anterior.",
       "task_move_not_found": "Esta tarea ya no existe en el servidor. No se movió nada.",
-      "task_move_changed_elsewhere": "Esta tarea acaba de modificarse en otro lugar, por lo que se canceló el traslado. No se perdió nada."
+      "task_move_changed_elsewhere": "Esta tarea acaba de modificarse en otro lugar, por lo que se canceló el traslado. No se perdió nada.",
+      "event_move_removed_elsewhere": "El evento original se eliminó o movió en otro lugar mientras tanto. El evento está en el nuevo calendario.",
+      "event_move_uncertain": "No se pudo confirmar si el evento está en el calendario anterior o en el nuevo. Revise ambos calendarios.",
+      "event_move_uncertain_named": "No se pudo confirmar si el evento está en {source} o en {dest}. Revise ambos calendarios.",
+      "task_move_removed_elsewhere": "La tarea original se eliminó o movió en otro lugar mientras tanto. La tarea está en la nueva lista.",
+      "task_move_uncertain": "No se pudo confirmar si la tarea está en la lista anterior o en la nueva. Revise ambas listas.",
+      "task_move_uncertain_named": "No se pudo confirmar si la tarea está en {source} o en {dest}. Revise ambas listas."
     },
     "status": {
       "loading_calendars": "Cargando calendarios...",

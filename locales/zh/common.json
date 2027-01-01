@@ -5712,7 +5712,13 @@
       "task_move_create_uncertain": "无法确认该任务是否已到达目标列表。原任务未被更改。",
       "task_move_delete_uncertain": "该任务已在新列表中，可能仍存在于原列表中。",
       "task_move_not_found": "服务器上已不存在此任务。未移动任何内容。",
-      "task_move_changed_elsewhere": "此任务刚刚在其他位置被修改，移动已取消。未丢失任何内容。"
+      "task_move_changed_elsewhere": "此任务刚刚在其他位置被修改，移动已取消。未丢失任何内容。",
+      "event_move_removed_elsewhere": "原日程在此期间已在别处被删除或移动。该日程现位于新日历中。",
+      "event_move_uncertain": "无法确认该日程是在旧日历还是新日历中。请检查两个日历。",
+      "event_move_uncertain_named": "无法确认该日程是在 {source} 还是 {dest} 中。请检查两个日历。",
+      "task_move_removed_elsewhere": "原任务在此期间已在别处被删除或移动。该任务现位于新列表中。",
+      "task_move_uncertain": "无法确认该任务是在旧列表还是新列表中。请检查两个列表。",
+      "task_move_uncertain_named": "无法确认该任务是在 {source} 还是 {dest} 中。请检查两个列表。"
     },
     "status": {
       "loading_calendars": "正在加载日历...",

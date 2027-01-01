@@ -5714,7 +5714,13 @@
       "task_move_create_uncertain": "Es konnte nicht bestätigt werden, ob die Aufgabe in der anderen Liste angekommen ist. Das Original blieb unverändert.",
       "task_move_delete_uncertain": "Die Aufgabe befindet sich in der neuen Liste und ist möglicherweise noch in der alten vorhanden.",
       "task_move_not_found": "Diese Aufgabe existiert auf dem Server nicht mehr. Es wurde nichts verschoben.",
-      "task_move_changed_elsewhere": "Diese Aufgabe wurde gerade anderswo geändert, daher wurde das Verschieben abgebrochen. Es ging nichts verloren."
+      "task_move_changed_elsewhere": "Diese Aufgabe wurde gerade anderswo geändert, daher wurde das Verschieben abgebrochen. Es ging nichts verloren.",
+      "event_move_removed_elsewhere": "Der ursprüngliche Termin wurde zwischenzeitlich woanders entfernt oder verschoben. Der Termin ist im neuen Kalender.",
+      "event_move_uncertain": "Es ließ sich nicht prüfen, ob der Termin im alten oder im neuen Kalender liegt. Prüfen Sie beide Kalender.",
+      "event_move_uncertain_named": "Es ließ sich nicht prüfen, ob der Termin in {source} oder {dest} liegt. Prüfen Sie beide Kalender.",
+      "task_move_removed_elsewhere": "Die ursprüngliche Aufgabe wurde zwischenzeitlich woanders entfernt oder verschoben. Die Aufgabe ist in der neuen Liste.",
+      "task_move_uncertain": "Es ließ sich nicht prüfen, ob die Aufgabe in der alten oder in der neuen Liste liegt. Prüfen Sie beide Listen.",
+      "task_move_uncertain_named": "Es ließ sich nicht prüfen, ob die Aufgabe in {source} oder {dest} liegt. Prüfen Sie beide Listen."
     },
     "status": {
       "loading_calendars": "Kalender werden geladen…",

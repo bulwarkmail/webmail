@@ -4,6 +4,7 @@ import { SessionConnection } from '@/lib/jmap/core/session';
 import {
   AccountUnavailableError,
   CredentialsRefusedError,
+  jmapSetError,
   RateLimitError,
   RequestNotSentError,
   RequestTimeoutError,
@@ -16,10 +17,19 @@ import {
   hasCustomTimeZone,
   hasEventGuests,
   isDefiniteNonWrite,
+  markServerRefusal,
   moveCalendarObjectAcrossAccounts,
+  preflightCrossAccountEventMove,
 } from '@/lib/jmap/calendar-move';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
+import { makeCalendar } from '@/stores/__tests__/helpers/calendars';
+import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+
+const fullRights = {
+  mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
+  mayUpdatePrivate: true, mayRSVP: true, mayShare: true, mayDelete: true,
+};
 
 /**
  * In-memory fake JMAP calendar server with fault injection (lost responses,
@@ -454,6 +464,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   SessionConnection.NETWORK_RETRY_DELAY_MS = prevRetryDelay;
 });
@@ -1264,7 +1275,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverA.allEvents('acct-shared')).toHaveLength(0);
   });
 
-  it('never rolls back a destination copy found by UID when a concurrent move already finished removing the original', async () => {
+  it('never rolls back a destination copy found by UID when a concurrent move already finished removing the original, and reports removed_elsewhere', async () => {
     serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-race-2', title: 'Concurrent', links: undefined });
 
     // Move 1 gets a 504 before reaching serverB; while Move 1 pauses, Move 2 completes the whole move (src=0, dst=1).
@@ -1276,16 +1287,15 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
       return new Response('<html>504</html>', { status: 504, headers: { 'Content-Type': 'text/html' } });
     };
 
-    const result = await moveCalendarObjectAcrossAccounts(
+    await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'ev-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
       { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
-    );
+    )).rejects.toMatchObject({ code: 'removed_elsewhere' });
 
-    expect(result.recoveredByUid).toBe(true);
-    expect(result.createdId).toBe('dst-from-move-2');
     expect(serverA.allEvents('acct-a')).toHaveLength(0);
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverB.allEvents('acct-b')[0].id).toBe('dst-from-move-2');
   });
 
   it('throws delete_uncertain without rolling back a UID-recovered copy when source changed or cannot be read', async () => {
@@ -1378,6 +1388,193 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
 
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
     expect(serverB.allEvents('acct-b')).toHaveLength(0);
+  });
+
+  it('puts the destination copy back from memory once when it disappears before post-destroy verification', async () => {
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-putback-dst', title: 'Standup', links: undefined });
+
+    // Simulate another move rolling back the destination copy right as our destroy succeeds.
+    const origDestroy = clientA.destroyCalendarObjectRaw.bind(clientA);
+    vi.spyOn(clientA, 'destroyCalendarObjectRaw').mockImplementation(async (id, acc, opts) => {
+      await origDestroy(id, acc, opts);
+      serverB.accounts.get('acct-b')!.clear();
+      serverB.bumpState('acct-b');
+    });
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    );
+
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverB.accounts.get('acct-b')!.get(result.createdId)?.title).toBe('Standup');
+  });
+
+  it('puts the copy back into destination and reports removed_elsewhere when the original disappears while taking the copy back', async () => {
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-putback-rb', title: 'Design Sync', links: undefined });
+    serverA.refuseDestroy = true;
+
+    // While rollback deletes the destination copy, another client removes the original in source.
+    const origDstDestroy = clientB.destroyCalendarObjectRaw.bind(clientB);
+    vi.spyOn(clientB, 'destroyCalendarObjectRaw').mockImplementation(async (id, acc, opts) => {
+      await origDstDestroy(id, acc, opts);
+      serverA.accounts.get('acct-a')!.delete('ev-1');
+      serverA.bumpState('acct-a');
+    });
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'removed_elsewhere' });
+
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverB.allEvents('acct-b')[0].title).toBe('Design Sync');
+  });
+
+  it('reports move_uncertain naming both calendars when the post-removal verification read gets no answer', async () => {
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-uncertain-look', title: 'Retro', links: undefined });
+
+    let destGetCalls = 0;
+    const origDestGet = clientB.getCalendarObjectFull.bind(clientB);
+    vi.spyOn(clientB, 'getCalendarObjectFull').mockImplementation(async (id, acc) => {
+      destGetCalls += 1;
+      if (destGetCalls === 2) throw new Error('Network error');
+      return origDestGet(id, acc);
+    });
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    )).rejects.toMatchObject({
+      code: 'move_uncertain',
+      sourceCalendarName: 'Personal',
+      destCalendarName: 'Team',
+    });
+  });
+
+  it('keeps the copy and reports removed_elsewhere on first-removal notFound, while post-unanswered-destroy notFound succeeds', async () => {
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-first-nf', uid: 'uid-first-nf', title: 'First NF', links: undefined });
+    vi.spyOn(clientA, 'destroyCalendarObjectRaw').mockRejectedValueOnce(
+      markServerRefusal(jmapSetError('notFound', { type: 'notFound' })),
+    );
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-first-nf' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'removed_elsewhere' });
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+
+    // By contrast, after an unanswered destroy (504), notFound confirms our own removal succeeded.
+    serverB.accounts.get('acct-b')!.clear();
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-retry-nf', uid: 'uid-retry-nf', title: 'Retry NF', links: undefined });
+    let calls = 0;
+    vi.spyOn(clientA, 'destroyCalendarObjectRaw').mockImplementation(async (id, acc) => {
+      calls += 1;
+      if (calls === 1) {
+        serverA.accounts.get(acc!)!.delete(id);
+        serverA.bumpState(acc!);
+        const err = new Error('Request failed: 504 - Gateway Timeout') as Error & { httpStatus?: number };
+        err.httpStatus = 504;
+        throw err;
+      }
+      throw markServerRefusal(jmapSetError('notFound', { type: 'notFound' }));
+    });
+
+    const ok = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-retry-nf' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    );
+    expect(ok.recoveredByUid).toBe(true);
+    expect(serverA.accounts.get('acct-a')!.has('ev-retry-nf')).toBe(false);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+  });
+
+  it('allows moving private events into shared group calendars with mayUpdatePrivate and rejects only when mayUpdatePrivate is false', async () => {
+    const srcCal = makeCalendar({ id: 'cal-a', accountId: 'acct-a', isShared: false });
+    const groupCal = makeCalendar({
+      id: 'acct-group:cal-g',
+      originalId: 'cal-g',
+      accountId: 'acct-group',
+      isShared: true,
+      myRights: { ...fullRights, mayUpdatePrivate: true },
+    });
+    const restrictedCal = makeCalendar({
+      id: 'acct-alice:cal-r',
+      originalId: 'cal-r',
+      accountId: 'acct-alice',
+      isShared: true,
+      myRights: { ...fullRights, mayUpdatePrivate: false },
+    });
+    const privEv = {
+      id: 'ev-priv-g',
+      originalId: 'ev-priv-g',
+      uid: 'uid-priv-g',
+      title: 'Private in group',
+      start: '2026-11-10T09:00:00',
+      duration: 'PT1H',
+      timeZone: 'Europe/Berlin',
+      calendarIds: { 'cal-a': true },
+      accountId: 'acct-a',
+      isOrigin: true,
+      privacy: 'private',
+    } as unknown as CalendarEvent;
+
+    expect(() => assertEventMovableAcrossAccounts(privEv, {
+      calendars: [srcCal, groupCal, restrictedCal],
+      isSubscriptionCalendar: () => false,
+      userEmails: ['me@example.test'],
+      destCalendarId: groupCal.id,
+    })).not.toThrow();
+
+    expect(() => assertEventMovableAcrossAccounts(privEv, {
+      calendars: [srcCal, groupCal, restrictedCal],
+      isSubscriptionCalendar: () => false,
+      userEmails: ['me@example.test'],
+      destCalendarId: restrictedCal.id,
+    })).toThrow(expect.objectContaining({ code: 'private_in_shared' }));
+  });
+
+  it('maps offline errors during recurring master lookup in preflightCrossAccountEventMove to CalendarMoveError offline', async () => {
+    const srcCal = makeCalendar({ id: 'cal-a', accountId: 'acct-a', isShared: false });
+    const dstCal = makeCalendar({ id: 'acct-b:cal-b', originalId: 'cal-b', accountId: 'acct-b', isShared: true });
+    const occurrence = {
+      id: 'ev-base::2026-11-17T09:00:00',
+      baseEventId: 'ev-base',
+      uid: 'uid-rec-offline',
+      title: 'Weekly',
+      start: '2026-11-17T09:00:00',
+      duration: 'PT1H',
+      timeZone: 'Europe/Berlin',
+      recurrenceId: '2026-11-17T09:00:00',
+      calendarIds: { 'cal-a': true },
+      accountId: 'acct-a',
+      isOrigin: true,
+    } as unknown as CalendarEvent;
+
+    const offlineClient = {
+      isOfflineOnly: () => false,
+      getServerUrl: () => 'https://mail.example.test',
+      getCalendarsAccountId: () => 'acct-a',
+      getCalendarObjectFull: vi.fn(async () => { throw new TypeError('Failed to fetch'); }),
+      findCalendarObjectIdsByUid: vi.fn(async () => { throw new TypeError('Failed to fetch'); }),
+    } as unknown as IJMAPClient;
+
+    await expect(preflightCrossAccountEventMove({
+      client: offlineClient,
+      event: occurrence,
+      destCalendarId: dstCal.id,
+      calendars: [srcCal, dstCal],
+      isSubscriptionCalendar: () => false,
+      userEmails: ['me@example.test'],
+      scope: 'all',
+    })).rejects.toMatchObject({ code: 'offline' });
   });
 });
 

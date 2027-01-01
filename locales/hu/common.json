@@ -5735,7 +5735,13 @@
       "task_move_create_uncertain": "Nem sikerült megerősíteni, hogy a feladat megérkezett-e a másik listába. Az eredeti változatlan maradt.",
       "task_move_delete_uncertain": "A feladat az új listában van, és lehet, hogy a régiben is megmaradt.",
       "task_move_not_found": "Ez a feladat már nem létezik a szerveren. Semmi sem lett áthelyezve.",
-      "task_move_changed_elsewhere": "Ezt a feladatot éppen máshol módosították, ezért az áthelyezés megszakadt. Nem veszett el semmi."
+      "task_move_changed_elsewhere": "Ezt a feladatot éppen máshol módosították, ezért az áthelyezés megszakadt. Nem veszett el semmi.",
+      "event_move_removed_elsewhere": "Az eredeti eseményt közben máshol eltávolították vagy áthelyezték. Az esemény az új naptárban van.",
+      "event_move_uncertain": "Nem sikerült ellenőrizni, hogy az esemény a régi vagy az új naptárban van-e. Ellenőrizd mindkét naptárt.",
+      "event_move_uncertain_named": "Nem sikerült ellenőrizni, hogy az esemény a(z) {source} vagy a(z) {dest} naptárban van-e. Ellenőrizd mindkét naptárt.",
+      "task_move_removed_elsewhere": "Az eredeti feladatot közben máshol eltávolították vagy áthelyezték. A feladat az új listában van.",
+      "task_move_uncertain": "Nem sikerült ellenőrizni, hogy a feladat a régi vagy az új listában van-e. Ellenőrizd mindkét listát.",
+      "task_move_uncertain_named": "Nem sikerült ellenőrizni, hogy a feladat a(z) {source} vagy a(z) {dest} listában van-e. Ellenőrizd mindkét listát."
     },
     "status": {
       "loading_calendars": "Naptárak betöltése...",

@@ -4,7 +4,7 @@ import { debug } from '@/lib/debug';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData, normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
-import { CalendarMoveError } from '@/lib/jmap/calendar-move-error';
+import { CalendarMoveError, isUnclearMoveOutcome } from '@/lib/jmap/calendar-move-error';
 import { isServerRecurrenceInstance } from '@/lib/recurrence-instances';
 import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
 import { currentStoreEpoch } from '@/lib/store-epoch';
@@ -434,6 +434,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
             userEmails,
             sourceCalendar: sourceCal,
             destCalendar: destCal,
+            sourceCalendarName: sourceCal?.name,
+            destCalendarName: destCal.name,
           },
         );
 
@@ -480,10 +482,7 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         void calendarHooks.onAfterEventDelete.emit({ eventId: sourceStoreBaseId, title: event.title || '' });
         return mappedCreated;
       } catch (error) {
-        if (
-          error instanceof CalendarMoveError
-          && (error.code === 'both_exist' || error.code === 'create_uncertain' || error.code === 'delete_uncertain')
-        ) {
+        if (isUnclearMoveOutcome(error)) {
           void refreshBothAccounts();
         }
         debug.error('Failed to move event to another account:', error);

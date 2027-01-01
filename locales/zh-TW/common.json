@@ -5738,7 +5738,13 @@
       "task_move_create_uncertain": "無法確認該工作是否已到達目標清單。原工作未被變更。",
       "task_move_delete_uncertain": "該工作已在新清單中，可能仍存在於原清單中。",
       "task_move_not_found": "伺服器上已不存在此工作。未移動任何內容。",
-      "task_move_changed_elsewhere": "此工作剛剛在其他地方被修改，已取消移動。未遺失任何資料。"
+      "task_move_changed_elsewhere": "此工作剛剛在其他地方被修改，已取消移動。未遺失任何資料。",
+      "event_move_removed_elsewhere": "原活動在此期間已在別處遭到刪除或移動。該活動目前位於新日曆中。",
+      "event_move_uncertain": "無法確認該活動是在舊日曆還是新日曆中。請檢查兩個日曆。",
+      "event_move_uncertain_named": "無法確認該活動是在 {source} 還是 {dest} 中。請檢查兩個日曆。",
+      "task_move_removed_elsewhere": "原工作在此期間已在別處遭到刪除或移動。該工作目前位於新清單中。",
+      "task_move_uncertain": "無法確認該工作是在舊清單還是新清單中。請檢查兩個清單。",
+      "task_move_uncertain_named": "無法確認該工作是在 {source} 還是 {dest} 中。請檢查兩個清單。"
     },
     "status": {
       "loading_calendars": "正在載入行事曆…",

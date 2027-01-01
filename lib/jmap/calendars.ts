@@ -2194,10 +2194,11 @@ export class CalendarSteps {
           call("Calendar/get", {
             accountId,
             ids: [calendarId],
-            properties: ["id", "defaultAlertsWithTime", "defaultAlertsWithoutTime"],
+            properties: ["id", "name", "defaultAlertsWithTime", "defaultAlertsWithoutTime"],
           }, "0"),
         ], this.c.calendarUsing(), { networkOnly: true });
         const list = resultOf(answerAt(res, 0), "Calendar/get")?.list as Array<{
+          name?: string;
           defaultAlertsWithTime?: Calendar["defaultAlertsWithTime"];
           defaultAlertsWithoutTime?: Calendar["defaultAlertsWithoutTime"];
         }> | undefined;

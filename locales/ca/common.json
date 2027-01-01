@@ -5739,7 +5739,13 @@
       "task_move_create_uncertain": "No s’ha pogut confirmar si la tasca ha arribat a l’altra llista. L’original no s’ha tocat.",
       "task_move_delete_uncertain": "La tasca és a la llista nova i potser encara és a l’antiga.",
       "task_move_not_found": "Aquesta tasca ja no existeix al servidor. No s’ha mogut res.",
-      "task_move_changed_elsewhere": "Aquesta tasca s’acaba de modificar en un altre lloc, així que s’ha cancel·lat el trasllat. No s’ha perdut res."
+      "task_move_changed_elsewhere": "Aquesta tasca s’acaba de modificar en un altre lloc, així que s’ha cancel·lat el trasllat. No s’ha perdut res.",
+      "event_move_removed_elsewhere": "Mentrestant, l'esdeveniment original s'ha eliminat o mogut en un altre lloc. L'esdeveniment és al calendari nou.",
+      "event_move_uncertain": "No s'ha pogut confirmar si l'esdeveniment és al calendari antic o al nou. Comproveu tots dos calendaris.",
+      "event_move_uncertain_named": "No s'ha pogut confirmar si l'esdeveniment és a {source} o a {dest}. Comproveu tots dos calendaris.",
+      "task_move_removed_elsewhere": "Mentrestant, la tasca original s'ha eliminat o mogut en un altre lloc. La tasca és a la llista nova.",
+      "task_move_uncertain": "No s'ha pogut confirmar si la tasca és a la llista antiga o a la nova. Comproveu totes dues llistes.",
+      "task_move_uncertain_named": "No s'ha pogut confirmar si la tasca és a {source} o a {dest}. Comproveu totes dues llistes."
     },
     "status": {
       "loading_calendars": "Carregant els calendaris...",

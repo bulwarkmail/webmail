@@ -5739,7 +5739,13 @@
       "task_move_create_uncertain": "Nu s-a putut confirma dacă sarcina a ajuns în cealaltă listă. Originalul nu a fost modificat.",
       "task_move_delete_uncertain": "Sarcina este în lista nouă și este posibil să fie încă și în cea veche.",
       "task_move_not_found": "Această sarcină nu mai există pe server. Nu s-a mutat nimic.",
-      "task_move_changed_elsewhere": "Această sarcină tocmai a fost modificată în altă parte, astfel că mutarea a fost anulată. Nu s-a pierdut nimic."
+      "task_move_changed_elsewhere": "Această sarcină tocmai a fost modificată în altă parte, astfel că mutarea a fost anulată. Nu s-a pierdut nimic.",
+      "event_move_removed_elsewhere": "Evenimentul original a fost șters sau mutat în altă parte între timp. Evenimentul se află în noul calendar.",
+      "event_move_uncertain": "Nu s-a putut confirma dacă evenimentul este în calendarul vechi sau în cel nou. Verificați ambele calendare.",
+      "event_move_uncertain_named": "Nu s-a putut confirma dacă evenimentul este în {source} sau în {dest}. Verificați ambele calendare.",
+      "task_move_removed_elsewhere": "Sarcina originală a fost ștearsă sau mutată în altă parte între timp. Sarcina se află în noua listă.",
+      "task_move_uncertain": "Nu s-a putut confirma dacă sarcina este în lista veche sau în cea nouă. Verificați ambele liste.",
+      "task_move_uncertain_named": "Nu s-a putut confirma dacă sarcina este în {source} sau în {dest}. Verificați ambele liste."
     },
     "status": {
       "loading_calendars": "Se încarcă calendarele...",

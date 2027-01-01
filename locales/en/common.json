@@ -5741,7 +5741,13 @@
       "task_move_create_uncertain": "Couldn't confirm whether the task arrived in the other list. The original wasn't touched.",
       "task_move_delete_uncertain": "The task is in the new list, and may still be in the old one.",
       "task_move_not_found": "This task no longer exists on the server. Nothing was moved.",
-      "task_move_changed_elsewhere": "This task was just changed elsewhere, so the move was cancelled. Nothing was lost."
+      "task_move_changed_elsewhere": "This task was just changed elsewhere, so the move was cancelled. Nothing was lost.",
+      "event_move_removed_elsewhere": "The original event was removed or moved elsewhere meanwhile. The event is in the new calendar.",
+      "event_move_uncertain": "Couldn't confirm whether the event is in the old or the new calendar. Check both calendars.",
+      "event_move_uncertain_named": "Couldn't confirm whether the event is in {source} or {dest}. Check both calendars.",
+      "task_move_removed_elsewhere": "The original task was removed or moved elsewhere meanwhile. The task is in the new list.",
+      "task_move_uncertain": "Couldn't confirm whether the task is in the old or the new list. Check both lists.",
+      "task_move_uncertain_named": "Couldn't confirm whether the task is in {source} or {dest}. Check both lists."
     },
     "status": {
       "loading_calendars": "Loading calendars…",

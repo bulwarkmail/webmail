@@ -15,6 +15,7 @@ import { jmapSetError } from '@/lib/jmap/core/errors';
 import { FakeBroadcastChannel } from '@/lib/__tests__/fixtures/fake-broadcast-channel';
 import { makeCalendar } from '@/stores/__tests__/helpers/calendars';
 import { setClientLookup } from '@/stores/client-registry';
+import { buildCrossAccountIdPrefix } from '@/lib/cross-account-ids';
 import { bumpStoreEpoch } from '@/lib/store-epoch';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Calendar, CalendarEvent, CalendarTask } from '@/lib/jmap/types';
@@ -727,7 +728,15 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     const srcAlert = { da1: { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M', relativeTo: 'start' } } } as unknown as NonNullable<Calendar['defaultAlertsWithTime']>;
     const dstAlert = { da2: { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT30M', relativeTo: 'start' } } } as unknown as NonNullable<Calendar['defaultAlertsWithTime']>;
     const calSrc = makeCal({ id: 'cal-a', name: 'Personal', accountId: 'acc-a', isShared: false, defaultAlertsWithTime: srcAlert });
-    const calShared = makeCal({ id: 'acc-b:cal-b', originalId: 'cal-b', name: 'Alice Shared', accountId: 'acc-b', isShared: true, defaultAlertsWithTime: dstAlert });
+    const calShared = makeCal({
+      id: 'acc-b:cal-b',
+      originalId: 'cal-b',
+      name: 'Alice Shared',
+      accountId: 'acc-b',
+      isShared: true,
+      defaultAlertsWithTime: dstAlert,
+      myRights: { ...fullRights, mayUpdatePrivate: false },
+    });
 
     const privateEv = {
       id: 'ev-priv', originalId: 'ev-priv', uid: 'u-priv', title: 'Private note',
@@ -917,6 +926,146 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     expect(back.uid).toBe('u-undo');
     expect(back.calendarIds).toEqual({ 'cal-a': true });
   });
+
+  it('moves a private event into a group calendar and allows Undo back into the group calendar', async () => {
+    const accounts: Record<string, Map<string, Record<string, unknown>>> = {
+      'acc-a': new Map(),
+      'acc-group': new Map([['ev-gp', {
+        id: 'ev-gp', '@type': 'Event', uid: 'u-gp', title: 'Private Group Event',
+        start: '2026-11-10T09:00:00', duration: 'PT1H', timeZone: 'Europe/Berlin',
+        calendarIds: { 'cal-g': true }, privacy: 'private',
+      }]]),
+    };
+    const fakeClient = makeFakeMoveClient(accounts, 'acc-a');
+    const calPersonal = makeCal({ id: 'cal-a', name: 'Personal', accountId: 'acc-a', isShared: false });
+    const calGroup = makeCal({
+      id: 'acc-group:cal-g',
+      originalId: 'cal-g',
+      name: 'Engineering Group',
+      accountId: 'acc-group',
+      isShared: true,
+      myRights: { ...fullRights, mayUpdatePrivate: true },
+    });
+    const ev = {
+      id: 'acc-group:ev-gp',
+      originalId: 'ev-gp',
+      uid: 'u-gp',
+      title: 'Private Group Event',
+      start: '2026-11-10T09:00:00',
+      duration: 'PT1H',
+      timeZone: 'Europe/Berlin',
+      calendarIds: { 'acc-group:cal-g': true },
+      accountId: 'acc-group',
+      isShared: true,
+      isOrigin: true,
+      privacy: 'private',
+    } as unknown as CalendarEvent;
+    useAuthStore.setState({ client: fakeClient as never });
+    useCalendarStore.setState({ calendars: [calPersonal, calGroup], events: [ev] });
+
+    // Move private event OUT of group calendar into personal calendar.
+    const moved = await useCalendarStore.getState().moveEventToAccount(fakeClient as never, ev, calPersonal.id, { userEmails: ['me@example.test'] });
+    expect(moved).toBeTruthy();
+    expect(accounts['acc-group'].size).toBe(0);
+    expect(accounts['acc-a'].size).toBe(1);
+
+    // Undo: move private event BACK into group calendar (must NOT be rejected by preflight).
+    const restored = await useCalendarStore.getState().moveEventToAccount(fakeClient as never, moved!, calGroup.id, { userEmails: ['me@example.test'] });
+    expect(restored).toBeTruthy();
+    expect(accounts['acc-a'].size).toBe(0);
+    expect(accounts['acc-group'].size).toBe(1);
+    expect(Array.from(accounts['acc-group'].values())[0].privacy).toBe('private');
+  });
+
+  it('resolves unloaded calendar defaults on cross-login task moves and refreshes both accounts on shared-list unclear outcomes', async () => {
+    const srcAlert = { da1: { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M', relativeTo: 'start' } } } as unknown as NonNullable<Calendar['defaultAlertsWithTime']>;
+    const accountsA = {
+      'acc-a': new Map<string, Record<string, unknown>>([['t-def', {
+        id: 't-def', '@type': 'Task', uid: 'u-t-def', title: 'Task with default alert',
+        due: '2026-11-10T12:00:00', progress: 'needs-action',
+        calendarIds: { 'cal-a': true }, useDefaultAlerts: true,
+      }]]),
+    };
+    const accountsB = { 'acc-b': new Map<string, Record<string, unknown>>() };
+    const clientA = {
+      ...makeFakeMoveClient(accountsA, 'acc-a'),
+      getAllCalendars: vi.fn(async () => [makeCal({ id: 'cal-a', accountId: 'acc-a', defaultAlertsWithTime: srcAlert })]),
+      getCalendarTasks: vi.fn(async () => []),
+    };
+    const clientB = {
+      ...makeFakeMoveClient(accountsB, 'acc-b'),
+      getAllCalendars: vi.fn(async () => [makeCal({ id: 'cal-b', accountId: 'acc-b' })]),
+      getCalendarTasks: vi.fn(async () => []),
+    };
+
+    const { setClientLookup } = await import('@/stores/client-registry');
+    setClientLookup((id) => (id === 'login-a' ? clientA as never : id === 'login-b' ? clientB as never : undefined));
+    useAuthStore.setState({ client: clientA as never });
+    // Calendar store is empty (user opened Tasks directly without opening Calendar).
+    useCalendarStore.setState({ calendars: [], events: [] });
+    useTaskStore.setState({
+      tasks: [{
+        id: `${buildCrossAccountIdPrefix('login-a')}t-def`,
+        uid: 'u-t-def',
+        title: 'Task with default alert',
+        due: '2026-11-10T12:00:00',
+        progress: 'needs-action',
+        calendarIds: { [`${buildCrossAccountIdPrefix('login-a')}cal-a`]: true },
+        useDefaultAlerts: true,
+      } as unknown as CalendarTask],
+    });
+
+    await useTaskStore.getState().updateTask(clientA as never, `${buildCrossAccountIdPrefix('login-a')}t-def`, {
+      calendarIds: { [`${buildCrossAccountIdPrefix('login-b')}cal-b`]: true },
+    });
+
+    const movedTask = Array.from(accountsB['acc-b'].values())[0];
+    expect(movedTask.useDefaultAlerts).toBe(false);
+    expect(Object.values((movedTask.alerts as Record<string, { trigger?: { offset?: string } }>) ?? {})).toHaveLength(1);
+    expect(Object.values((movedTask.alerts as Record<string, { trigger?: { offset?: string } }>) ?? {})[0]?.trigger?.offset).toBe('-PT15M');
+
+    // Same-login multi-login shared move and single-login shared move both notify source + destination accounts on unclear outcomes.
+    const stateChanges: string[] = [];
+    const { setOfflineHooks } = await import('@/lib/jmap/offline-hooks');
+    setOfflineHooks({
+      intercept: async () => null,
+      record: () => {},
+      stateChange: (_c: unknown, payload: { changed?: Record<string, unknown> }) => {
+        for (const accId of Object.keys(payload.changed ?? {})) stateChanges.push(accId);
+      },
+    } as never);
+
+    try {
+      const fetchTasksSpy = vi.fn(async () => {});
+      useTaskStore.setState({ fetchTasks: fetchTasksSpy as never });
+
+      const sharedFailClient = {
+        ...clientA,
+        updateCalendarTask: vi.fn(async () => { throw new CalendarMoveError('delete_uncertain', { kind: 'task' }); }),
+      };
+      setClientLookup((id) => (id === 'login-a' ? sharedFailClient as never : undefined));
+      useAuthStore.setState({ client: sharedFailClient as never });
+
+      // Multi-login same-login-to-shared branch
+      await expect(useTaskStore.getState().updateTask(sharedFailClient as never, `${buildCrossAccountIdPrefix('login-a')}t-1`, {
+        calendarIds: { [`${buildCrossAccountIdPrefix('login-a')}acc-shared:cal-s`]: true },
+      })).rejects.toMatchObject({ code: 'delete_uncertain' });
+      expect(stateChanges).toContain('acc-a');
+      expect(stateChanges).toContain('acc-shared');
+      expect(fetchTasksSpy).toHaveBeenCalledTimes(1);
+
+      // Single-login shared branch
+      stateChanges.length = 0;
+      await expect(useTaskStore.getState().updateTask(sharedFailClient as never, 't-1', {
+        calendarIds: { 'acc-shared:cal-s': true },
+      })).rejects.toMatchObject({ code: 'delete_uncertain' });
+      expect(stateChanges).toContain('acc-a');
+      expect(stateChanges).toContain('acc-shared');
+      expect(fetchTasksSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      setOfflineHooks(null);
+    }
+  });
 });
 
 describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
@@ -936,6 +1085,8 @@ describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
     ['delete_uncertain', 'event_move_delete_uncertain'],
     ['not_found', 'event_move_not_found'],
     ['changed_elsewhere', 'event_move_changed_elsewhere'],
+    ['removed_elsewhere', 'event_move_removed_elsewhere'],
+    ['move_uncertain', 'event_move_uncertain'],
     ['custom_timezone', 'event_move_custom_timezone'],
     ['private_in_shared', 'event_move_private_in_shared'],
   ];
@@ -955,9 +1106,23 @@ describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
     ['delete_uncertain', 'task_move_delete_uncertain'],
     ['not_found', 'task_move_not_found'],
     ['changed_elsewhere', 'task_move_changed_elsewhere'],
+    ['removed_elsewhere', 'task_move_removed_elsewhere'],
+    ['move_uncertain', 'task_move_uncertain'],
   ])('maps task %s to %s', (code, key) => {
     const { result } = renderHook(() => useCalendarErrorMessage());
     expect(result.current(new CalendarMoveError(code, { kind: 'task' }), 'fallback')).toBe(key);
+  });
+
+  it('maps move_uncertain with calendar names to the named message key', () => {
+    const { result } = renderHook(() => useCalendarErrorMessage());
+    expect(result.current(
+      new CalendarMoveError('move_uncertain', { sourceCalendarName: 'Personal', destCalendarName: 'Team' }),
+      'fallback',
+    )).toBe('event_move_uncertain_named');
+    expect(result.current(
+      new CalendarMoveError('move_uncertain', { kind: 'task', sourceCalendarName: 'Personal', destCalendarName: 'Team' }),
+      'fallback',
+    )).toBe('task_move_uncertain_named');
   });
 
   it('maps attachment_failed with and without attachmentName', () => {

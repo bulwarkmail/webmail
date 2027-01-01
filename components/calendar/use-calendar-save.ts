@@ -322,12 +322,26 @@ export function useCalendarSave(
                 const reason = describeError(moveError, t("notifications.event_move_error"));
                 if (
                   moveError instanceof CalendarMoveError
-                  && (moveError.code === "both_exist" || moveError.code === "delete_uncertain")
+                  && (moveError.code === "both_exist"
+                    || moveError.code === "delete_uncertain"
+                    || moveError.code === "removed_elsewhere"
+                    || moveError.code === "move_uncertain")
                 ) {
                   toast.error(reason);
                 } else {
                   toast.error(t("notifications.event_saved_move_failed", { reason }));
                 }
+                return;
+              }
+              if (
+                moveError instanceof CalendarMoveError
+                && moveError.code === "removed_elsewhere"
+              ) {
+                if (isOwnEditorStillOpen()) {
+                  setShowEventModal(false);
+                  setEditEvent(null);
+                }
+                toast.error(describeError(moveError, t("notifications.event_move_error")));
                 return;
               }
               throw moveError;

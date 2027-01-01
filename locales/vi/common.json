@@ -5741,7 +5741,13 @@
       "task_move_create_uncertain": "Không thể xác nhận công việc đã sang danh sách kia hay chưa. Bản gốc vẫn nguyên vẹn.",
       "task_move_delete_uncertain": "Công việc đã ở trong danh sách mới và có thể vẫn còn trong danh sách cũ.",
       "task_move_not_found": "Công việc này không còn trên máy chủ. Chưa có gì được chuyển.",
-      "task_move_changed_elsewhere": "Công việc này vừa được sửa ở nơi khác nên việc chuyển đã bị hủy. Không có dữ liệu nào bị mất."
+      "task_move_changed_elsewhere": "Công việc này vừa được sửa ở nơi khác nên việc chuyển đã bị hủy. Không có dữ liệu nào bị mất.",
+      "event_move_removed_elsewhere": "Sự kiện gốc đã bị xóa hoặc chuyển đi ở nơi khác trong lúc đó. Sự kiện hiện ở trong lịch mới.",
+      "event_move_uncertain": "Không thể xác nhận sự kiện đang ở lịch cũ hay lịch mới. Hãy kiểm tra cả hai lịch.",
+      "event_move_uncertain_named": "Không thể xác nhận sự kiện đang ở {source} hay {dest}. Hãy kiểm tra cả hai lịch.",
+      "task_move_removed_elsewhere": "Công việc gốc đã bị xóa hoặc chuyển đi ở nơi khác trong lúc đó. Công việc hiện ở trong danh sách mới.",
+      "task_move_uncertain": "Không thể xác nhận công việc đang ở danh sách cũ hay danh sách mới. Hãy kiểm tra cả hai danh sách.",
+      "task_move_uncertain_named": "Không thể xác nhận công việc đang ở {source} hay {dest}. Hãy kiểm tra cả hai danh sách."
     },
     "status": {
       "loading_calendars": "Đang tải lịch…",

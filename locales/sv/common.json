@@ -5744,7 +5744,13 @@
       "task_move_create_uncertain": "Det gick inte att bekräfta om uppgiften kom fram till den andra listan. Originalet rördes inte.",
       "task_move_delete_uncertain": "Uppgiften finns i den nya listan och kan fortfarande finnas kvar i den gamla.",
       "task_move_not_found": "Den här uppgiften finns inte längre på servern. Inget flyttades.",
-      "task_move_changed_elsewhere": "Den här uppgiften ändrades nyss på annat håll, så flytten avbröts. Inget gick förlorat."
+      "task_move_changed_elsewhere": "Den här uppgiften ändrades nyss på annat håll, så flytten avbröts. Inget gick förlorat.",
+      "event_move_removed_elsewhere": "Den ursprungliga händelsen togs bort eller flyttades någon annanstans under tiden. Händelsen finns i den nya kalendern.",
+      "event_move_uncertain": "Det gick inte att bekräfta om händelsen finns i den gamla eller den nya kalendern. Kontrollera båda kalendrarna.",
+      "event_move_uncertain_named": "Det gick inte att bekräfta om händelsen finns i {source} eller {dest}. Kontrollera båda kalendrarna.",
+      "task_move_removed_elsewhere": "Den ursprungliga uppgiften togs bort eller flyttades någon annanstans under tiden. Uppgiften finns i den nya listan.",
+      "task_move_uncertain": "Det gick inte att bekräfta om uppgiften finns i den gamla eller den nya listan. Kontrollera båda listorna.",
+      "task_move_uncertain_named": "Det gick inte att bekräfta om uppgiften finns i {source} eller {dest}. Kontrollera båda listorna."
     },
     "status": {
       "loading_calendars": "Läser in kalendrar…",

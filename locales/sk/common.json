@@ -5738,7 +5738,13 @@
       "task_move_create_uncertain": "Nepodarilo sa potvrdiť, či úloha dorazila do druhého zoznamu. Pôvodná úloha zostala nedotknutá.",
       "task_move_delete_uncertain": "Úloha je v novom zozname a môže byť stále aj v starom.",
       "task_move_not_found": "Táto úloha už na serveri neexistuje. Nič sa nepresunulo.",
-      "task_move_changed_elsewhere": "Táto úloha bola práve zmenená inde, preto bol presun zrušený. Nič sa nestratilo."
+      "task_move_changed_elsewhere": "Táto úloha bola práve zmenená inde, preto bol presun zrušený. Nič sa nestratilo.",
+      "event_move_removed_elsewhere": "Pôvodná udalosť bola medzitým inde odstránená alebo presunutá. Udalosť je v novom kalendári.",
+      "event_move_uncertain": "Nepodarilo sa overiť, či je udalosť v starom alebo novom kalendári. Skontrolujte oba kalendáre.",
+      "event_move_uncertain_named": "Nepodarilo sa overiť, či je udalosť v {source} alebo {dest}. Skontrolujte oba kalendáre.",
+      "task_move_removed_elsewhere": "Pôvodná úloha bola medzitým inde odstránená alebo presunutá. Úloha je v novom zozname.",
+      "task_move_uncertain": "Nepodarilo sa overiť, či je úloha v starom alebo novom zozname. Skontrolujte oba zoznamy.",
+      "task_move_uncertain_named": "Nepodarilo sa overiť, či je úloha v {source} alebo {dest}. Skontrolujte oba zoznamy."
     },
     "status": {
       "loading_calendars": "Načítavanie kalendárov...",

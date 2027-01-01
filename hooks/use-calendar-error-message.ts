@@ -45,6 +45,11 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
         case "delete_uncertain": return t(`${prefix}delete_uncertain`);
         case "not_found": return t(`${prefix}not_found`);
         case "changed_elsewhere": return t(`${prefix}changed_elsewhere`);
+        case "removed_elsewhere": return t(`${prefix}removed_elsewhere`);
+        case "move_uncertain":
+          return error.sourceCalendarName && error.destCalendarName
+            ? t(`${prefix}uncertain_named`, { source: error.sourceCalendarName, dest: error.destCalendarName })
+            : t(`${prefix}uncertain`);
         case "custom_timezone": return t("event_move_custom_timezone");
         case "private_in_shared": return t("event_move_private_in_shared");
       }
