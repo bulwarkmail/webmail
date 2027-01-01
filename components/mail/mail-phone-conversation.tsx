@@ -121,8 +121,6 @@ export function renderPhoneConversation(get: StoreGet, {
           ));
         });
       }}
-      // Delete in a message's ⋮ (#2124): the rest of the conversation stays
-      // open, unless that was its last message.
       // Move and Tag in a message's ⋮ (#2703): the same action as the list's
       // menu for this one message, then reload the conversation from the server.
       onMoveMessage={conversationBlobSource && !offered.unavailable ? (email, mailboxId) => {
@@ -142,6 +140,8 @@ export function renderPhoneConversation(get: StoreGet, {
           if (tagged) reload();
         });
       } : undefined}
+      // Delete in a message's ⋮ (#2124): the rest of the conversation stays
+      // open, unless that was its last message.
       onDeleteMessage={conversationBlobSource ? (email) => {
         void handleDeleteConversationMessage(email, conversationBlobSource, {
           leave: () => {
