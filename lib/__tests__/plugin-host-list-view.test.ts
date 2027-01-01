@@ -93,6 +93,13 @@ describe('api.email.getListView', () => {
     useEmailStore.setState({ searchMailboxId: 'inbox', searchFilters: { ...DEFAULT_SEARCH_FILTERS } } as never);
     expect((await view()).search).toEqual({ text: 'invoice', allFolders: false });
     expect((await view()).folder?.id).toBe('inbox');
+
+    // A relative olderThan filter is reported as value + unit, not a resolved date.
+    useEmailStore.setState({
+      searchQuery: '',
+      searchFilters: { ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 3, unit: 'months' } },
+    } as never);
+    expect((await view()).search).toEqual({ olderThan: { value: 3, unit: 'months' }, allFolders: false });
   });
 
   it('names the tag of a tag view and the unified inbox, which have no folder', async () => {

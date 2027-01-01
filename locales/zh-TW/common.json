@@ -6454,7 +6454,18 @@
     "any_size": "任意大小",
     "larger_than_mb": "大於 {size} MB",
     "custom_size": "自訂大小",
-    "name_or_address": "姓名或地址"
+    "name_or_address": "姓名或地址",
+    "older_than_days": "{count, plural, other {早於 # 天前}}",
+    "older_than_weeks": "{count, plural, other {早於 # 週前}}",
+    "older_than_months": "{count, plural, other {早於 # 個月前}}",
+    "older_than_years": "{count, plural, other {早於 # 年前}}",
+    "older_than_other": "早於...",
+    "older_than_amount": "數量",
+    "older_than_unit": "單位",
+    "unit_days": "{count, plural, other {天}}",
+    "unit_weeks": "{count, plural, other {週}}",
+    "unit_months": "{count, plural, other {個月}}",
+    "unit_years": "{count, plural, other {年}}"
   },
   "welcome": {
     "title": "歡迎使用您的信件匣",

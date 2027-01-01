@@ -6459,7 +6459,18 @@
     "any_size": "Katera koli velikost",
     "larger_than_mb": "Večje od {size} MB",
     "custom_size": "Velikost po meri",
-    "name_or_address": "Ime ali naslov"
+    "name_or_address": "Ime ali naslov",
+    "older_than_days": "{count, plural, one {Starejše od # dneva} two {Starejše od # dni} few {Starejše od # dni} other {Starejše od # dni}}",
+    "older_than_weeks": "{count, plural, one {Starejše od # tedna} two {Starejše od # tednov} few {Starejše od # tednov} other {Starejše od # tednov}}",
+    "older_than_months": "{count, plural, one {Starejše od # meseca} two {Starejše od # mesecev} few {Starejše od # mesecev} other {Starejše od # mesecev}}",
+    "older_than_years": "{count, plural, one {Starejše od # leta} two {Starejše od # let} few {Starejše od # let} other {Starejše od # let}}",
+    "older_than_other": "Starejše od...",
+    "older_than_amount": "Število",
+    "older_than_unit": "Enota",
+    "unit_days": "{count, plural, one {dan} two {dneva} few {dnevi} other {dni}}",
+    "unit_weeks": "{count, plural, one {teden} two {tedna} few {tedni} other {tednov}}",
+    "unit_months": "{count, plural, one {mesec} two {meseca} few {meseci} other {mesecev}}",
+    "unit_years": "{count, plural, one {leto} two {leti} few {leta} other {let}}"
   },
   "welcome": {
     "title": "Dobrodošli v svojem poštnem predalu",

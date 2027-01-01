@@ -6460,7 +6460,18 @@
     "any_size": "Vilken storlek som helst",
     "larger_than_mb": "Större än {size} MB",
     "custom_size": "Anpassad storlek",
-    "name_or_address": "Namn eller adress"
+    "name_or_address": "Namn eller adress",
+    "older_than_days": "{count, plural, one {Äldre än # dag} other {Äldre än # dagar}}",
+    "older_than_weeks": "{count, plural, one {Äldre än # vecka} other {Äldre än # veckor}}",
+    "older_than_months": "{count, plural, one {Äldre än # månad} other {Äldre än # månader}}",
+    "older_than_years": "{count, plural, one {Äldre än # år} other {Äldre än # år}}",
+    "older_than_other": "Äldre än...",
+    "older_than_amount": "Antal",
+    "older_than_unit": "Enhet",
+    "unit_days": "{count, plural, one {dag} other {dagar}}",
+    "unit_weeks": "{count, plural, one {vecka} other {veckor}}",
+    "unit_months": "{count, plural, one {månad} other {månader}}",
+    "unit_years": "{count, plural, one {år} other {år}}"
   },
   "welcome": {
     "title": "Välkommen till din brevlåda",

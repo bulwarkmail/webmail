@@ -17,10 +17,9 @@ import { NO_SELECTION } from "@/stores/email/row-patches";
 import { LIST_HOOK_BUDGET_MS, prepareFetchedRows } from "@/stores/email/scheduled";
 import { emailStoreOf } from "@/stores/email/store-handle";
 import { endFirstPage } from "@/stores/email/reload-list";
-import { acrossAccountsSearchOptions, currentSearchScopeDefault, pluginSearchResultIds, transformSearch, withSnippetBatches } from "@/stores/email/search-helpers";
+import { acrossAccountsSearchOptions, currentSearchScopeDefault, pinSearchTime, pluginSearchResultIds, transformSearch, withSnippetBatches, type SearchTime } from "@/stores/email/search-helpers";
 import { cancelEmailSearch, forgetProvidedSearchResults, highlightWhenSnippetsArrive, startProvidedSearchResults } from "@/stores/email/search-results";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
-import { getEffectiveTimeZone } from "@/lib/timezone";
 
 /** A page of search results, from one account or several. */
 interface SearchPage {
@@ -93,13 +92,14 @@ async function findSearchPage(
   terms: SearchTerms,
   mailboxes: () => Mailbox[],
   isCurrentSearch: () => boolean,
+  searchTime: SearchTime,
 ): Promise<SearchFound | undefined> {
   const { isUnifiedView, unifiedRole, crossView, searchMailboxId, selectedKeyword } = view;
   const { query, filters, advanced } = terms;
   const emailsPerPage = useSettingsStore.getState().emailsPerPage;
   const viewing = get().viewingAccountId;
   const fieldFilter = (mailboxId?: string, login = viewing) =>
-    buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(login), getEffectiveTimeZone());
+    buildJMAPFilter(query, askedFilters(get, filters), mailboxId, knownTagIds(login), searchTime.timeZone, searchTime.now);
   if (isUnifiedView && crossView) {
     const built = await buildUnifiedAccountClients(unifiedScopeOptions());
     if (!isCurrentSearch()) return undefined;
@@ -268,7 +268,7 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
         const view = get();
         startProvidedSearchResults(search.query, view.searchFilters, { get, set });
         const terms: SearchTerms = { ...search, advanced: false };
-        const found = await findSearchPage(get, client, view, terms, () => mailboxesInView(get()), isCurrentSearch);
+        const found = await findSearchPage(get, client, view, terms, () => mailboxesInView(get()), isCurrentSearch, pinSearchTime(get));
         if (!found) return;
         const page = await finishSearchPage(client, found, { query: search.query, filters: view.searchFilters }, isCurrentSearch, get, stillShown);
         if (!page) return;
@@ -331,11 +331,12 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
           startProvidedSearchResults(searchQuery, searchFilters, { get, set });
         }
         const terms: SearchTerms = { query: searchQuery, filters: searchFilters, advanced: true };
+        const searchTime = pinSearchTime(get);
         // A plugin's own list (#954): exactly those messages, in its order,
         // wherever the user is, read from the accounts this login reaches.
         const found = pluginList
           ? { page: await emailsByIdAcrossAccounts(buildTagViewAccountClients(get, client), pluginList), accountId: undefined }
-          : await findSearchPage(get, client, view, terms, () => mailboxes, isCurrentSearch);
+          : await findSearchPage(get, client, view, terms, () => mailboxes, isCurrentSearch, searchTime);
         if (!found) return;
         const page = await finishSearchPage(client, found, pluginList ? null : terms, isCurrentSearch, get, stillShown);
         if (!page) return;
@@ -358,15 +359,30 @@ export function createSearchSlice(set: StoreSet, get: StoreGet): Pick<EmailStore
     },
 
     setSearchFilters: (filters) => {
-      set((state) => dropPageOnSearchEdit(state, {
-        ...cancelEmailSearch(get, state),
-        // A filter the user adds replaces a plugin's list of messages, which no
-        // filter can narrow (#954).
-        searchFilters: isPluginMessageList(state.searchFilters) && !('pluginFilter' in filters)
-          ? { ...state.searchFilters, ...filters, pluginFilter: null }
-          : { ...state.searchFilters, ...filters },
-        ...NO_SELECTION(state),
-      }));
+      set((state) => {
+        const nextFilters: SearchFilters = {
+          ...state.searchFilters,
+          ...filters,
+          // A filter the user adds replaces a plugin's list of messages, which no
+          // filter can narrow (#954).
+          ...(isPluginMessageList(state.searchFilters) && !('pluginFilter' in filters) ? { pluginFilter: null } : {}),
+        };
+        // Fixed dates and relative "older than" are mutually exclusive.
+        if ('olderThan' in filters && filters.olderThan !== null) {
+          nextFilters.dateAfter = "";
+          nextFilters.dateBefore = "";
+        } else if (
+          (('dateAfter' in filters && Boolean(filters.dateAfter)) || ('dateBefore' in filters && Boolean(filters.dateBefore))) &&
+          !('olderThan' in filters)
+        ) {
+          nextFilters.olderThan = null;
+        }
+        return dropPageOnSearchEdit(state, {
+          ...cancelEmailSearch(get, state),
+          searchFilters: nextFilters,
+          ...NO_SELECTION(state),
+        });
+      });
     },
 
     setSearchMailboxId: (mailboxId) => {

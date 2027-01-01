@@ -122,6 +122,20 @@ describe('mail provider', () => {
     expect(filter).toEqual({ operator: 'AND', conditions: [{ text: 'x' }, { inMailbox: 'tr' }] });
   });
 
+  it('evaluates older_than: locally and remotely using the start of the cutoff day', () => {
+    const now = new Date('2026-12-28T12:00:00Z');
+    const parsed = parseSearchQuery('older_than:3m');
+    const boxes = [mailbox('in', 'inbox')];
+    const filter = mailFilterFor(parsed, entry(boxes) as never, now);
+    // Cutoff in UTC/local zone: verify local filter matches strictly before cutoff and rejects at cutoff.
+    const before = (filter as { conditions: Array<{ before?: string }> }).conditions.find((c) => 'before' in c)!.before!;
+    const cutoffMs = new Date(before).getTime();
+    const justBefore = { id: 'old', receivedAt: new Date(cutoffMs - 1000).toISOString(), keywords: {} } as never;
+    const atBoundary = { id: 'edge', receivedAt: new Date(cutoffMs).toISOString(), keywords: {} } as never;
+    expect(emailMatchesFilters(justBefore, parsed, now)).toBe(true);
+    expect(emailMatchesFilters(atBoundary, parsed, now)).toBe(false);
+  });
+
   it.each(['trash', 'junk'])('does not merge cached Inbox mail into in:%s results', async (role) => {
     const boxes = [mailbox('in', 'inbox'), mailbox('special', role)];
     const inbox = { id: 'cached-inbox', subject: 'Budget', keywords: {}, mailboxIds: { in: true } };

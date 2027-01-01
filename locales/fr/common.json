@@ -6094,7 +6094,18 @@
     "any_size": "Toutes tailles",
     "larger_than_mb": "Plus de {size} Mo",
     "custom_size": "Taille personnalisée",
-    "name_or_address": "Nom ou adresse"
+    "name_or_address": "Nom ou adresse",
+    "older_than_days": "{count, plural, one {Plus de # jour} other {Plus de # jours}}",
+    "older_than_weeks": "{count, plural, one {Plus de # semaine} other {Plus de # semaines}}",
+    "older_than_months": "{count, plural, one {Plus de # mois} other {Plus de # mois}}",
+    "older_than_years": "{count, plural, one {Plus de # an} other {Plus de # ans}}",
+    "older_than_other": "Plus ancien que...",
+    "older_than_amount": "Nombre",
+    "older_than_unit": "Unité",
+    "unit_days": "{count, plural, one {jour} other {jours}}",
+    "unit_weeks": "{count, plural, one {semaine} other {semaines}}",
+    "unit_months": "{count, plural, one {mois} other {mois}}",
+    "unit_years": "{count, plural, one {an} other {ans}}"
   },
   "welcome": {
     "title": "Bienvenue dans votre boite mail",

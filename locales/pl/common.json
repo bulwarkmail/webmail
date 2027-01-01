@@ -6090,7 +6090,18 @@
     "any_size": "Dowolny rozmiar",
     "larger_than_mb": "Większe niż {size} MB",
     "custom_size": "Własny rozmiar",
-    "name_or_address": "Imię lub adres"
+    "name_or_address": "Imię lub adres",
+    "older_than_days": "{count, plural, one {Starsze niż # dzień} few {Starsze niż # dni} many {Starsze niż # dni} other {Starsze niż # dni}}",
+    "older_than_weeks": "{count, plural, one {Starsze niż # tydzień} few {Starsze niż # tygodnie} many {Starsze niż # tygodni} other {Starsze niż # tygodni}}",
+    "older_than_months": "{count, plural, one {Starsze niż # miesiąc} few {Starsze niż # miesiące} many {Starsze niż # miesięcy} other {Starsze niż # miesięcy}}",
+    "older_than_years": "{count, plural, one {Starsze niż # rok} few {Starsze niż # lata} many {Starsze niż # lat} other {Starsze niż # lat}}",
+    "older_than_other": "Starsze niż...",
+    "older_than_amount": "Liczba",
+    "older_than_unit": "Jednostka",
+    "unit_days": "{count, plural, one {dzień} few {dni} many {dni} other {dni}}",
+    "unit_weeks": "{count, plural, one {tydzień} few {tygodnie} many {tygodni} other {tygodni}}",
+    "unit_months": "{count, plural, one {miesiąc} few {miesiące} many {miesięcy} other {miesięcy}}",
+    "unit_years": "{count, plural, one {rok} few {lata} many {lat} other {lat}}"
   },
   "welcome": {
     "title": "Witaj w swojej skrzynce pocztowej",

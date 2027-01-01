@@ -6450,7 +6450,18 @@
     "any_size": "أي حجم",
     "larger_than_mb": "أكبر من {size} ميغابايت",
     "custom_size": "حجم مخصص",
-    "name_or_address": "الاسم أو العنوان"
+    "name_or_address": "الاسم أو العنوان",
+    "older_than_days": "{count, plural, one {أقدم من يوم واحد} two {أقدم من يومين} few {أقدم من # أيام} many {أقدم من # يومًا} other {أقدم من # يوم}}",
+    "older_than_weeks": "{count, plural, one {أقدم من أسبوع واحد} two {أقدم من أسبوعين} few {أقدم من # أسابيع} many {أقدم من # أسبوعًا} other {أقدم من # أسبوع}}",
+    "older_than_months": "{count, plural, one {أقدم من شهر واحد} two {أقدم من شهرين} few {أقدم من # أشهر} many {أقدم من # شهرًا} other {أقدم من # شهر}}",
+    "older_than_years": "{count, plural, one {أقدم من سنة واحدة} two {أقدم من سنتين} few {أقدم من # سنوات} many {أقدم من # سنة} other {أقدم من # سنة}}",
+    "older_than_other": "أقدم من...",
+    "older_than_amount": "العدد",
+    "older_than_unit": "الوحدة",
+    "unit_days": "{count, plural, one {يوم} two {يومان} few {أيام} many {يومًا} other {يوم}}",
+    "unit_weeks": "{count, plural, one {أسبوع} two {أسبوعان} few {أسابيع} many {أسبوعًا} other {أسبوع}}",
+    "unit_months": "{count, plural, one {شهر} two {شهران} few {أشهر} many {شهرًا} other {شهر}}",
+    "unit_years": "{count, plural, one {سنة} two {سنتان} few {سنوات} many {سنة} other {سنة}}"
   },
   "welcome": {
     "title": "مرحبًا بك في صندوق بريدك",

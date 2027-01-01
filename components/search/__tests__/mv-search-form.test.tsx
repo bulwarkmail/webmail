@@ -67,4 +67,26 @@ describe('MvSearchForm', () => {
     fireEvent.click(screen.getByLabelText('no_tags'));
     expect(onChange).toHaveBeenLastCalledWith({ untagged: false });
   });
+
+  it('offers older than presets, custom duration, and clears fixed dates when picked', () => {
+    const onChange = vi.fn();
+    render(
+      <MvSearchForm
+        filters={{ ...DEFAULT_SEARCH_FILTERS, dateAfter: '2026-01-01' }}
+        onChange={onChange}
+        query=""
+        onQueryChange={vi.fn()}
+        onSearch={() => {}}
+        onClear={() => {}}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('date_within'), { target: { value: 'older_6m' } });
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '', olderThan: { value: 6, unit: 'months' } });
+
+    fireEvent.change(screen.getByLabelText('date_within'), { target: { value: 'older_custom' } });
+    fireEvent.change(screen.getByLabelText('older_than_amount'), { target: { value: '14' } });
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '', olderThan: { value: 14, unit: 'months' } });
+    fireEvent.change(screen.getByLabelText('older_than_unit'), { target: { value: 'days' } });
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '', olderThan: { value: 14, unit: 'days' } });
+  });
 });

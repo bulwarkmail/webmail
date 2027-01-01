@@ -6088,7 +6088,18 @@
     "any_size": "모든 크기",
     "larger_than_mb": "{size}MB 초과",
     "custom_size": "크기 직접 지정",
-    "name_or_address": "이름 또는 주소"
+    "name_or_address": "이름 또는 주소",
+    "older_than_days": "{count, plural, other {#일보다 오래됨}}",
+    "older_than_weeks": "{count, plural, other {#주보다 오래됨}}",
+    "older_than_months": "{count, plural, other {#개월보다 오래됨}}",
+    "older_than_years": "{count, plural, other {#년보다 오래됨}}",
+    "older_than_other": "다음보다 오래됨...",
+    "older_than_amount": "숫자",
+    "older_than_unit": "단위",
+    "unit_days": "{count, plural, other {일}}",
+    "unit_weeks": "{count, plural, other {주}}",
+    "unit_months": "{count, plural, other {개월}}",
+    "unit_years": "{count, plural, other {년}}"
   },
   "welcome": {
     "title": "웹메일에 오신 것을 환영해요!",

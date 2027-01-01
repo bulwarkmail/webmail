@@ -6454,7 +6454,18 @@
     "any_size": "Ľubovoľná veľkosť",
     "larger_than_mb": "Väčšie ako {size} MB",
     "custom_size": "Vlastná veľkosť",
-    "name_or_address": "Meno alebo adresa"
+    "name_or_address": "Meno alebo adresa",
+    "older_than_days": "{count, plural, one {Staršie ako # deň} few {Staršie ako # dni} other {Staršie ako # dní}}",
+    "older_than_weeks": "{count, plural, one {Staršie ako # týždeň} few {Staršie ako # týždne} other {Staršie ako # týždňov}}",
+    "older_than_months": "{count, plural, one {Staršie ako # mesiac} few {Staršie ako # mesiace} other {Staršie ako # mesiacov}}",
+    "older_than_years": "{count, plural, one {Staršie ako # rok} few {Staršie ako # roky} other {Staršie ako # rokov}}",
+    "older_than_other": "Staršie ako...",
+    "older_than_amount": "Počet",
+    "older_than_unit": "Jednotka",
+    "unit_days": "{count, plural, one {deň} few {dni} other {dní}}",
+    "unit_weeks": "{count, plural, one {týždeň} few {týždne} other {týždňov}}",
+    "unit_months": "{count, plural, one {mesiac} few {mesiace} other {mesiacov}}",
+    "unit_years": "{count, plural, one {rok} few {roky} other {rokov}}"
   },
   "welcome": {
     "title": "Vitajte vo svojej poštovej schránke",

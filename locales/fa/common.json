@@ -6449,7 +6449,18 @@
     "any_size": "هر اندازه",
     "larger_than_mb": "بزرگ‌تر از {size} مگابایت",
     "custom_size": "اندازه دلخواه",
-    "name_or_address": "نام یا نشانی"
+    "name_or_address": "نام یا نشانی",
+    "older_than_days": "{count, plural, one {قدیمی‌تر از # روز} other {قدیمی‌تر از # روز}}",
+    "older_than_weeks": "{count, plural, one {قدیمی‌تر از # هفته} other {قدیمی‌تر از # هفته}}",
+    "older_than_months": "{count, plural, one {قدیمی‌تر از # ماه} other {قدیمی‌تر از # ماه}}",
+    "older_than_years": "{count, plural, one {قدیمی‌تر از # سال} other {قدیمی‌تر از # سال}}",
+    "older_than_other": "قدیمی‌تر از...",
+    "older_than_amount": "تعداد",
+    "older_than_unit": "واحد",
+    "unit_days": "{count, plural, one {روز} other {روز}}",
+    "unit_weeks": "{count, plural, one {هفته} other {هفته}}",
+    "unit_months": "{count, plural, one {ماه} other {ماه}}",
+    "unit_years": "{count, plural, one {سال} other {سال}}"
   },
   "welcome": {
     "title": "به صندوق پستی خود خوش آمدید",
