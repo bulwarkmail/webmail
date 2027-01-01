@@ -57,6 +57,8 @@ interface FetchEventsOptions {
    * shows several logins or a plugin edits the loaded events.
    */
   accountIds?: readonly string[];
+  /** Internal: follow-up reload triggered by a UID collision across accounts (prevents loops). */
+  fromUidCollision?: boolean;
 }
 
 export interface CalendarStore {
@@ -113,6 +115,22 @@ export interface CalendarStore {
     sendSchedulingMessages?: boolean,
     options?: EventUpdateOptions,
   ) => Promise<boolean>;
+  /**
+   * Moves an event (or whole recurring series) into a calendar of another
+   * account (a shared calendar on the same server, or another signed-in login).
+   * Reads fresh, creates there with `sendSchedulingMessages: false`, compares,
+   * then removes the original. Resolves to null when a plugin stopped it.
+   */
+  moveEventToAccount: (
+    client: IJMAPClient,
+    event: CalendarEvent,
+    destCalendarId: string,
+    options?: {
+      updates?: Partial<CalendarEvent>;
+      userEmails?: string[];
+      scope?: 'this' | 'this_and_future' | 'all';
+    },
+  ) => Promise<CalendarEvent | null>;
   deleteEvent: (client: IJMAPClient, id: string, sendSchedulingMessages?: boolean) => Promise<boolean>;
   /**
    * `options.sentBy`: answering for the calendar's owner as their delegate

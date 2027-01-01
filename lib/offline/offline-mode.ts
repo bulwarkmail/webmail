@@ -451,6 +451,18 @@ const hooks: OfflineHooks = {
     const account = accountForClient(client);
     if (!offlineActive(account) || !account) return;
     for (const [name, result, callId] of response.methodResponses) {
+      if (name === 'CalendarEvent/set' && result && typeof result === 'object') {
+        const hasChanges = (result.created && Object.keys(result.created as object).length > 0)
+          || (result.updated && Object.keys(result.updated as object).length > 0)
+          || (Array.isArray(result.destroyed) && result.destroyed.length > 0);
+        if (hasChanges) {
+          const args = methodCalls.find(([n, , id]) => id === callId && n === name)?.[1];
+          const jmap = (result.accountId as string) || (args?.accountId as string) || client.getAccountId();
+          const state = typeof result.newState === 'string' && result.newState ? result.newState : String(Date.now());
+          void getStore().noteStateChange(account, { [jmap]: { CalendarEvent: state } }).catch(() => {});
+        }
+        continue;
+      }
       if (name !== 'Email/get' || !Array.isArray(result?.list)) continue;
       // Past the organisation's cap a message isn't kept, however it got opened.
       const cap = devicesForAccount(account).offlineMaxDays;
