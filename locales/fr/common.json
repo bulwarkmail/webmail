@@ -2403,6 +2403,14 @@
         "permanent": "Supprimer définitivement",
         "warning": "Les emails seront supprimés définitivement et ne pourront pas être récupérés. Cette action est irréversible."
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "Espacement du message",
         "description": "Marge autour du corps du message dans le lecteur",

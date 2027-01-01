@@ -2397,6 +2397,14 @@
         "permanent": "الحذف نهائيًا",
         "warning": "سيتم حذف الرسائل نهائيًا ولا يمكن استرجاعها. هذا الإجراء لا رجعة فيه."
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "تباعد الرسالة",
         "description": "الهوامش حول نص الرسالة في وضع القراءة",

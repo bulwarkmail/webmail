@@ -453,6 +453,7 @@ const SECTIONS: { page: string; section: string; rows: Rows }[] = [
     section: 'delete',
     rows: {
       'delete_action.label': 'deleteAction',
+      'empty_folder_action.label': 'emptyFolderAction',
       'archive_mode.label': 'archiveMode',
       'confirm_bulk_delete.label': 'confirmBulkDelete',
       'permanently_delete_junk.label': 'permanentlyDeleteJunk',

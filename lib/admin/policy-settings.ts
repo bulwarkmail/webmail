@@ -307,6 +307,11 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
     { value: 'trash-and-read', label: 'Move to Trash and mark as read', labelKey: `${EB}.delete_action.trash_and_read` },
     { value: 'permanent', label: 'Delete permanently', labelKey: `${EB}.delete_action.permanent` },
   ],
+  emptyFolderAction: [
+    { value: 'default', label: 'Same as delete action', labelKey: `${EB}.empty_folder_action.default` },
+    { value: 'trash', label: 'Move to Trash', labelKey: `${EB}.empty_folder_action.trash` },
+    { value: 'permanent', label: 'Delete for good', labelKey: `${EB}.empty_folder_action.permanent` },
+  ],
   mailLayout: [
     { value: 'split', label: 'Split pane', labelKey: `${EB}.mail_layout.split` },
     { value: 'focus', label: 'Focused list', labelKey: `${EB}.mail_layout.focus` },

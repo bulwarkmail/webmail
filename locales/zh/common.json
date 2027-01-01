@@ -2398,6 +2398,14 @@
         "permanent": "永久删除",
         "warning": "邮件将被永久删除且无法恢复。此操作是不可逆转的。"
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "邮件边距",
         "description": "阅读时正文周围的边距",

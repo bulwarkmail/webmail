@@ -2402,6 +2402,14 @@
         "permanent": "Suprimeix definitivament",
         "warning": "Els correus se suprimiran definitivament i no es podran recuperar. Aquesta acció és irreversible."
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "Espaiat del missatge",
         "description": "Farciment al voltant del cos del missatge en el lector",

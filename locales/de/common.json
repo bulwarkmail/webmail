@@ -2390,6 +2390,14 @@
         "permanent": "Dauerhaft löschen",
         "warning": "E-Mails werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Diese Aktion ist unwiderruflich."
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "Nachrichtenabstand",
         "description": "Abstand um den Nachrichtentext in der Leseansicht",

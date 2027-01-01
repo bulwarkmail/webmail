@@ -2323,6 +2323,14 @@
         "warning": "הודעות אימייל יימחקו לצמיתות ולא ניתן לשחזר אותן. פעולה זו היא בלתי הפיכה.",
         "trash_and_read": "העבר לאשפה וסמן כקרא"
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "מרווח סביב ההודעה",
         "description": "ריווח מסביב לגוף ההודעה בתצוגת הקריאה",

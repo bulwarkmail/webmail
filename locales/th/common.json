@@ -6037,6 +6037,14 @@
         "permanent": "ลบอย่างถาวร",
         "warning": "อีเมลจะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้ การดำเนินการนี้ไม่สามารถยกเลิกได้"
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "default": "Same as delete action",
+        "trash": "Move to Trash",
+        "permanent": "Delete for good",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "label": "ระยะห่างของข้อความ",
         "description": "ช่องว่างรอบเนื้อหาข้อความในหน้าต่างอ่านอีเมล",

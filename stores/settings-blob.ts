@@ -187,6 +187,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       markAsReadDelay: state.markAsReadDelay,
       markReadOnReply: state.markReadOnReply,
       deleteAction: state.deleteAction,
+      emptyFolderAction: state.emptyFolderAction,
       returnToListAfterAction: state.returnToListAfterAction,
       messageDoubleClick: state.messageDoubleClick,
       confirmBulkDelete: state.confirmBulkDelete,

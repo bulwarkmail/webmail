@@ -260,6 +260,10 @@
         "description": "Điều gì xảy ra khi bạn xóa thư",
         "warning": "Thư đã xóa sẽ mất vĩnh viễn. Bạn không thể khôi phục lại."
       },
+      "empty_folder_action": {
+        "description": "What happens when you empty a folder. Trash and Spam are always gone for good.",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "description": "Khoảng cách quanh phần văn bản của thư đang mở"
       },

@@ -258,6 +258,10 @@
       "delete_action": {
         "warning": "Gelöschte E-Mails sind dann endgültig weg. Sie können sie nicht zurückholen."
       },
+      "empty_folder_action": {
+        "description": "What happens when you empty a folder. Trash and Spam are always gone for good.",
+        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+      },
       "message_spacing": {
         "description": "Der Abstand um den Text einer geöffneten E-Mail"
       },

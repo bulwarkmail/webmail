@@ -39,6 +39,8 @@ export type MessageDoubleClick = typeof MESSAGE_DOUBLE_CLICK[number];
 // Mountain View's inbox: Gmail's "Default" or "Unread first" (lib/unread-first.ts).
 export type MvInboxType = 'default' | 'unread-first';
 type DeleteAction = 'trash' | 'trash-and-read' | 'permanent';
+/** What "Empty folder" does. `default` follows the delete action. */
+export type EmptyFolderAction = 'default' | 'trash' | 'permanent';
 export type ReplyMode = 'reply' | 'replyAll';
 type SignaturePosition = 'above_quote' | 'below_quote';
 /** Whether the quoted messages in a reply start folded behind ••• (#1800). */
@@ -266,6 +268,7 @@ export interface SettingsState extends AccessibilitySettings {
   markAsReadDelay: number; // milliseconds (0 = instant, -1 = never)
   markReadOnReply: boolean; // Replying to or forwarding a message also marks it read, whatever markAsReadDelay says (#1756)
   deleteAction: DeleteAction;
+  emptyFolderAction: EmptyFolderAction; // What emptying a folder does; `default` follows deleteAction
   permanentlyDeleteJunk: boolean; // Permanently delete emails from junk/spam instead of moving to trash
   confirmBulkDelete: boolean; // Ask before moving several selected emails to Trash (permanent deletes always ask)
   messageDoubleClick: MessageDoubleClick; // What a double-click on a list row does where messages can open in their own window (#1814)
@@ -765,6 +768,7 @@ export const DEFAULT_SETTINGS = {
   markAsReadDelay: 0, // Instant
   markReadOnReply: true,
   deleteAction: 'trash' as DeleteAction,
+  emptyFolderAction: 'default' as EmptyFolderAction,
   permanentlyDeleteJunk: false,
   confirmBulkDelete: false,
   messageDoubleClick: 'reading-pane' as MessageDoubleClick,
