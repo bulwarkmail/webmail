@@ -5683,7 +5683,9 @@
       "event_exported": "Termin exportiert",
       "title_copied": "Titel kopiert",
       "link_copied": "Link kopiert",
-      "title_alert": "Erinnerung: {title}"
+      "title_alert": "Erinnerung: {title}",
+      "task_reordered": "Reihenfolge gespeichert",
+      "task_order_error": "Reihenfolge konnte nicht gespeichert werden"
     },
     "status": {
       "loading_calendars": "Kalender werden geladen…",
@@ -5885,7 +5887,14 @@
       "subtask_of": "Unteraufgabe von {title}",
       "due_today": "Heute fällig",
       "due_tomorrow": "Morgen fällig",
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "sort_by": "Sortieren nach",
+      "sort_default": "Fälligkeitsdatum",
+      "sort_manual": "Eigene Reihenfolge",
+      "move_up": "Nach oben",
+      "move_down": "Nach unten",
+      "drag_handle": "{title} verschieben",
+      "moved_position": "{title} auf Position {position} von {total} verschoben"
     },
     "months": {
       "jan": "Jan",

@@ -5709,7 +5709,9 @@
       "event_exported": "Etkinlik dışa aktarıldı",
       "title_copied": "Başlık kopyalandı",
       "link_copied": "Bağlantı kopyalandı",
-      "title_alert": "Hatırlatma: {title}"
+      "title_alert": "Hatırlatma: {title}",
+      "task_reordered": "Görev sırası güncellendi",
+      "task_order_error": "Görev sırası kaydedilemedi"
     },
     "status": {
       "loading_calendars": "Takvimler yükleniyor...",
@@ -5911,7 +5913,14 @@
       "subtask_of": "{title} görevinin alt görevi",
       "due_today": "Bugün",
       "due_tomorrow": "Yarın",
-      "overdue": "Gecikmiş"
+      "overdue": "Gecikmiş",
+      "sort_by": "Sırala",
+      "sort_default": "Bitiş tarihi",
+      "sort_manual": "Kendi sıram",
+      "move_up": "Yukarı taşı",
+      "move_down": "Aşağı taşı",
+      "drag_handle": "{title} sırasını değiştir",
+      "moved_position": "{title}, {total} görev içinde {position}. sıraya taşındı"
     },
     "nav_open_menu": "Menüyü aç",
     "nav_hide_sidebar": "Kenar çubuğunu gizle",

@@ -5682,7 +5682,9 @@
       "event_exported": "Afspraak geëxporteerd",
       "title_copied": "Titel gekopieerd",
       "link_copied": "Link gekopieerd",
-      "title_alert": "Herinnering: {title}"
+      "title_alert": "Herinnering: {title}",
+      "task_reordered": "Taakvolgorde bijgewerkt",
+      "task_order_error": "Kon de taakvolgorde niet opslaan"
     },
     "status": {
       "loading_calendars": "Agenda's laden...",
@@ -5884,7 +5886,14 @@
       "subtask_of": "Subtaak van {title}",
       "due_today": "Vervalt vandaag",
       "due_tomorrow": "Vervalt morgen",
-      "overdue": "Achterstallig"
+      "overdue": "Achterstallig",
+      "sort_by": "Sorteren op",
+      "sort_default": "Vervaldatum",
+      "sort_manual": "Eigen volgorde",
+      "move_up": "Omhoog",
+      "move_down": "Omlaag",
+      "drag_handle": "{title} verplaatsen",
+      "moved_position": "{title} verplaatst naar positie {position} van {total}"
     },
     "months": {
       "jan": "jan",

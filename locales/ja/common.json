@@ -5682,7 +5682,9 @@
       "event_exported": "イベントをエクスポートしました",
       "title_copied": "タイトルをコピーしました",
       "link_copied": "リンクをコピーしました",
-      "title_alert": "リマインダー: {title}"
+      "title_alert": "リマインダー: {title}",
+      "task_reordered": "タスクの順序を更新しました",
+      "task_order_error": "タスクの順序を保存できませんでした"
     },
     "status": {
       "loading_calendars": "カレンダーを読み込み中...",
@@ -5884,7 +5886,14 @@
       "subtask_of": "{title} のサブタスク",
       "due_today": "今日が期限",
       "due_tomorrow": "明日が期限",
-      "overdue": "期限切れ"
+      "overdue": "期限切れ",
+      "sort_by": "並び替え",
+      "sort_default": "期限日",
+      "sort_manual": "自分の順序",
+      "move_up": "上へ移動",
+      "move_down": "下へ移動",
+      "drag_handle": "{title}を並び替え",
+      "moved_position": "{title}を{total}件中{position}番目に移動しました"
     },
     "months": {
       "jan": "1月",

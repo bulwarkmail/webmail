@@ -5684,7 +5684,9 @@
       "event_exported": "Подію експортовано",
       "title_copied": "Назву скопійовано",
       "link_copied": "Посилання скопійовано",
-      "title_alert": "Нагадування: {title}"
+      "title_alert": "Нагадування: {title}",
+      "task_reordered": "Порядок завдань оновлено",
+      "task_order_error": "Не вдалося зберегти порядок завдань"
     },
     "status": {
       "loading_calendars": "Завантаження календарів...",
@@ -5886,7 +5888,14 @@
       "subtask_of": "Підзавдання завдання {title}",
       "due_today": "Сьогодні",
       "due_tomorrow": "завтра",
-      "overdue": "Прострочена"
+      "overdue": "Прострочена",
+      "sort_by": "Сортувати за",
+      "sort_default": "Термін",
+      "sort_manual": "Мій порядок",
+      "move_up": "Перемістити вгору",
+      "move_down": "Перемістити вниз",
+      "drag_handle": "Змінити порядок: {title}",
+      "moved_position": "{title}: позиція {position} із {total}"
     },
     "months": {
       "jan": "січ.",

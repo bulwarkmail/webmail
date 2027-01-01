@@ -5702,7 +5702,9 @@
       "event_exported": "رویداد خروجی گرفته شد",
       "title_copied": "عنوان کپی شد",
       "link_copied": "لینک کپی شد",
-      "title_alert": "یادآوری: {title}"
+      "title_alert": "یادآوری: {title}",
+      "task_reordered": "ترتیب کارها به‌روز شد",
+      "task_order_error": "ذخیره ترتیب کارها ممکن نشد"
     },
     "status": {
       "loading_calendars": "در حال بارگذاری تقویم‌ها...",
@@ -5907,7 +5909,14 @@
       "subtask_of": "زیرکارِ {title}",
       "due_today": "امروز",
       "due_tomorrow": "فردا",
-      "overdue": "عقب‌افتاده"
+      "overdue": "عقب‌افتاده",
+      "sort_by": "مرتب‌سازی بر اساس",
+      "sort_default": "تاریخ سررسید",
+      "sort_manual": "ترتیب من",
+      "move_up": "انتقال به بالا",
+      "move_down": "انتقال به پایین",
+      "drag_handle": "تغییر ترتیب {title}",
+      "moved_position": "{title} به جایگاه {position} از {total} منتقل شد"
     },
     "toolbar": {
       "more": "اقدامات بیشتر",

@@ -5712,7 +5712,9 @@
       "event_exported": "Dogodek je izvožen",
       "title_copied": "Naslov je kopiran",
       "link_copied": "Povezava je kopirana",
-      "title_alert": "Opomnik: {title}"
+      "title_alert": "Opomnik: {title}",
+      "task_reordered": "Vrstni red opravil shranjen",
+      "task_order_error": "Vrstnega reda opravil ni bilo mogoče shraniti"
     },
     "status": {
       "loading_calendars": "Nalaganje koledarjev…",
@@ -5917,7 +5919,14 @@
       "subtask_of": "Podopravilo opravila {title}",
       "due_today": "Danes",
       "due_tomorrow": "Jutri",
-      "overdue": "Zapadlo"
+      "overdue": "Zapadlo",
+      "sort_by": "Razvrsti po",
+      "sort_default": "Rok",
+      "sort_manual": "Moj vrstni red",
+      "move_up": "Premakni gor",
+      "move_down": "Premakni dol",
+      "drag_handle": "Spremeni vrstni red: {title}",
+      "moved_position": "{title} premaknjeno na mesto {position} od {total}"
     },
     "toolbar": {
       "more": "Več dejanj",

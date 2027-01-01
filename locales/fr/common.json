@@ -5712,7 +5712,9 @@
       "event_exported": "Événement exporté",
       "title_copied": "Titre copié",
       "link_copied": "Lien copié",
-      "title_alert": "Rappel : {title}"
+      "title_alert": "Rappel : {title}",
+      "task_reordered": "Ordre des tâches mis à jour",
+      "task_order_error": "Impossible d'enregistrer l'ordre des tâches"
     },
     "status": {
       "loading_calendars": "Chargement des calendriers...",
@@ -5914,7 +5916,14 @@
       "subtask_of": "Sous-tâche de {title}",
       "due_today": "Échéance aujourd'hui",
       "due_tomorrow": "Échéance demain",
-      "overdue": "En retard"
+      "overdue": "En retard",
+      "sort_by": "Trier par",
+      "sort_default": "Échéance",
+      "sort_manual": "Mon ordre",
+      "move_up": "Monter",
+      "move_down": "Descendre",
+      "drag_handle": "Réorganiser {title}",
+      "moved_position": "{title} déplacée en position {position} sur {total}"
     },
     "nav_open_menu": "Ouvrir le menu",
     "nav_hide_sidebar": "Masquer la barre latérale",

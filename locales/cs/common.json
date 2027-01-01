@@ -5682,7 +5682,9 @@
       "event_exported": "Událost exportována",
       "title_copied": "Název zkopírován",
       "link_copied": "Odkaz zkopírován",
-      "title_alert": "Připomenutí: {title}"
+      "title_alert": "Připomenutí: {title}",
+      "task_reordered": "Pořadí úkolů uloženo",
+      "task_order_error": "Nepodařilo se uložit pořadí úkolů"
     },
     "status": {
       "loading_calendars": "Načítání kalendářů...",
@@ -5884,7 +5886,14 @@
       "subtask_of": "Podúkol úkolu {title}",
       "due_today": "Dnes",
       "due_tomorrow": "Zítra",
-      "overdue": "Po termínu"
+      "overdue": "Po termínu",
+      "sort_by": "Seřadit podle",
+      "sort_default": "Termín",
+      "sort_manual": "Vlastní pořadí",
+      "move_up": "Posunout nahoru",
+      "move_down": "Posunout dolů",
+      "drag_handle": "Změnit pořadí: {title}",
+      "moved_position": "Úkol {title} přesunut na pozici {position} z {total}"
     },
     "months": {
       "jan": "led",

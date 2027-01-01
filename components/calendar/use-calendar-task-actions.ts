@@ -6,7 +6,9 @@ import { onOpenTask } from "@/lib/plugin-sandbox/open-task";
 import { dueFor, type TaskDueChoice } from "@/components/calendar/task-context-menu";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { useTaskStore } from "@/stores/task-store";
+import { useSettingsStore } from "@/stores/settings-store";
 import type { CalendarTask } from "@/lib/jmap/types";
+import { taskSortOrderPatch, type TaskSortOrderUpdate } from "@/lib/task-order";
 import { executeTaskScopeAction, isRecurringTask, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { debug } from "@/lib/debug";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
@@ -136,8 +138,47 @@ export function useCalendarTaskActions(
     });
   }, [client, taskStore, describeError, t]);
 
+  const handleReorderTasks = useCallback((updates: TaskSortOrderUpdate[]) => {
+    if (!client || updates.length === 0) return;
+    const settings = useSettingsStore.getState();
+    const switchedSort = settings.taskSortOrder !== "manual";
+    if (switchedSort) settings.updateSetting("taskSortOrder", "manual");
+
+    const entries = updates.map((u) => ({
+      id: u.task.id,
+      patch: u.patch,
+      beforeICalendar: u.beforeICalendar,
+    }));
+
+    void taskStore.reorderTasks(client, entries).then(() => {
+      toast.success(t("notifications.task_reordered"), {
+        action: {
+          label: t("notifications.undo"),
+          onClick: () => {
+            const currentTasks = useTaskStore.getState().tasks;
+            const undoEntries = updates.flatMap((u) => {
+              const current = currentTasks.find((item) => item.id === u.task.id);
+              if (!current) return [];
+              const patch = taskSortOrderPatch(current, u.beforeOrder);
+              if (Object.keys(patch).length === 0) return [];
+              return [{ id: current.id, patch, beforeICalendar: current.iCalendar }];
+            });
+            if (switchedSort) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
+            if (undoEntries.length === 0) return;
+            void taskStore.reorderTasks(client, undoEntries).catch((error: unknown) => {
+              toast.error(describeError(error, t("notifications.task_order_error")));
+            });
+          },
+        },
+      });
+    }).catch((error: unknown) => {
+      if (switchedSort) useSettingsStore.getState().updateSetting("taskSortOrder", "default");
+      toast.error(describeError(error, t("notifications.task_order_error")));
+    });
+  }, [client, taskStore, describeError, t]);
+
   return {
     handleToggleTaskComplete, handleSaveTask, changeTaskSeries, deleteTask, askDeleteInTaskEditor,
-    askDeleteTaskInRow, askDeleteTaskFromGrid, handleSetTaskDue, handleMoveTask,
+    askDeleteTaskInRow, askDeleteTaskFromGrid, handleSetTaskDue, handleMoveTask, handleReorderTasks,
   };
 }

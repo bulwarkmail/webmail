@@ -5703,7 +5703,9 @@
       "event_exported": "تم تصدير الحدث",
       "title_copied": "تم نسخ العنوان",
       "link_copied": "تم نسخ الرابط",
-      "title_alert": "تذكير: {title}"
+      "title_alert": "تذكير: {title}",
+      "task_reordered": "تم تحديث ترتيب المهام",
+      "task_order_error": "تعذّر حفظ ترتيب المهام"
     },
     "status": {
       "loading_calendars": "جارٍ تحميل التقويمات...",
@@ -5908,7 +5910,14 @@
       "subtask_of": "مهمة فرعية من {title}",
       "due_today": "اليوم",
       "due_tomorrow": "غدًا",
-      "overdue": "متأخرة"
+      "overdue": "متأخرة",
+      "sort_by": "ترتيب حسب",
+      "sort_default": "تاريخ الاستحقاق",
+      "sort_manual": "ترتيبي",
+      "move_up": "تحريك لأعلى",
+      "move_down": "تحريك لأسفل",
+      "drag_handle": "إعادة ترتيب {title}",
+      "moved_position": "نُقلت {title} إلى الموضع {position} من {total}"
     },
     "toolbar": {
       "more": "إجراءات أخرى",

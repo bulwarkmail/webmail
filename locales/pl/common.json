@@ -5682,7 +5682,9 @@
       "event_exported": "Wydarzenie wyeksportowane",
       "title_copied": "Tytuł skopiowany",
       "link_copied": "Link skopiowany",
-      "title_alert": "Przypomnienie: {title}"
+      "title_alert": "Przypomnienie: {title}",
+      "task_reordered": "Kolejność zadań zapisana",
+      "task_order_error": "Nie udało się zapisać kolejności zadań"
     },
     "status": {
       "loading_calendars": "Ładowanie kalendarzy...",
@@ -5884,7 +5886,14 @@
       "subtask_of": "Podzadanie zadania {title}",
       "due_today": "Dzisiaj",
       "due_tomorrow": "Jutro",
-      "overdue": "Zaległe"
+      "overdue": "Zaległe",
+      "sort_by": "Sortuj według",
+      "sort_default": "Termin",
+      "sort_manual": "Własna kolejność",
+      "move_up": "Przesuń w górę",
+      "move_down": "Przesuń w dół",
+      "drag_handle": "Zmień kolejność: {title}",
+      "moved_position": "Przeniesiono {title} na pozycję {position} z {total}"
     },
     "months": {
       "jan": "sty",
