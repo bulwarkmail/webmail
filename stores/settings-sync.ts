@@ -34,8 +34,7 @@ import {
   type SettingsState,
 } from './settings-state';
 import { isRecord } from '@/lib/is-record';
-import { sameJson } from '@/lib/same-json';
-import { sanitizeDismissedPairs } from '@/lib/contacts/not-duplicates';
+import { sameDismissedPairs, sanitizeDismissedPairs } from '@/lib/contacts/not-duplicates';
 
 type SettingsStoreApi = Pick<StoreApi<SettingsState>, 'getState' | 'setState' | 'subscribe'> & {
   persist: { hasHydrated: () => boolean };
@@ -574,17 +573,16 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
     // What this person changed under a theme isn't the next one's.
     defaults.themeOverrides = {};
     if (opts?.keepCrossAccountViews) for (const key of CROSS_ACCOUNT_VIEW_KEYS) delete defaults[key];
-    // A login syncs only its own custom views and dismissed duplicate pairs.
-    // Keep the other logins' entries through the reset so the incoming copy can merge with them.
+    // A login syncs only its own custom views. Keep the other logins' entries
+    // through the reset so the incoming copy can merge with them.
     const owners = opts?.keepFolderOwners;
     if (owners) {
       defaults.customUnifiedFolders = Object.fromEntries(
         Object.entries(get().customUnifiedFolders).filter(([id]) => owners.has(id)),
       );
-      defaults.dismissedContactDuplicates = Object.fromEntries(
-        Object.entries(get().dismissedContactDuplicates).filter(([id]) => owners.has(id)),
-      );
     }
+    // Dismissed duplicate marks are only ever joined, never wiped on login switch or reset.
+    delete defaults.dismissedContactDuplicates;
     if (opts?.keepSavedSearches) delete defaults.savedSearches;
     // What the visitor set on the sign-in page stays, and counts as a
     // change made here, newer than the server copy (lib/signed-out-choices.ts).
@@ -725,7 +723,8 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           takeOver(keepCrossAccountViews);
           firstCopyFor = accountId;
           forgetSignedOutChoices();
-          pushAfterLoad = mirrored || localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null);
+          const dismissedAhead = Object.keys(get().dismissedContactDuplicates[accountId] ?? {}).length > 0;
+          pushAfterLoad = mirrored || localTemplatesAhead(null, accountId) || hasUnsyncedChanges() || themePickAhead(null) || dismissedAhead;
           return false;
         }
         if (settings && typeof settings === 'object') {
@@ -745,8 +744,8 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           const serverRaw = isRecord(settings.dismissedContactDuplicates)
             ? settings.dismissedContactDuplicates[accountId]
             : undefined;
-          const serverPairs = sanitizeDismissedPairs(serverRaw);
-          const dismissedAhead = Object.keys(localPairs).length > 0 && !sameJson(localPairs, serverPairs);
+          const dismissedAhead = Object.keys(localPairs).length > 0
+            && !sameDismissedPairs(localPairs, sanitizeDismissedPairs(serverRaw));
           pushAfterLoad = localTemplatesAhead(settings, accountId) || hasUnsyncedChanges() || themePickAhead(settings) || dismissedAhead;
           syncLog('Settings loaded from server successfully');
           outcome = 'copy';
@@ -776,6 +775,7 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
         return;
       }
       resetSyncedState();
+      forgetSignedOutViews(set, get, signedInFolderOwners());
       ownBy(null);
     },
 
@@ -856,7 +856,14 @@ export function startSettingsSync(store: SettingsStoreApi): void {
     // A setting the admin pins keeps the pinned value: a reset or an import
     // changing it for a moment is not the user's change.
     const locked = (key: string) => usePolicyStore.getState().isSettingLocked(key);
-    const changed: string[] = STAMPED_KEYS.filter((key) => state[key] !== prev[key] && !locked(key as string));
+    const syncId = syncedAccountId();
+    const changed: string[] = STAMPED_KEYS.filter((key) => {
+      if (state[key] === prev[key] || locked(key as string)) return false;
+      if (key === 'dismissedContactDuplicates' && syncId) {
+        return !sameDismissedPairs(state.dismissedContactDuplicates[syncId], prev.dismissedContactDuplicates[syncId]);
+      }
+      return true;
+    });
     // A setting put back to its default that already had the default value
     // changes only its "chosen" mark, and that is a change all the same.
     if (state.explicitSettings !== prev.explicitSettings) {
@@ -936,13 +943,21 @@ export function startSettingsSync(store: SettingsStoreApi): void {
 
   // Auto-sync settings to server on any state change
   let prevSyncDisabled = store.getState().settingsSyncDisabled;
-  store.subscribe(() => {
-    const currentSyncDisabled = store.getState().settingsSyncDisabled;
+  store.subscribe((state, prev) => {
+    const currentSyncDisabled = state.settingsSyncDisabled;
     const syncToggleChanged = currentSyncDisabled !== prevSyncDisabled;
     prevSyncDisabled = currentSyncDisabled;
     if (syncToggleChanged) metadataSyncHooks?.onTargetChange();
     // Skip sync if disabled, unless the toggle itself just changed
     if (currentSyncDisabled && !syncToggleChanged) return;
+    // Another login's dismissed marks belong to that login, not the synced target.
+    const syncId = syncedAccountId();
+    if (syncId && state.dismissedContactDuplicates !== prev.dismissedContactDuplicates) {
+      const onlyOtherLoginDismissed = Object.keys(DEFAULT_SETTINGS).every(
+        (k) => k === 'dismissedContactDuplicates' || (state as unknown as Record<string, unknown>)[k] === (prev as unknown as Record<string, unknown>)[k],
+      ) && sameDismissedPairs(state.dismissedContactDuplicates[syncId], prev.dismissedContactDuplicates[syncId]);
+      if (onlyOtherLoginDismissed) return;
+    }
     triggerSync();
   });
 

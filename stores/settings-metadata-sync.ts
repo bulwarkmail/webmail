@@ -53,6 +53,7 @@ import { accountIdFor } from '@/lib/account-utils';
 import { isRecord } from '@/lib/is-record';
 import {
   mergeDismissedPairs,
+  sameDismissedPairs,
   sanitizeDismissedPairs,
   type DismissedDuplicatePairs,
 } from '@/lib/contacts/not-duplicates';
@@ -178,15 +179,14 @@ function localSettings(loginId: string): LocalSetting[] {
   const severalAccounts = useAccountStore.getState().accounts.length > 1;
   return METADATA_SETTING_NAMES.map((name) => {
     if (name === 'dismissedContactDuplicates') {
-      const pairs = (useSettingsStore.getState().dismissedContactDuplicates[loginId] ?? {}) as DismissedDuplicatePairs;
-      const chosen = Object.keys(pairs).length > 0;
+      const pairs = sanitizeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[loginId]);
       return {
         name,
         value: pairs,
         defaultValue: {},
         at: stamps[name] ?? 0,
-        reset: !chosen,
-        chosen,
+        reset: false,
+        chosen: Object.keys(pairs).length > 0,
         locked: false,
         accept: (incoming: unknown) => (isRecord(incoming) ? sanitizeDismissedPairs(incoming) : undefined),
         merge: (localVal: unknown, remoteVal: unknown) =>
@@ -303,18 +303,18 @@ async function round(): Promise<void> {
 
   // Scope dismissedContactDuplicates back to this login so other logins' entries stay untouched.
   const take = { ...plan.take };
-  let resets = plan.reset;
+  const resets = plan.reset;
   if ('dismissedContactDuplicates' in take) {
-    const nextByLogin = { ...useSettingsStore.getState().dismissedContactDuplicates };
+    const currentByLogin = useSettingsStore.getState().dismissedContactDuplicates;
     const nextPairs = take.dismissedContactDuplicates as DismissedDuplicatePairs;
-    if (Object.keys(nextPairs).length > 0) nextByLogin[loginId] = nextPairs;
-    else delete nextByLogin[loginId];
-    take.dismissedContactDuplicates = nextByLogin;
-  } else if (resets.includes('dismissedContactDuplicates')) {
-    resets = resets.filter((name) => name !== 'dismissedContactDuplicates');
-    const nextByLogin = { ...useSettingsStore.getState().dismissedContactDuplicates };
-    delete nextByLogin[loginId];
-    take.dismissedContactDuplicates = nextByLogin;
+    if (sameDismissedPairs(currentByLogin[loginId], nextPairs)) {
+      delete take.dismissedContactDuplicates;
+    } else {
+      const nextByLogin = { ...currentByLogin };
+      if (Object.keys(nextPairs).length > 0) nextByLogin[loginId] = nextPairs;
+      else delete nextByLogin[loginId];
+      take.dismissedContactDuplicates = nextByLogin;
+    }
   }
 
   // What the account has newer comes in first.

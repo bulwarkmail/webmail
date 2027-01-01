@@ -27,7 +27,7 @@ import type { ContactsShell } from "./use-contacts-shell";
 
 type ContactsRightPanelProps =
   Pick<ContactsCategories, "canMoveContacts" | "handleMoveContacts" | "handleSelectCategory" | "isContactReadOnly"> &
-  Pick<ContactsContactActions, "dismissedCount" | "displayedDuplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleNotDuplicate" | "handleRemoveNotDuplicate" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact" | "handleToggleShowDismissed" | "isGroupDismissed" | "showingDismissed"> &
+  Pick<ContactsContactActions, "dismissedCount" | "duplicateGroups" | "handleAddContactToGroup" | "handleCancel" | "handleCopyToNew" | "handleDelete" | "handleEdit" | "handleMergeCards" | "handleNotDuplicate" | "handleRemoveNotDuplicate" | "handleRemoveRelated" | "handleSaveEdit" | "handleSaveNew" | "handleSelectContact" | "handleToggleShowDismissed" | "markedDuplicateGroups" | "showingDismissed"> &
   Pick<ContactsData, "allKeywords" | "allOrganizations" | "groups" | "individuals" | "selectedContact" | "selectedGroup" | "selectedGroupMembers"> &
   Pick<ContactsEditorGuard, "formKey" | "guard" | "keepDraft" | "restored"> &
   Pick<ContactsGroupActions, "handleAddDirectoryEntryToContacts" | "handleBulkAddToGroupConfirm" | "handleComposeContact" | "handleComposeDirectory" | "handleComposeGroupFromSidebar" | "handleCreateGroupFromSelection" | "handleDeleteGroup" | "handleEditGroup" | "handleExportGroup" | "handleRemoveGroupMember" | "handleSaveGroup"> &
@@ -61,7 +61,7 @@ export function ContactsRightPanel({
   defaultBookIdForCreate,
   directorySelectionPrimary,
   dismissedCount,
-  displayedDuplicateGroups,
+  duplicateGroups,
   fetchContactFromServer,
   formKey,
   getGroupAddressMembers,
@@ -95,9 +95,9 @@ export function ContactsRightPanel({
   handleToggleShowDismissed,
   individuals,
   isContactReadOnly,
-  isGroupDismissed,
   isMobile,
   keepDraft,
+  markedDuplicateGroups,
   newGroupMemberIds,
   printOff,
   profiles,
@@ -258,12 +258,12 @@ export function ContactsRightPanel({
     case "duplicates":
       return (
         <ContactDuplicatesView
-          groups={displayedDuplicateGroups}
+          groups={duplicateGroups}
+          markedGroups={markedDuplicateGroups}
           addressBooks={addressBooks}
           onMerge={handleMergeCards}
           onNotDuplicate={handleNotDuplicate}
           onRemoveNotDuplicate={handleRemoveNotDuplicate}
-          isGroupDismissed={isGroupDismissed}
           dismissedCount={dismissedCount}
           showingDismissed={showingDismissed}
           onToggleShowDismissed={handleToggleShowDismissed}

@@ -218,7 +218,7 @@ export const useSettingsStore = create<SettingsState>()(
         // What the theme says nothing about is the user's own there, too: the default counts under the theme alone.
         const underTheme = get().themeLayerId === null ? [] : keys.filter((key) => isLayoutSetting(key) && !covered.includes(key) && !usePolicyStore.getState().isSettingLocked(key));
         for (const key of underTheme) get().updateSetting(key as keyof SettingsState, builtInDefault(key) as never);
-        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && !BOOKKEEPING_SETTING_KEYS.has(key));
+        const own = keys.filter((key) => !covered.includes(key) && !underTheme.includes(key)).filter((key) => Object.hasOwn(DEFAULT_SETTINGS, key) && key !== 'explicitSettings' && key !== 'dismissedContactDuplicates' && !BOOKKEEPING_SETTING_KEYS.has(key));
         if (own.length === 0) return;
         const before = get() as unknown as Record<string, unknown>;
         const previous = Object.fromEntries(own.map((key) => [key, before[key]]));

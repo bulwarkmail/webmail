@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { PartialAccountsError } from '@/lib/jmap/partial-accounts';
 import {
   activeDismissedPairs,
   duplicatePairKey,
   markPairsNotDuplicate,
+  mergeDismissedPairs,
   mergeStoredDismissedDuplicates,
-  pruneStaleDismissedPairs,
-  sharedOwnerTag,
+  sanitizeDismissedPairs,
   unmarkPairsNotDuplicate,
 } from '@/lib/contacts/not-duplicates';
 import { mergeStoredSettingStamps } from '@/lib/settings-sync-stamps';
@@ -19,8 +18,7 @@ vi.mock('@/lib/browser-navigation', () => ({ apiFetch }));
 
 import { useAccountStore } from '../account-store';
 import { useSettingsStore } from '../settings-store';
-import { completeContactOwners, useContactStore } from '../contact-store';
-import { useOfflineStore } from '@/lib/offline/state';
+import { useContactStore } from '../contact-store';
 
 const SERVER = 'https://mail.example.org';
 const LOGIN_A = 'alice@example.org@mail.example.org';
@@ -40,7 +38,7 @@ const p3 = duplicatePairKey(card('5', 'u-5'), card('6', 'u-6'))!;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-describe('dismissed contact duplicates in settings sync and multi-login', () => {
+describe('dismissed contact duplicates in settings sync, metadata sync and multi-login', () => {
   let serverStore: Record<string, Record<string, unknown> | null>;
 
   beforeEach(() => {
@@ -79,15 +77,19 @@ describe('dismissed contact duplicates in settings sync and multi-login', () => 
     useSettingsStore.getState().disableSync();
   });
 
-  it('merges different pairs marked concurrently by two browsers through /api/settings', async () => {
+  it('merges different entries marked concurrently by two browsers through /api/settings and never sends empty', async () => {
     const now = Date.now();
+    // Exporting with no marks omits dismissedContactDuplicates from the sync blob.
+    useSettingsStore.getState().enableSync('alice@example.org', SERVER);
+    const emptySync = JSON.parse(useSettingsStore.getState().exportSettings({ forSync: true }));
+    expect(emptySync.dismissedContactDuplicates).toBeUndefined();
+
     // Browser 1 already pushed p1.
     serverStore['alice@example.org'] = {
       dismissedContactDuplicates: { [LOGIN_A]: markPairsNotDuplicate({}, [p1], now - 500) },
     };
 
     // Browser 2 marked p2 locally before syncing.
-    useSettingsStore.getState().enableSync('alice@example.org', SERVER);
     useSettingsStore.getState().updateSetting(
       'dismissedContactDuplicates',
       { [LOGIN_A]: markPairsNotDuplicate({}, [p2], now) },
@@ -95,25 +97,22 @@ describe('dismissed contact duplicates in settings sync and multi-login', () => 
     );
     await useSettingsStore.getState().flushSync();
 
-    // Server has BOTH p1 and p2.
     const onServer = (serverStore['alice@example.org']!.dismissedContactDuplicates as Record<string, Record<string, number>>)[LOGIN_A];
     expect([...activeDismissedPairs(onServer)].sort()).toEqual([p1, p2].sort());
 
-    // Browser 2 reloads from server and gets both too.
     await useSettingsStore.getState().loadFromServer('alice@example.org', SERVER);
     expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A])].sort()).toEqual(
       [p1, p2].sort(),
     );
   });
 
-  it('propagates Undo tombstones without resurrecting the pair from a stale browser', async () => {
+  it('propagates Undo tombstones without resurrecting the entry from a stale browser', async () => {
     const now = Date.now();
     const initial = markPairsNotDuplicate({}, [p1, p2], now - 1000);
     serverStore['alice@example.org'] = {
       dismissedContactDuplicates: { [LOGIN_A]: initial },
     };
 
-    // Browser 1 undoes p1.
     const undone = unmarkPairsNotDuplicate(initial, [p1], now);
     useSettingsStore.getState().enableSync('alice@example.org', SERVER);
     useSettingsStore.getState().updateSetting(
@@ -123,7 +122,6 @@ describe('dismissed contact duplicates in settings sync and multi-login', () => 
     );
     await useSettingsStore.getState().flushSync();
 
-    // Stale Browser 2 pushes the old { p1, p2 } plus a new p3.
     const staleWithP3 = markPairsNotDuplicate(initial, [p3], now + 50);
     await apiFetch('/api/settings', {
       method: 'POST',
@@ -138,7 +136,38 @@ describe('dismissed contact duplicates in settings sync and multi-login', () => 
     expect([...activeDismissedPairs(onServer)].sort()).toEqual([p2, p3].sort());
   });
 
-  it('keeps two logins completely isolated and clears pairs on sign-out', async () => {
+  it('Probe 3: switching to a secondary login keeps its local marks, joins with server, and pushes them up', async () => {
+    const now = Date.now();
+    // Login A is active and owns settings sync; server has p1 for Login B.
+    useSettingsStore.getState().enableSync('alice@example.org', SERVER);
+    serverStore['bob@example.org'] = {
+      dismissedContactDuplicates: { [LOGIN_B]: markPairsNotDuplicate({}, [p1], now - 500) },
+    };
+
+    // In Pro mode, user marks p2 on Login B while Login A is still the sync owner.
+    useSettingsStore.getState().updateSetting(
+      'dismissedContactDuplicates',
+      {
+        [LOGIN_A]: markPairsNotDuplicate({}, [p3], now - 100),
+        [LOGIN_B]: markPairsNotDuplicate({}, [p2], now),
+      },
+      { internal: true },
+    );
+
+    // Switch active account to Login B: loadFromServer(LOGIN_B) triggers takeOver -> resetSyncedState.
+    useAccountStore.setState({ activeAccountId: LOGIN_B });
+    await useSettingsStore.getState().loadFromServer('bob@example.org', SERVER);
+    useSettingsStore.getState().enableSync('bob@example.org', SERVER);
+    await useSettingsStore.getState().flushSync();
+
+    // Login B kept p2 AND joined p1 from its server; Login A kept p3; server for Login B now holds both p1 and p2.
+    expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_B])].sort()).toEqual([p1, p2].sort());
+    expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A])]).toEqual([p3]);
+    const onServerB = (serverStore['bob@example.org']!.dismissedContactDuplicates as Record<string, Record<string, number>>)[LOGIN_B];
+    expect([...activeDismissedPairs(onServerB)].sort()).toEqual([p1, p2].sort());
+  });
+
+  it('keeps two logins isolated, preserves marks across resetToDefaults/resetSettings, and clears on sign-out', async () => {
     const now = Date.now();
     useSettingsStore.setState({
       dismissedContactDuplicates: {
@@ -147,201 +176,115 @@ describe('dismissed contact duplicates in settings sync and multi-login', () => 
       },
     });
 
-    // Exporting for sync under Login A only sends Login A's pairs.
+    // Resetting settings leaves every login's marks alone.
+    useSettingsStore.getState().resetToDefaults();
+    useSettingsStore.getState().resetSettings(['dismissedContactDuplicates']);
+    expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A])]).toEqual([p1]);
+    expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_B])]).toEqual([p2]);
+
+    // Exporting for sync under Login A only sends Login A's entries.
     useSettingsStore.getState().enableSync('alice@example.org', SERVER);
     const forSync = JSON.parse(useSettingsStore.getState().exportSettings({ forSync: true }));
     expect(Object.keys(forSync.dismissedContactDuplicates)).toEqual([LOGIN_A]);
     expect(forSync.dismissedContactDuplicates[LOGIN_B]).toBeUndefined();
 
-    // Backup & import file includes the pairs and restores them cleanly.
+    // Backup & import file includes and restores entries.
     const backup = useSettingsStore.getState().exportSettings();
     useSettingsStore.setState({ dismissedContactDuplicates: {} });
     expect(useSettingsStore.getState().importSettings(backup)).toBe(true);
     expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A])]).toEqual([p1]);
     expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_B])]).toEqual([p2]);
 
-    // Signing out removes all pairs from the browser.
+    // Signing out removes all marks from the browser.
     useAccountStore.setState({ accounts: [] as never, activeAccountId: null });
     useSettingsStore.getState().disableSync();
     useSettingsStore.getState().forgetSyncedSettings();
     expect(useSettingsStore.getState().dismissedContactDuplicates).toEqual({});
   });
 
-  it('merges pairs per item in planSettingsSync for Stalwart private Inbox metadata', () => {
+  it('Probe 2: metadata sync never pushes empty/reset and never wipes marks when remote has hasValue: false', () => {
     const now = Date.now();
-    const localPairs = markPairsNotDuplicate({}, [p2], now + 10);
-    const remotePairs = markPairsNotDuplicate({}, [p1], now);
+    const makeLocal = (value: Record<string, number>, at: number) => ({
+      name: 'dismissedContactDuplicates',
+      value,
+      defaultValue: {},
+      at,
+      reset: false,
+      chosen: Object.keys(value).length > 0,
+      locked: false,
+      accept: (v: unknown) => sanitizeDismissedPairs(v),
+      merge: (l: unknown, r: unknown) => mergeDismissedPairs(l as Record<string, number>, r as Record<string, number>),
+    });
+
+    // (a) Local is {} even with a non-zero stamp and remote is missing -> nothing pushed, nothing reset.
+    const emptyPlan = planSettingsSync([makeLocal({}, now)], readRemoteSettings({}));
+    expect(emptyPlan.push).toEqual([]);
+    expect(emptyPlan.reset).toEqual([]);
+    expect(emptyPlan.take).toEqual({});
+
+    // (b) Remote carries a reset entry (`hasValue: false`), Browser 2 holds active mark p1 -> keeps p1 and pushes it up!
+    const remoteReset = readRemoteSettings({
+      [valueKey('dismissedContactDuplicates')]: { k: 'dismissedContactDuplicates', at: now + 1000 },
+    });
+    const browser2Local = markPairsNotDuplicate({}, [p1], now);
+    const keepPlan = planSettingsSync([makeLocal(browser2Local, now)], remoteReset);
+    expect(keepPlan.reset).toEqual([]);
+    expect(keepPlan.push).toHaveLength(1);
+    expect(keepPlan.push[0].reset).toBe(false);
+    expect([...activeDismissedPairs(keepPlan.push[0].value as Record<string, number>)]).toEqual([p1]);
+  });
+
+  it('Probe 6: future timestamp from a fast clock settles on round 1 with zero writes/pushes on later rounds', () => {
+    const now = Date.now();
+    const futureAt = now + 48 * 60 * 60 * 1000;
     const remote = readRemoteSettings({
       [valueKey('dismissedContactDuplicates')]: {
         k: 'dismissedContactDuplicates',
-        v: remotePairs,
-        at: now,
+        v: { [p1]: futureAt },
+        at: futureAt,
       },
     });
-    const plan = planSettingsSync([
-      {
-        name: 'dismissedContactDuplicates',
-        value: localPairs,
-        defaultValue: {},
-        at: now + 10,
-        reset: false,
-        chosen: true,
-        locked: false,
-        accept: (v) => v,
-        merge: (l, r) => ({ ...(l as Record<string, number>), ...(r as Record<string, number>) }),
-      },
-    ], remote);
+    const makeLocal = (value: Record<string, number>, at: number) => ({
+      name: 'dismissedContactDuplicates',
+      value,
+      defaultValue: {},
+      at,
+      reset: false,
+      chosen: Object.keys(value).length > 0,
+      locked: false,
+      accept: (v: unknown) => sanitizeDismissedPairs(v),
+      merge: (l: unknown, r: unknown) => mergeDismissedPairs(l as Record<string, number>, r as Record<string, number>),
+    });
 
-    expect(Object.keys(plan.take.dismissedContactDuplicates as Record<string, number>).sort()).toEqual([p1, p2].sort());
-    expect(plan.push).toHaveLength(1);
-    expect(plan.push[0].ownEntry).toBe(true);
-    expect(Object.keys(plan.push[0].value as Record<string, number>).sort()).toEqual([p1, p2].sort());
-  });
-});
+    // Round 1: Browser B adopts the future-stamped entry as-is (no clamping).
+    const r1 = planSettingsSync([makeLocal({}, 0)], remote);
+    expect(r1.take.dismissedContactDuplicates).toEqual({ [p1]: futureAt });
+    expect(r1.push).toEqual([]);
 
-describe('completeContactOwners guards stale-pair cleanup on failed, partial, offline or non-contact starts', () => {
-  const a = card('c1', 'u-1');
-  const b = card('c2', 'u-2');
-  const sa = card('shared-1:c1', 'u-s1', { isShared: true, accountId: 'shared-1' });
-  const sb = card('shared-1:c2', 'u-s2', { isShared: true, accountId: 'shared-1' });
-
-  afterEach(() => {
-    useOfflineStore.setState({ browserOffline: false, downServers: [], startedOffline: false });
+    // Round 2 (later): identical value -> zero take, zero push, zero stamp update.
+    const r2 = planSettingsSync([makeLocal(r1.take.dismissedContactDuplicates as Record<string, number>, r1.stamps.dismissedContactDuplicates)], remote);
+    expect(r2.take).toEqual({});
+    expect(r2.push).toEqual([]);
+    expect(r2.stamps).toEqual({});
   });
 
-  it('never marks owners complete when there is no client', () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const current = markPairsNotDuplicate({}, [ownPair], Date.now());
-    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: false, contactsLoaded: true, accountClients: null });
-
-    const owners = completeContactOwners(null);
-    expect(owners.allComplete).toBe(false);
-    if (!owners.allComplete) expect(owners.ownerTags.size).toBe(0);
-    expect(pruneStaleDismissedPairs(current, [], owners)).toBeNull();
-  });
-
-  it('never marks owners complete when the server does not advertise contacts (supportsSync false or supportsContacts false)', async () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const current = markPairsNotDuplicate({}, [ownPair], Date.now());
-    const noContactsClient = {
-      supportsContacts: () => false,
+  it('Probe 5: faulty empty or truncated server contact loads never wipe dismissed marks', async () => {
+    const now = Date.now();
+    useSettingsStore.setState({
+      dismissedContactDuplicates: { [LOGIN_A]: markPairsNotDuplicate({}, [p1, p2], now) },
+    });
+    const faultyClient = {
+      supportsContacts: () => true,
       isOfflineOnly: () => false,
       answeredFromDevice: () => false,
       getServerUrl: () => SERVER,
       getAllContacts: vi.fn().mockResolvedValue([]),
     } as unknown as IJMAPClient;
 
-    // Case 1: supportsSync is false (e.g. session not checked or server has no contacts).
-    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: false, contactsLoaded: true, accountClients: null });
-    const withoutSync = completeContactOwners(noContactsClient);
-    expect(withoutSync.allComplete).toBe(false);
-    expect(pruneStaleDismissedPairs(current, [], withoutSync)).toBeNull();
-
-    // Case 2: client explicitly says server has no contacts capability.
     useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
-    await useContactStore.getState().fetchContacts(noContactsClient, { changed: true });
-    const withoutCap = completeContactOwners(noContactsClient);
-    expect(withoutCap.allComplete).toBe(false);
-    expect(pruneStaleDismissedPairs(current, [], withoutCap)).toBeNull();
-  });
+    await useContactStore.getState().fetchContacts(faultyClient, { changed: true });
 
-  it('never marks owners complete after an offline start (isOfflineOnly) or an answer served from the device copy', async () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const current = markPairsNotDuplicate({}, [ownPair], Date.now());
-
-    // Start without a connection: client was created via fromOfflineSession (isOfflineOnly = true).
-    const offlineOnlyClient = {
-      supportsContacts: () => true,
-      isOfflineOnly: () => true,
-      answeredFromDevice: () => true,
-      getServerUrl: () => SERVER,
-      getAllContacts: vi.fn().mockResolvedValue([a]),
-    } as unknown as IJMAPClient;
-
-    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
-    await useContactStore.getState().fetchContacts(offlineOnlyClient, { changed: true });
-    const offlineOwners = completeContactOwners(offlineOnlyClient);
-    expect(offlineOwners.allComplete).toBe(false);
-    if (!offlineOwners.allComplete) expect(offlineOwners.ownerTags.size).toBe(0);
-    expect(pruneStaleDismissedPairs(current, useContactStore.getState().contacts, offlineOwners)).toBeNull();
-
-    // Regular client whose request fell back to the device's offline copy (answeredFromDevice = true).
-    const deviceAnsweredClient = {
-      supportsContacts: () => true,
-      isOfflineOnly: () => false,
-      answeredFromDevice: () => true,
-      getServerUrl: () => SERVER,
-      getAllContacts: vi.fn().mockResolvedValue([a]),
-    } as unknown as IJMAPClient;
-
-    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
-    await useContactStore.getState().fetchContacts(deviceAnsweredClient, { changed: true });
-    const deviceOwners = completeContactOwners(deviceAnsweredClient);
-    expect(deviceOwners.allComplete).toBe(false);
-    if (!deviceOwners.allComplete) expect(deviceOwners.ownerTags.size).toBe(0);
-    expect(pruneStaleDismissedPairs(current, useContactStore.getState().contacts, deviceOwners)).toBeNull();
-
-    // Browser is offline when the contacts load completes.
-    useOfflineStore.setState({ browserOffline: true });
-    const browserOfflineClient = {
-      supportsContacts: () => true,
-      isOfflineOnly: () => false,
-      answeredFromDevice: () => false,
-      getServerUrl: () => SERVER,
-      getAllContacts: vi.fn().mockResolvedValue([a]),
-    } as unknown as IJMAPClient;
-    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
-    await useContactStore.getState().fetchContacts(browserOfflineClient, { changed: true });
-    expect(completeContactOwners(browserOfflineClient).allComplete).toBe(false);
-  });
-
-  it('refuses to prune shared pairs after a PartialAccountsError, then prunes after a complete server load', async () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const sharedPair = duplicatePairKey(sa, sb)!;
-    const current = markPairsNotDuplicate({}, [ownPair, sharedPair], Date.now());
-
-    // Simulate a partial load: own account loaded from server (only `a`), shared-1 failed.
-    const partialClient = {
-      supportsContacts: () => true,
-      isOfflineOnly: () => false,
-      answeredFromDevice: () => false,
-      getServerUrl: () => SERVER,
-      getAllContacts: vi.fn().mockRejectedValueOnce(
-        new PartialAccountsError([a], ['shared-1'], 'primary-1', new Error('timeout')),
-      ).mockResolvedValueOnce([a, sa]),
-    } as unknown as IJMAPClient;
-
-    useContactStore.setState({ contacts: [], addressBooks: [], supportsSync: true, contactsLoaded: false, accountClients: null });
-    await useContactStore.getState().fetchContacts(partialClient, { changed: true });
-
-    const partialOwners = completeContactOwners(partialClient);
-    expect(partialOwners.allComplete).toBe(false);
-    if (!partialOwners.allComplete) {
-      expect(partialOwners.ownerTags.has('')).toBe(true);
-      expect(partialOwners.ownerTags.has(sharedOwnerTag('shared-1'))).toBe(false);
-    }
-
-    // Shared pair survives the partial load; own stale pair (b gone) is pruned.
-    const afterPartial = pruneStaleDismissedPairs(current, useContactStore.getState().contacts, partialOwners)!;
-    expect([...activeDismissedPairs(afterPartial)]).toEqual([sharedPair]);
-
-    // Simulate a total failure: nothing at all is pruned.
-    const failingClient = {
-      supportsContacts: () => true,
-      isOfflineOnly: () => false,
-      answeredFromDevice: () => false,
-      getServerUrl: () => SERVER,
-      getAllContacts: vi.fn().mockRejectedValueOnce(new Error('network down')),
-    } as unknown as IJMAPClient;
-    await useContactStore.getState().fetchContacts(failingClient, { changed: true });
-    const failedOwners = completeContactOwners(failingClient);
-    expect(pruneStaleDismissedPairs(current, [], failedOwners)).toBeNull();
-
-    // After a complete server load where sb is gone, sharedPair is pruned too.
-    await useContactStore.getState().fetchContacts(partialClient, { changed: true });
-    const fullOwners = completeContactOwners(partialClient);
-    expect(fullOwners.allComplete).toBe(true);
-    const afterFull = pruneStaleDismissedPairs(afterPartial, useContactStore.getState().contacts, fullOwners)!;
-    expect(activeDismissedPairs(afterFull).size).toBe(0);
+    // Neither p1 nor p2 is touched when the server returns an empty or truncated list.
+    expect([...activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_A])].sort()).toEqual([p1, p2].sort());
   });
 });

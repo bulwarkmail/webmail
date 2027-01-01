@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Merge } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -11,43 +11,50 @@ import { useCollectionNames } from "@/hooks/use-collection-names";
 
 interface ContactDuplicatesViewProps {
   groups: ContactCard[][];
+  markedGroups?: ContactCard[][];
   addressBooks: AddressBook[];
   onMerge: (cards: ContactCard[]) => void;
   onNotDuplicate?: (cards: ContactCard[]) => boolean | void;
   onRemoveNotDuplicate?: (cards: ContactCard[]) => void;
-  isGroupDismissed?: (cards: ContactCard[]) => boolean;
   dismissedCount?: number;
   showingDismissed?: boolean;
   onToggleShowDismissed?: () => void;
   onOpen: (id: string) => void;
 }
 
+const DOUBLE_CLICK_GUARD_MS = 350;
+
 /** "Possible duplicates": cards with the same name, address or phone, each set with Merge and Not a duplicate. */
 export function ContactDuplicatesView({
   groups,
+  markedGroups,
   addressBooks,
   onMerge,
   onNotDuplicate,
   onRemoveNotDuplicate,
-  isGroupDismissed,
   dismissedCount = 0,
   showingDismissed = false,
   onToggleShowDismissed,
   onOpen,
 }: ContactDuplicatesViewProps) {
+  const items = [
+    ...groups.map((cards) => ({ cards, marked: false })),
+    ...(showingDismissed ? (markedGroups ?? []).map((cards) => ({ cards, marked: true })) : []),
+  ];
   const t = useTranslations("ux_pim_cimport");
   const shownName = useCollectionNames();
   const groupItemRefs = useRef<Array<HTMLLIElement | null>>([]);
   const toggleDismissedButtonRef = useRef<HTMLButtonElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const pendingFocusIndexRef = useRef<number | null>(null);
+  const lastActionRef = useRef<{ at: number; x: number; y: number } | null>(null);
 
   useEffect(() => {
     const targetIndex = pendingFocusIndexRef.current;
     if (targetIndex === null) return;
     pendingFocusIndexRef.current = null;
-    if (groups.length > 0) {
-      const nextIndex = Math.min(targetIndex, groups.length - 1);
+    if (items.length > 0) {
+      const nextIndex = Math.min(targetIndex, items.length - 1);
       const nextGroup = groupItemRefs.current[nextIndex];
       nextGroup?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
@@ -57,7 +64,7 @@ export function ContactDuplicatesView({
       return;
     }
     headingRef.current?.focus();
-  }, [groups, dismissedCount]);
+  }, [items.length, dismissedCount]);
 
   const bookNames = (card: ContactCard) => Object.keys(card.addressBookIds ?? {})
     .filter((id) => card.addressBookIds[id])
@@ -66,15 +73,34 @@ export function ContactDuplicatesView({
     .filter(Boolean)
     .join(", ");
 
-  const groupLabel = (group: ContactCard[]) => group
+  const groupLabel = (cards: ContactCard[]) => cards
     .map((card) => getContactDisplayName(card) || getContactPrimaryEmail(card) || "-")
     .join(", ");
 
-  const handleNotDuplicate = (group: ContactCard[], index: number) => {
-    const accepted = onNotDuplicate?.(group);
+  const isRapidDoubleClick = (e: MouseEvent<HTMLButtonElement>): boolean => {
+    if (e.detail > 1) return true;
+    const hasCoords = e.clientX !== 0 || e.clientY !== 0;
+    const now = Date.now();
+    const prev = lastActionRef.current;
+    if (hasCoords && prev && now - prev.at < DOUBLE_CLICK_GUARD_MS
+      && Math.abs(e.clientX - prev.x) <= 6 && Math.abs(e.clientY - prev.y) <= 6) {
+      return true;
+    }
+    lastActionRef.current = hasCoords ? { at: now, x: e.clientX, y: e.clientY } : null;
+    return false;
+  };
+
+  const handleNotDuplicate = (e: MouseEvent<HTMLButtonElement>, cards: ContactCard[], index: number) => {
+    if (isRapidDoubleClick(e)) return;
+    const accepted = onNotDuplicate?.(cards);
     if (accepted !== false && !showingDismissed) {
       pendingFocusIndexRef.current = index;
     }
+  };
+
+  const handleRemoveNotDuplicate = (e: MouseEvent<HTMLButtonElement>, cards: ContactCard[]) => {
+    if (isRapidDoubleClick(e)) return;
+    onRemoveNotDuplicate?.(cards);
   };
 
   const dismissedLine = dismissedCount > 0 && onToggleShowDismissed ? (
@@ -98,7 +124,7 @@ export function ContactDuplicatesView({
         </h2>
         <p className="text-sm text-muted-foreground mt-1">{t("duplicates_hint")}</p>
       </div>
-      {groups.length === 0 ? (
+      {items.length === 0 ? (
         <div className="flex-1 overflow-y-auto flex flex-col items-center justify-center p-4">
           <EmptyState compact icon={Merge} title={t("duplicates_none")} />
           {dismissedLine}
@@ -106,17 +132,16 @@ export function ContactDuplicatesView({
       ) : (
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           <ul className="space-y-3">
-            {groups.map((group, index) => {
-              const names = groupLabel(group);
-              const marked = Boolean(isGroupDismissed?.(group));
+            {items.map(({ cards, marked }, index) => {
+              const names = groupLabel(cards);
               return (
                 <li
-                  key={group.map((c) => c.id).join("|")}
+                  key={`${marked ? "m" : "a"}:${cards.map((c) => c.id).join("|")}`}
                   ref={(el) => { groupItemRefs.current[index] = el; }}
                   className="border border-border rounded-md"
                 >
                   <ul className="divide-y divide-border">
-                    {group.map((card) => {
+                    {cards.map((card) => {
                       const name = getContactDisplayName(card);
                       const email = getContactPrimaryEmail(card);
                       const phone = Object.values(card.phones ?? {})[0]?.number;
@@ -144,7 +169,7 @@ export function ContactDuplicatesView({
                           size="sm"
                           variant="ghost"
                           aria-label={t("remove_not_duplicate_aria", { names })}
-                          onClick={() => onRemoveNotDuplicate(group)}
+                          onClick={(e) => handleRemoveNotDuplicate(e, cards)}
                         >
                           {t("remove_not_duplicate")}
                         </Button>
@@ -155,13 +180,13 @@ export function ContactDuplicatesView({
                           size="sm"
                           variant="ghost"
                           aria-label={t("not_duplicate_aria", { names })}
-                          onClick={() => handleNotDuplicate(group, index)}
+                          onClick={(e) => handleNotDuplicate(e, cards, index)}
                         >
                           {t("not_duplicate")}
                         </Button>
                       )
                     )}
-                    <Button size="sm" variant="outline" onClick={() => onMerge(group)}>
+                    <Button size="sm" variant="outline" onClick={() => onMerge(cards)}>
                       <Merge className="w-4 h-4 me-1.5" />
                       {t("merge_selected")}
                     </Button>

@@ -20,6 +20,7 @@ import { sanitizeCustomFolders } from "@/lib/custom-unified";
 import { sanitizeSavedSearches } from '@/lib/jmap/search-utils';
 import {
   mergeDismissedPairs,
+  sameDismissedPairs,
   sanitizeDismissedByLogin,
   type DismissedDuplicatePairs,
   type DismissedDuplicatesByLogin,
@@ -326,9 +327,11 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       savedSearches: accountId
         ? { [accountId]: state.savedSearches[accountId] ?? [] }
         : state.savedSearches,
-      dismissedContactDuplicates: accountId
-        ? { [accountId]: state.dismissedContactDuplicates[accountId] ?? {} }
-        : state.dismissedContactDuplicates,
+      ...(accountId
+        ? (Object.keys(state.dismissedContactDuplicates[accountId] ?? {}).length > 0
+          ? { dismissedContactDuplicates: { [accountId]: state.dismissedContactDuplicates[accountId] } }
+          : {})
+        : { dismissedContactDuplicates: state.dismissedContactDuplicates }),
       favoriteFolders: state.favoriteFolders,
       favoriteFolderNames: state.favoriteFolderNames,
       emailKeywords: state.emailKeywords,
@@ -483,10 +486,11 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
           const merged: Record<string, unknown> = isRecord(existing) ? { ...existing } : {};
           const incoming = value as Record<string, unknown>;
           if (key === 'dismissedContactDuplicates') {
-            // Per-pair merge: two browsers marking different pairs both keep theirs.
+            // Per-entry merge: two browsers marking different groups both keep theirs; no write when unchanged.
             const basePairs = (merged as DismissedDuplicatesByLogin)[opts.serverAccountId];
             const incomingPairs = (incoming as DismissedDuplicatesByLogin)[opts.serverAccountId];
             const joined: DismissedDuplicatePairs = mergeDismissedPairs(basePairs, incomingPairs);
+            if (sameDismissedPairs(basePairs, joined)) return;
             if (Object.keys(joined).length > 0) merged[opts.serverAccountId] = joined;
             else delete merged[opts.serverAccountId];
             put(key, { [key]: merged });

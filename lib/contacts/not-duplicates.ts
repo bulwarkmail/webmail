@@ -1,50 +1,47 @@
 /**
- * Dismissed "Not a duplicate" contact entries: compact per-pair or per-group
- * keys, non-evicting interactive limits, item-level merging across devices,
- * and stale-entry cleanup.
+ * Dismissed "Not a duplicate" contact entries: compact per-group keys,
+ * non-evicting limits (with on-demand room-making when full), item-level
+ * merging across devices, and merge/undo helpers.
  *
  * Stored per login inside `dismissedContactDuplicates` in the user's settings
- * (never on the ContactCard itself). Each entry maps a short key to a non-zero
+ * (never on the ContactCard itself). Each entry is one act of the person: the
+ * sorted 64-bit hashes of the cards of that group, mapped to a non-zero
  * millisecond timestamp:
- * - positive (`+at`): the pair or group is marked "not a duplicate" as of `at`;
- * - negative (`-at`): the entry was unmarked (Undo, Remove mark, merge, or
- *   pruned after a card disappeared) as of `at` (tombstone, kept for 90 days).
+ * - positive (`+at`): marked "not a duplicate" as of `at`;
+ * - negative (`-at`): taken back (Undo, Remove mark, or merge) as of `at`.
  *
- * Keys hash each card's stable identity separately (`<h1 >.<h2 >` for a pair,
- * `<h1 >.<h2 >...<hk >` for a group, or `<sharedTag>:<h1 >.<h2 >...` for a
- * shared account). A k-card group takes one entry (~12 * k bytes) instead of
- * k*(k-1)/2 pairs while keeping exact pair semantics: every pair inside the
- * entry is dismissed, and any card outside it still matches each of them.
+ * Timestamps are stored as they are (never clamped to the local clock). Taken-
+ * back entries older than 90 days are dropped only when something is written
+ * anyway, never on read or sync alone.
  *
  * Free of store imports: shared by lib/contacts/merge, stores/settings-*,
- * stores/contact-store and app/api/settings/route.ts.
+ * and app/api/settings/route.ts.
  */
 
 import type { ContactCard } from '@/lib/jmap/types';
 import { isRecord } from '@/lib/is-record';
 
-/** Active (`> 0`) and tombstoned (`< 0`) dismissed entries for one login, keyed by entry key. */
+/** Active (`> 0`) and taken-back (`< 0`) dismissed entries for one login, keyed by entry key. */
 export type DismissedDuplicatePairs = Record<string, number>;
 
 /** Dismissed entries keyed by login account id (`AccountEntry.id`). */
 export type DismissedDuplicatesByLogin = Record<string, DismissedDuplicatePairs>;
 
-/** Maximum active dismissed entries (pairs or groups) kept per login. */
-export const MAX_DISMISSED_DUPLICATE_PAIRS = 120;
-/** Maximum deletion tombstones kept per login. */
+/** Maximum active dismissed entries kept per login. */
+export const MAX_DISMISSED_DUPLICATE_PAIRS = 100;
+/** Maximum taken-back entries (tombstones) kept per login. */
 export const MAX_DISMISSED_DUPLICATE_TOMBSTONES = 40;
-/** Tombstones older than 90 days are dropped, matching templates and pluginSync. */
+/** Taken-back entries older than 90 days are dropped when something is written anyway. */
 export const DISMISSED_DUPLICATE_TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
-/** Future timestamps further ahead than this are clamped to now so TTLs still end. */
-const CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
-/** Hard UTF-8 byte ceiling per login so one entry always fits inside Stalwart's 8 KB metadata limit. */
-export const MAX_DISMISSED_PAIRS_BYTES = 7000;
+/** Hard UTF-8 byte ceiling per login so the shared 12 KB metadata list budget keeps its room. */
+export const MAX_DISMISSED_PAIRS_BYTES = 4000;
 
 const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const ENTRY_KEY_RE = /^(?:[A-Za-z0-9_-]{8}:)?[A-Za-z0-9_-]{11}(?:\.[A-Za-z0-9_-]{11})+$/;
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-/** Encode `chars` base64url characters from two unsigned 32-bit words (6 bits per char). */
+type CardOwnerRef = Pick<ContactCard, 'uid' | 'originalId' | 'id' | 'localAccountId' | 'isShared' | 'accountId'>;
+
 function encodeBits(hi: number, lo: number, chars: number): string {
   const b0 = (hi >>> 24) & 0xff;
   const b1 = (hi >>> 16) & 0xff;
@@ -69,10 +66,7 @@ function encodeBits(hi: number, lo: number, chars: number): string {
   return chars < full.length ? full.slice(0, chars) : full;
 }
 
-/**
- * Deterministic 64-bit synchronous hash (two cross-mixed 32-bit Murmur3-style
- * accumulators with full avalanche), encoded as 11 base64url characters.
- */
+/** Deterministic 64-bit synchronous hash, encoded as 11 base64url characters. */
 export function hash64(text: string): string {
   let h1 = 0x9e3779b1;
   let h2 = 0x85ebca77;
@@ -122,11 +116,7 @@ function stripUrnUuid(uid: string): string {
   return uid.startsWith('urn:uuid:') ? uid.slice(9) : uid;
 }
 
-/**
- * Primary stable identity of a card: its uid (without `urn:uuid:`), so moving
- * a card between address books keeps the entry key intact. Falls back to
- * `originalId || id` when a card has no uid (e.g. local-only cards).
- */
+/** Primary stable identity of a card: its uid (without `urn:uuid:`), else `originalId || id`. */
 export function cardIdentityKey(card: Pick<ContactCard, 'uid' | 'originalId' | 'id'>): string {
   const uid = card.uid?.trim();
   if (uid) return `u:${stripUrnUuid(uid)}`;
@@ -138,7 +128,7 @@ export function cardFallbackIdKey(card: Pick<ContactCard, 'originalId' | 'id'>):
   return `i:${card.originalId || card.id}`;
 }
 
-/** Canonical deterministic ordering key for a card (used to keep conflict splits order-independent). */
+/** Canonical deterministic ordering key for a card. */
 export function cardCanonicalOrderKey(card: Pick<ContactCard, 'uid' | 'originalId' | 'id'>): string {
   return `${cardIdentityKey(card)}\u0000${card.originalId || card.id}\u0000${card.id}`;
 }
@@ -148,13 +138,6 @@ function buildEntryKey(ownerTag: string, sortedUniqueHashes: readonly string[]):
   return ownerTag ? `${ownerTag}:${body}` : body;
 }
 
-type CardOwnerRef = Pick<ContactCard, 'uid' | 'originalId' | 'id' | 'localAccountId' | 'isShared' | 'accountId'>;
-
-/**
- * Compact pair key (and parsed parts) for two cards of the same owner
- * (login + shared account), or null when they belong to different owners or
- * are the same card.
- */
 export function duplicatePairParts(
   a: CardOwnerRef,
   b: CardOwnerRef,
@@ -167,7 +150,6 @@ export function duplicatePairParts(
   let keyA = cardIdentityKey(a);
   let keyB = cardIdentityKey(b);
   if (keyA === keyB) {
-    // Two distinct cards carrying the same uid: distinguish by server/local id.
     keyA = cardFallbackIdKey(a);
     keyB = cardFallbackIdKey(b);
     if (keyA === keyB) return null;
@@ -180,10 +162,6 @@ export function duplicatePairParts(
   return { key, ownerTag, a: first, b: second };
 }
 
-/**
- * Compact pair key for two cards of the same owner (login + shared account),
- * or null when they belong to different owners or are the same card.
- */
 export function duplicatePairKey(a: CardOwnerRef, b: CardOwnerRef): string | null {
   return duplicatePairParts(a, b)?.key ?? null;
 }
@@ -201,24 +179,18 @@ export function pairsOfGroup(group: readonly CardOwnerRef[]): string[] {
 }
 
 /**
- * Compact entry key(s) representing every pair in `group`.
- *
- * When all cards in the group have distinct primary identities (the common
- * case, including large groups such as 16 cards), this emits ONE entry
- * `<h1 >.<h2 >...<hk >` instead of k*(k-1)/2 pair keys. When two or more cards
- * share the exact same uid, their fallback server/local ids are emitted as an
- * additional entry so those pairs are covered too.
+ * Compact entry key(s) for one "Not a duplicate" act on `group`.
+ * Emits one key `<h1 >.<h2 >...<hk >` when cards have distinct primary identities,
+ * plus a fallback-id key if two or more cards share the exact same uid.
  */
 export function entriesOfGroup(group: readonly CardOwnerRef[]): string[] {
   if (group.length < 2) return [];
   const byOwner = new Map<string, { ownerTag: string; cards: CardOwnerRef[] }>();
   for (const card of group) {
-    const local = card.localAccountId ?? '';
-    const shared = card.isShared ? (card.accountId ?? '') : '';
-    const owner = `${local}\u0000${shared}`;
+    const owner = `${card.localAccountId ?? ''}\u0000${card.isShared ? (card.accountId ?? '') : ''}`;
     let bucket = byOwner.get(owner);
     if (!bucket) {
-      bucket = { ownerTag: sharedOwnerTag(shared), cards: [] };
+      bucket = { ownerTag: cardOwnerTag(card), cards: [] };
       byOwner.set(owner, bucket);
     }
     bucket.cards.push(card);
@@ -236,17 +208,11 @@ export function entriesOfGroup(group: readonly CardOwnerRef[]): string[] {
       if (list) list.push(card);
       else byIdKey.set(idKey, [card]);
     }
-    if (primaryHashes.size >= 2) {
-      const sorted = [...primaryHashes].sort();
-      keys.add(buildEntryKey(ownerTag, sorted));
-    }
+    if (primaryHashes.size >= 2) keys.add(buildEntryKey(ownerTag, [...primaryHashes].sort()));
     for (const colliding of byIdKey.values()) {
       if (colliding.length < 2) continue;
       const fbHashes = new Set(colliding.map((c) => hash64(cardFallbackIdKey(c))));
-      if (fbHashes.size >= 2) {
-        const sorted = [...fbHashes].sort();
-        keys.add(buildEntryKey(ownerTag, sorted));
-      }
+      if (fbHashes.size >= 2) keys.add(buildEntryKey(ownerTag, [...fbHashes].sort()));
     }
   }
   return [...keys];
@@ -264,7 +230,6 @@ export function parseEntryKey(key: string): ParsedDismissedEntry | null {
   const body = colon >= 0 ? key.slice(colon + 1) : key;
   const cards = body.split('.');
   if (cards.length < 2) return null;
-  // Require strictly ascending unique hashes so every group has one canonical key.
   for (let i = 1; i < cards.length; i++) {
     if (cards[i - 1] >= cards[i]) return null;
   }
@@ -275,17 +240,12 @@ export function isValidPairKey(key: string): boolean {
   return parseEntryKey(key) !== null;
 }
 
-export function parsePairKey(key: string): { ownerTag: string; a: string; b: string } | null {
-  const parsed = parseEntryKey(key);
-  if (!parsed || parsed.cards.length !== 2) return null;
-  return { ownerTag: parsed.ownerTag, a: parsed.cards[0], b: parsed.cards[1] };
-}
-
 /** Fast lookup index over a login's active dismissed keys (pairs and multi-card groups). */
 export interface DismissedEntryIndex {
   exactPairs: Set<string>;
   groupsByOwnerCard: Map<string, number[]>;
   cardHashes: Set<string>;
+  entries: ParsedDismissedEntry[];
   hasGroups: boolean;
 }
 
@@ -293,11 +253,13 @@ export function buildDismissedEntryIndex(activeKeys: ReadonlySet<string>): Dismi
   const exactPairs = new Set<string>();
   const groupsByOwnerCard = new Map<string, number[]>();
   const cardHashes = new Set<string>();
+  const entries: ParsedDismissedEntry[] = [];
   let nextGroupIdx = 0;
 
   for (const key of activeKeys) {
     const parsed = parseEntryKey(key);
     if (!parsed) continue;
+    entries.push(parsed);
     for (const h of parsed.cards) cardHashes.add(h);
     if (parsed.cards.length === 2) {
       exactPairs.add(key);
@@ -311,10 +273,9 @@ export function buildDismissedEntryIndex(activeKeys: ReadonlySet<string>): Dismi
       }
     }
   }
-  return { exactPairs, groupsByOwnerCard, cardHashes, hasGroups: nextGroupIdx > 0 };
+  return { exactPairs, groupsByOwnerCard, cardHashes, entries, hasGroups: nextGroupIdx > 0 };
 }
 
-/** True when `(a, b)` is covered by any pair or multi-card group entry in `index`. */
 export function isPairDismissedInIndex(index: DismissedEntryIndex, a: CardOwnerRef, b: CardOwnerRef): boolean {
   const parts = duplicatePairParts(a, b);
   if (!parts) return false;
@@ -324,21 +285,74 @@ export function isPairDismissedInIndex(index: DismissedEntryIndex, a: CardOwnerR
   if (!listA) return false;
   const listB = index.groupsByOwnerCard.get(`${parts.ownerTag}:${parts.b}`);
   if (!listB) return false;
-  for (const idx of listA) {
-    if (listB.includes(idx)) return true;
-  }
+  for (const idx of listA) if (listB.includes(idx)) return true;
   return false;
 }
 
-/** True when any pair inside `group` is dismissed under `index`. */
-export function groupHasDismissedPair(group: readonly CardOwnerRef[], index: DismissedEntryIndex): boolean {
-  if (group.length < 2) return false;
-  for (let i = 0; i < group.length; i++) {
-    for (let j = i + 1; j < group.length; j++) {
-      if (isPairDismissedInIndex(index, group[i], group[j])) return true;
+/**
+ * The marked subgroups inside `rawGroups` (each active entry that matches at
+ * least two cards of one raw duplicate group), for the "Show marked" view.
+ */
+export function markedGroupsInRaw(
+  rawGroups: readonly ContactCard[][],
+  byLogin: DismissedDuplicatesByLogin,
+  activeLoginId: string,
+): ContactCard[][] {
+  const out: ContactCard[][] = [];
+  const seen = new Set<string>();
+  for (const group of rawGroups) {
+    if (group.length < 2) continue;
+    const loginId = group[0].localAccountId || activeLoginId;
+    const map = byLogin[loginId];
+    if (!map) continue;
+    const ownerTag = cardOwnerTag(group[0]);
+    const sorted = [...group].sort((a, b) => {
+      const ka = cardCanonicalOrderKey(a);
+      const kb = cardCanonicalOrderKey(b);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+    const byHash = new Map<string, ContactCard[]>();
+    const byIdKey = new Map<string, ContactCard[]>();
+    for (const card of sorted) {
+      const idKey = cardIdentityKey(card);
+      const h = hash64(idKey);
+      const list = byHash.get(h);
+      if (list) list.push(card);
+      else byHash.set(h, [card]);
+      const idList = byIdKey.get(idKey);
+      if (idList) idList.push(card);
+      else byIdKey.set(idKey, [card]);
+    }
+    for (const list of byIdKey.values()) {
+      if (list.length > 1) {
+        for (const card of list) {
+          const fh = hash64(cardFallbackIdKey(card));
+          const existing = byHash.get(fh);
+          if (existing) existing.push(card);
+          else byHash.set(fh, [card]);
+        }
+      }
+    }
+
+    for (const [key, value] of Object.entries(map)) {
+      if (value <= 0) continue;
+      const parsed = parseEntryKey(key);
+      if (!parsed || parsed.ownerTag !== ownerTag) continue;
+      const matched = new Map<string, ContactCard>();
+      for (const h of parsed.cards) {
+        const cards = byHash.get(h);
+        if (!cards) continue;
+        for (const card of cards) matched.set(card.id, card);
+      }
+      if (matched.size < 2) continue;
+      const sub = sorted.filter((c) => matched.has(c.id));
+      const dedupKey = sub.map((c) => c.id).join('|');
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      out.push(sub);
     }
   }
-  return false;
+  return out;
 }
 
 function nextPairStamp(previousAbs: number, now: number): number {
@@ -359,53 +373,74 @@ function jsonByteSize(active: ReadonlyArray<[string, number]>, tombstones: Reado
   return bytes;
 }
 
+function canonicalObject(entries: ReadonlyArray<[string, number]>): DismissedDuplicatePairs {
+  const sorted = [...entries].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const out: DismissedDuplicatePairs = {};
+  for (const [k, v] of sorted) out[k] = v;
+  return out;
+}
+
+/** Order-independent equality of two dismissed-entry maps. */
+export function sameDismissedPairs(
+  a: DismissedDuplicatePairs | undefined,
+  b: DismissedDuplicatePairs | undefined,
+): boolean {
+  const entriesA = Object.entries(a ?? {}).filter(([, v]) => typeof v === 'number' && v !== 0);
+  const entriesB = Object.entries(b ?? {}).filter(([, v]) => typeof v === 'number' && v !== 0);
+  if (entriesA.length !== entriesB.length) return false;
+  const mapB = new Map(entriesB);
+  for (const [k, v] of entriesA) if (mapB.get(k) !== v) return false;
+  return true;
+}
+
 /**
- * Validates and bounds one login's dismissed map: drops malformed entries
- * and expired tombstones, clamps far-future clocks, and trims oldest entries
- * past the active, tombstone, or UTF-8 byte limits (for sync/import normalization).
+ * Validates and bounds one login's dismissed map (pure: no clock dependency, no
+ * timestamp clamping). Keys are emitted in canonical sorted order.
  */
-export function sanitizeDismissedPairs(raw: unknown, now = Date.now()): DismissedDuplicatePairs {
+export function sanitizeDismissedPairs(raw: unknown): DismissedDuplicatePairs {
   if (!isRecord(raw)) return {};
-  const cutoff = now - DISMISSED_DUPLICATE_TOMBSTONE_TTL_MS;
-  const maxAt = now + CLOCK_SKEW_MS;
   const active: Array<[string, number]> = [];
   const tombstones: Array<[string, number]> = [];
 
   for (const [key, value] of Object.entries(raw)) {
     if (!isValidPairKey(key)) continue;
     if (typeof value !== 'number' || !Number.isFinite(value) || value === 0) continue;
-    const abs = Math.trunc(Math.abs(value));
-    if (abs <= 0) continue;
-    const clamped = abs > maxAt ? now : abs;
-    if (value > 0) {
-      active.push([key, clamped]);
-    } else if (clamped >= cutoff) {
-      tombstones.push([key, -clamped]);
-    }
+    const intVal = Math.trunc(value);
+    if (intVal === 0) continue;
+    if (intVal > 0) active.push([key, intVal]);
+    else tombstones.push([key, intVal]);
   }
 
-  active.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  active.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (active.length > MAX_DISMISSED_DUPLICATE_PAIRS) active.length = MAX_DISMISSED_DUPLICATE_PAIRS;
 
-  tombstones.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]));
+  tombstones.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   if (tombstones.length > MAX_DISMISSED_DUPLICATE_TOMBSTONES) tombstones.length = MAX_DISMISSED_DUPLICATE_TOMBSTONES;
 
   while (jsonByteSize(active, tombstones) > MAX_DISMISSED_PAIRS_BYTES && tombstones.length > 0) tombstones.pop();
   while (jsonByteSize(active, tombstones) > MAX_DISMISSED_PAIRS_BYTES && active.length > 0) active.pop();
 
+  return canonicalObject([...active, ...tombstones]);
+}
+
+/** Drops taken-back entries older than 90 days; called only when writing anyway. */
+function withoutExpiredTombstones(map: DismissedDuplicatePairs, now: number): DismissedDuplicatePairs {
+  const cutoff = now - DISMISSED_DUPLICATE_TOMBSTONE_TTL_MS;
   const out: DismissedDuplicatePairs = {};
-  for (const [k, v] of active) out[k] = v;
-  for (const [k, v] of tombstones) out[k] = v;
+  for (const [k, v] of Object.entries(map)) {
+    if (v < 0 && Math.abs(v) < cutoff) continue;
+    out[k] = v;
+  }
   return out;
 }
 
 /** Validates and bounds the per-login map kept in SettingsState. */
-export function sanitizeDismissedByLogin(raw: unknown, now = Date.now()): DismissedDuplicatesByLogin {
+export function sanitizeDismissedByLogin(raw: unknown): DismissedDuplicatesByLogin {
   if (!isRecord(raw)) return {};
   const out: DismissedDuplicatesByLogin = {};
   for (const [loginId, value] of Object.entries(raw)) {
     if (!loginId || loginId.length > 320 || UNSAFE_KEYS.has(loginId)) continue;
-    const sanitized = sanitizeDismissedPairs(value, now);
+    const sanitized = sanitizeDismissedPairs(value);
     if (Object.keys(sanitized).length > 0) out[loginId] = sanitized;
   }
   return out;
@@ -434,65 +469,122 @@ export function countActiveDismissedPairs(
     seen.add(loginId);
     const pairs = byLogin[loginId];
     if (!pairs) continue;
-    for (const value of Object.values(pairs)) {
-      if (value > 0) total++;
-    }
+    for (const value of Object.values(pairs)) if (value > 0) total++;
   }
   return total;
 }
 
+function existingHashesByOwner(
+  cards: readonly Pick<ContactCard, 'kind' | 'uid' | 'originalId' | 'id' | 'isShared' | 'accountId'>[],
+): Map<string, Set<string>> {
+  const existingByOwner = new Map<string, Set<string>>();
+  const uidCardsByOwner = new Map<string, Map<string, Array<Pick<ContactCard, 'originalId' | 'id'>>>>();
+  for (const card of cards) {
+    if (card.kind === 'group') continue;
+    const tag = cardOwnerTag(card);
+    let hashes = existingByOwner.get(tag);
+    if (!hashes) {
+      hashes = new Set<string>();
+      existingByOwner.set(tag, hashes);
+    }
+    const idKey = cardIdentityKey(card);
+    hashes.add(hash64(idKey));
+    if (idKey.startsWith('u:')) {
+      let byUid = uidCardsByOwner.get(tag);
+      if (!byUid) {
+        byUid = new Map();
+        uidCardsByOwner.set(tag, byUid);
+      }
+      const list = byUid.get(idKey);
+      if (list) list.push(card);
+      else byUid.set(idKey, [card]);
+    }
+  }
+  for (const [tag, byUid] of uidCardsByOwner) {
+    const hashes = existingByOwner.get(tag)!;
+    for (const list of byUid.values()) {
+      if (list.length > 1) {
+        for (const card of list) hashes.add(hash64(cardFallbackIdKey(card)));
+      }
+    }
+  }
+  return existingByOwner;
+}
+
 export interface MarkDismissedResult {
   ok: boolean;
-  /** True when adding `entryKeys` would exceed the active count or byte ceiling; nothing was evicted. */
+  /** True when the entry could not fit within the count or byte ceiling; nothing was evicted. */
   limitReached?: boolean;
+  /** True when every key in `entryKeys` was already active (no-op). */
+  alreadyActive?: boolean;
   next: DismissedDuplicatePairs;
 }
 
 /**
  * Adds `entryKeys` as "not a duplicate" for one login without silently dropping
- * any existing active mark. If the new entry(s) do not fit within the count or
- * byte limit (even after trimming old tombstones), returns `{ ok: false,
- * limitReached: true, next: current }` unchanged.
+ * live marks. When a new mark doesn't fit and `loadedCards` is passed (meaning
+ * contacts are loaded from the server and no load is running), entries NONE of
+ * whose cards are in `loadedCards` may make room oldest first; otherwise the
+ * call refuses cleanly with `limitReached: true` and leaves `current` untouched.
  */
 export function tryMarkPairsNotDuplicate(
   current: DismissedDuplicatePairs | undefined,
   entryKeys: readonly string[],
   now = Date.now(),
+  loadedCards?: readonly Pick<ContactCard, 'kind' | 'uid' | 'originalId' | 'id' | 'isShared' | 'accountId'>[],
 ): MarkDismissedResult {
-  const base = sanitizeDismissedPairs(current, now);
   const validNew = entryKeys.filter((k) => isValidPairKey(k));
-  if (validNew.length === 0) return { ok: true, next: base };
+  if (validNew.length === 0) return { ok: true, alreadyActive: true, next: current ?? {} };
+  if (current && validNew.every((k) => (current[k] ?? 0) > 0)) {
+    return { ok: true, alreadyActive: true, next: current };
+  }
 
+  const base = withoutExpiredTombstones(sanitizeDismissedPairs(current), now);
   const activeMap = new Map<string, number>();
   const tombstoneMap = new Map<string, number>();
   for (const [k, v] of Object.entries(base)) {
     if (v > 0) activeMap.set(k, v);
     else if (v < 0) tombstoneMap.set(k, v);
   }
-
   for (const key of validNew) {
     const prevAbs = Math.abs(base[key] ?? 0);
     activeMap.set(key, nextPairStamp(prevAbs, now));
     tombstoneMap.delete(key);
   }
 
-  const active = [...activeMap.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  if (active.length > MAX_DISMISSED_DUPLICATE_PAIRS) {
-    return { ok: false, limitReached: true, next: current ?? {} };
-  }
-  if (jsonByteSize(active, []) > MAX_DISMISSED_PAIRS_BYTES) {
-    return { ok: false, limitReached: true, next: current ?? {} };
+  const fits = () => {
+    const active = [...activeMap.entries()];
+    return active.length <= MAX_DISMISSED_DUPLICATE_PAIRS && jsonByteSize(active, []) <= MAX_DISMISSED_PAIRS_BYTES;
+  };
+
+  if (!fits() && loadedCards) {
+    // Only entries NONE of whose cards exist in the loaded list may make room, oldest first.
+    const existing = existingHashesByOwner(loadedCards);
+    const newSet = new Set(validNew);
+    const gone = [...activeMap.entries()]
+      .filter(([k]) => {
+        if (newSet.has(k)) return false;
+        const parsed = parseEntryKey(k);
+        if (!parsed) return false;
+        const hashes = existing.get(parsed.ownerTag);
+        return !hashes || parsed.cards.every((h) => !hashes.has(h));
+      })
+      .sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+    for (const [k, v] of gone) {
+      activeMap.delete(k);
+      tombstoneMap.set(k, -nextPairStamp(v, now));
+      if (fits()) break;
+    }
   }
 
-  // Tombstones may trim oldest-first to stay inside the byte ceiling without dropping any user mark.
-  const tombstones = [...tombstoneMap.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || a[0].localeCompare(b[0]));
+  if (!fits()) return { ok: false, limitReached: true, next: current ?? {} };
+
+  const active = [...activeMap.entries()];
+  const tombstones = [...tombstoneMap.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || (a[0] < b[0] ? -1 : 1));
   if (tombstones.length > MAX_DISMISSED_DUPLICATE_TOMBSTONES) tombstones.length = MAX_DISMISSED_DUPLICATE_TOMBSTONES;
   while (jsonByteSize(active, tombstones) > MAX_DISMISSED_PAIRS_BYTES && tombstones.length > 0) tombstones.pop();
 
-  const out: DismissedDuplicatePairs = {};
-  for (const [k, v] of active) out[k] = v;
-  for (const [k, v] of tombstones) out[k] = v;
-  return { ok: true, next: out };
+  return { ok: true, next: canonicalObject([...active, ...tombstones]) };
 }
 
 /** Mark `entryKeys` as "not a duplicate" for one login, keeping existing marks intact when full. */
@@ -512,7 +604,7 @@ export function unmarkPairsNotDuplicate(
 ): DismissedDuplicatePairs {
   if (!current) return {};
   let changed = false;
-  const next: DismissedDuplicatePairs = { ...current };
+  const next = withoutExpiredTombstones(sanitizeDismissedPairs(current), now);
   for (const key of entryKeys) {
     const prev = next[key];
     if (prev !== undefined && prev > 0) {
@@ -520,30 +612,12 @@ export function unmarkPairsNotDuplicate(
       changed = true;
     }
   }
-  return changed ? sanitizeDismissedPairs(next, now) : current;
-}
-
-function cardHashesForCards(cards: readonly Pick<ContactCard, 'uid' | 'originalId' | 'id'>[]): Set<string> {
-  const hashes = new Set<string>();
-  const byIdKey = new Map<string, Array<Pick<ContactCard, 'originalId' | 'id'>>>();
-  for (const card of cards) {
-    const idKey = cardIdentityKey(card);
-    hashes.add(hash64(idKey));
-    const list = byIdKey.get(idKey);
-    if (list) list.push(card);
-    else byIdKey.set(idKey, [card]);
-  }
-  for (const list of byIdKey.values()) {
-    if (list.length > 1) {
-      for (const card of list) hashes.add(hash64(cardFallbackIdKey(card)));
-    }
-  }
-  return hashes;
+  return changed ? sanitizeDismissedPairs(next) : current;
 }
 
 /**
- * Unmarks every dismissed pair among `group` (e.g. "Remove mark" in the Show
- * view) while preserving dismissed pairs involving cards outside `group`.
+ * "Remove mark" on `group`: takes back every active entry that contains two or
+ * more cards of `group`. Never expands an entry into smaller entries.
  */
 export function unmarkGroupNotDuplicate(
   current: DismissedDuplicatePairs | undefined,
@@ -552,65 +626,62 @@ export function unmarkGroupNotDuplicate(
 ): DismissedDuplicatePairs {
   if (!current || group.length < 2) return current ?? {};
   const ownerTag = cardOwnerTag(group[0]);
-  const groupHashes = cardHashesForCards(group);
-  // Also include fallback hashes for any card whose uid matches another card in `group`,
-  // and individual fallback hashes in case an entry used fallback ids.
-  for (const card of group) groupHashes.add(hash64(cardFallbackIdKey(card)));
+  const groupHashes = new Set<string>();
+  for (const card of group) {
+    groupHashes.add(hash64(cardIdentityKey(card)));
+    groupHashes.add(hash64(cardFallbackIdKey(card)));
+  }
 
   let changed = false;
-  const next: DismissedDuplicatePairs = { ...current };
-  for (const [key, value] of Object.entries(current)) {
+  const next = withoutExpiredTombstones(sanitizeDismissedPairs(current), now);
+  for (const [key, value] of Object.entries(next)) {
     if (value <= 0) continue;
     const parsed = parseEntryKey(key);
     if (!parsed || parsed.ownerTag !== ownerTag) continue;
-    const overlap = parsed.cards.filter((h) => groupHashes.has(h));
-    if (overlap.length < 2) continue;
-
+    let overlap = 0;
+    for (const h of parsed.cards) if (groupHashes.has(h)) overlap++;
+    if (overlap < 2) continue;
     changed = true;
     next[key] = -nextPairStamp(value, now);
-
-    const outside = parsed.cards.filter((h) => !groupHashes.has(h));
-    if (outside.length > 0) {
-      // Preserve every pair involving at least one card outside `group`.
-      for (const g of overlap) {
-        const sub = [g, ...outside].sort();
-        const subKey = buildEntryKey(ownerTag, sub);
-        const prev = next[subKey];
-        next[subKey] = nextPairStamp(prev ? Math.abs(prev) : 0, now);
-      }
-    }
   }
-  return changed ? sanitizeDismissedPairs(next, now) : current;
+  return changed ? sanitizeDismissedPairs(next) : current;
+}
+
+export interface MergeDismissedUndo {
+  restoreKeys: string[];
+  removeKeys: string[];
 }
 
 /**
- * Forgets dismissed pairs involving merged-and-deleted cards (`others`) while
- * keeping pairs between `keep` and any third unmerged card intact.
+ * Takes the cards that actually went away in a merge (`deletedOthers`) out of
+ * active entries: the kept card keeps its marks against the rest, and an entry
+ * with fewer than two cards left is taken back. Returns an undo patch so merge
+ * Undo restores the entries as they were.
  */
 export function forgetMergedCards(
   current: DismissedDuplicatePairs | undefined,
   keep: CardOwnerRef,
-  others: readonly CardOwnerRef[],
+  deletedOthers: readonly CardOwnerRef[],
   now = Date.now(),
-): DismissedDuplicatePairs {
-  if (!current || others.length === 0) return current ?? {};
+): { next: DismissedDuplicatePairs; undo: MergeDismissedUndo | null } {
+  if (!current || deletedOthers.length === 0) return { next: current ?? {}, undo: null };
   const ownerTag = cardOwnerTag(keep);
   const keepPrimary = hash64(cardIdentityKey(keep));
   const keepFallback = hash64(cardFallbackIdKey(keep));
   const deletedHashes = new Set<string>();
-  for (const card of others) {
+  for (const card of deletedOthers) {
     const primary = hash64(cardIdentityKey(card));
     const fallback = hash64(cardFallbackIdKey(card));
-    // If another card shared `keep`'s uid, its primary hash belongs to `keep` too:
-    // only remove `fallback` so `keep`'s pairs with third cards stay intact.
     if (primary !== keepPrimary) deletedHashes.add(primary);
     if (fallback !== keepFallback) deletedHashes.add(fallback);
   }
-  if (deletedHashes.size === 0) return current;
+  if (deletedHashes.size === 0) return { next: current, undo: null };
 
   let changed = false;
-  const next: DismissedDuplicatePairs = { ...current };
-  for (const [key, value] of Object.entries(current)) {
+  const restoreKeys: string[] = [];
+  const removeKeys: string[] = [];
+  const next = withoutExpiredTombstones(sanitizeDismissedPairs(current), now);
+  for (const [key, value] of Object.entries(next)) {
     if (value <= 0) continue;
     const parsed = parseEntryKey(key);
     if (!parsed || parsed.ownerTag !== ownerTag) continue;
@@ -618,49 +689,55 @@ export function forgetMergedCards(
     if (remaining.length === parsed.cards.length) continue;
 
     changed = true;
+    restoreKeys.push(key);
     next[key] = -nextPairStamp(value, now);
     if (remaining.length >= 2) {
       const shrunkKey = buildEntryKey(ownerTag, remaining);
       const prev = next[shrunkKey];
+      if (!prev || prev < 0) removeKeys.push(shrunkKey);
       next[shrunkKey] = nextPairStamp(prev ? Math.abs(prev) : 0, now);
     }
   }
-  return changed ? sanitizeDismissedPairs(next, now) : current;
+  if (!changed) return { next: current, undo: null };
+  return { next: sanitizeDismissedPairs(next), undo: { restoreKeys, removeKeys } };
 }
 
-/** Restore every currently active dismissed entry for one login, returning the keys restored. */
-export function restoreDismissedPairs(
+/** Reverses `forgetMergedCards` when the user clicks Undo on a merge. */
+export function undoMergedCards(
   current: DismissedDuplicatePairs | undefined,
+  undo: MergeDismissedUndo,
   now = Date.now(),
-): { next: DismissedDuplicatePairs; restoredKeys: string[] } {
-  if (!current) return { next: {}, restoredKeys: [] };
-  const restoredKeys: string[] = [];
-  const next: DismissedDuplicatePairs = { ...current };
-  for (const [key, value] of Object.entries(current)) {
-    if (value > 0 && isValidPairKey(key)) {
-      restoredKeys.push(key);
-      next[key] = -nextPairStamp(value, now);
+): DismissedDuplicatePairs {
+  const next = withoutExpiredTombstones(sanitizeDismissedPairs(current), now);
+  let changed = false;
+  for (const key of undo.removeKeys) {
+    const prev = next[key];
+    if (prev !== undefined && prev > 0) {
+      next[key] = -nextPairStamp(prev, now);
+      changed = true;
     }
   }
-  return {
-    next: restoredKeys.length > 0 ? sanitizeDismissedPairs(next, now) : current,
-    restoredKeys,
-  };
+  for (const key of undo.restoreKeys) {
+    if (!isValidPairKey(key)) continue;
+    const prev = next[key];
+    if (!prev || prev < 0) {
+      next[key] = nextPairStamp(prev ? Math.abs(prev) : 0, now);
+      changed = true;
+    }
+  }
+  return changed ? sanitizeDismissedPairs(next) : (current ?? {});
 }
 
 /**
- * Joins two browsers' dismissed maps for the same login: per entry the
- * entry with the newer timestamp (`Math.abs(value)`) wins, ties keep `base`.
- * Two browsers marking different groups both keep theirs; a later Undo or
- * unmark tombstone beats an older active mark.
+ * Joins two browsers' dismissed maps for the same login: per entry the newer
+ * timestamp (`Math.abs(value)`) wins, ties keep `base`. Pure and deterministic.
  */
 export function mergeDismissedPairs(
   base: DismissedDuplicatePairs | undefined,
   incoming: DismissedDuplicatePairs | undefined,
-  now = Date.now(),
 ): DismissedDuplicatePairs {
-  const cleanBase = sanitizeDismissedPairs(base, now);
-  const cleanIncoming = sanitizeDismissedPairs(incoming, now);
+  const cleanBase = sanitizeDismissedPairs(base);
+  const cleanIncoming = sanitizeDismissedPairs(incoming);
   const out: DismissedDuplicatePairs = { ...cleanBase };
   for (const [key, value] of Object.entries(cleanIncoming)) {
     const existing = out[key];
@@ -668,114 +745,36 @@ export function mergeDismissedPairs(
       out[key] = value;
     }
   }
-  return sanitizeDismissedPairs(out, now);
+  return sanitizeDismissedPairs(out);
 }
 
 /**
- * Server-side merge when a settings blob is saved to `/api/settings`:
- * joins per login and per entry so concurrent pushes from two browsers keep
- * both sides' marks. A push from an older build without the field keeps what
- * was stored.
+ * Server-side merge when a settings blob is saved to `/api/settings`: joins per
+ * login and per entry. An empty or missing field on either side means "nothing
+ * to say" and leaves the other side's entries intact.
  */
 export function mergeStoredDismissedDuplicates(
   stored: Record<string, unknown> | null,
   incoming: Record<string, unknown>,
-  now = Date.now(),
 ): Record<string, unknown> {
   const storedRaw = stored?.dismissedContactDuplicates;
-  const storedByLogin = isRecord(storedRaw) ? sanitizeDismissedByLogin(storedRaw, now) : null;
+  const storedByLogin = isRecord(storedRaw) ? sanitizeDismissedByLogin(storedRaw) : null;
   const incomingRaw = incoming.dismissedContactDuplicates;
   if (!isRecord(incomingRaw)) {
     return storedByLogin && Object.keys(storedByLogin).length > 0
       ? { ...incoming, dismissedContactDuplicates: storedByLogin }
       : incoming;
   }
-  const incomingByLogin = sanitizeDismissedByLogin(incomingRaw, now);
+  const incomingByLogin = sanitizeDismissedByLogin(incomingRaw);
   if (!storedByLogin) {
-    return { ...incoming, dismissedContactDuplicates: incomingByLogin };
+    return Object.keys(incomingByLogin).length > 0
+      ? { ...incoming, dismissedContactDuplicates: incomingByLogin }
+      : incoming;
   }
   const merged: DismissedDuplicatesByLogin = { ...storedByLogin };
   for (const [loginId, pairs] of Object.entries(incomingByLogin)) {
-    const joined = mergeDismissedPairs(merged[loginId], pairs, now);
+    const joined = mergeDismissedPairs(merged[loginId], pairs);
     if (Object.keys(joined).length > 0) merged[loginId] = joined;
-    else delete merged[loginId];
   }
-  return { ...incoming, dismissedContactDuplicates: merged };
-}
-
-/**
- * Drops active entries (or shrinks multi-card group entries) whose cards no
- * longer exist, ONLY for owners whose address books were read completely from
- * the server. Returns null when nothing changes so callers avoid unnecessary
- * store writes or sync pushes.
- */
-export function pruneStaleDismissedPairs(
-  current: DismissedDuplicatePairs | undefined,
-  cards: readonly Pick<ContactCard, 'kind' | 'uid' | 'originalId' | 'id' | 'isShared' | 'accountId'>[],
-  completeness: { allComplete: true } | { allComplete: false; ownerTags: ReadonlySet<string> },
-  now = Date.now(),
-): DismissedDuplicatePairs | null {
-  if (!current) return null;
-  const hasActive = Object.values(current).some((v) => v > 0);
-  if (!hasActive) return null;
-  if (!completeness.allComplete && completeness.ownerTags.size === 0) return null;
-
-  const existingByOwner = new Map<string, Set<string>>();
-  const uidCardsByOwner = new Map<string, Map<string, Array<Pick<ContactCard, 'originalId' | 'id'>>>>();
-
-  for (const card of cards) {
-    if (card.kind === 'group') continue;
-    const tag = cardOwnerTag(card);
-    if (!completeness.allComplete && !completeness.ownerTags.has(tag)) continue;
-
-    let hashes = existingByOwner.get(tag);
-    if (!hashes) {
-      hashes = new Set<string>();
-      existingByOwner.set(tag, hashes);
-    }
-    const idKey = cardIdentityKey(card);
-    hashes.add(hash64(idKey));
-
-    if (idKey.startsWith('u:')) {
-      let byUid = uidCardsByOwner.get(tag);
-      if (!byUid) {
-        byUid = new Map();
-        uidCardsByOwner.set(tag, byUid);
-      }
-      const list = byUid.get(idKey);
-      if (list) list.push(card);
-      else byUid.set(idKey, [card]);
-    }
-  }
-
-  for (const [tag, byUid] of uidCardsByOwner) {
-    const hashes = existingByOwner.get(tag)!;
-    for (const list of byUid.values()) {
-      if (list.length > 1) {
-        for (const card of list) hashes.add(hash64(cardFallbackIdKey(card)));
-      }
-    }
-  }
-
-  let changed = false;
-  const next: DismissedDuplicatePairs = { ...current };
-  for (const [key, value] of Object.entries(current)) {
-    if (value <= 0) continue;
-    const parsed = parseEntryKey(key);
-    if (!parsed) continue;
-    if (!completeness.allComplete && !completeness.ownerTags.has(parsed.ownerTag)) continue;
-    const hashes = existingByOwner.get(parsed.ownerTag);
-    const alive = hashes ? parsed.cards.filter((h) => hashes.has(h)) : [];
-    if (alive.length === parsed.cards.length) continue;
-
-    changed = true;
-    next[key] = -nextPairStamp(value, now);
-    if (alive.length >= 2) {
-      const shrunkKey = buildEntryKey(parsed.ownerTag, alive);
-      const prev = next[shrunkKey];
-      next[shrunkKey] = nextPairStamp(prev ? Math.abs(prev) : 0, now);
-    }
-  }
-
-  return changed ? sanitizeDismissedPairs(next, now) : null;
+  return Object.keys(merged).length > 0 ? { ...incoming, dismissedContactDuplicates: merged } : incoming;
 }

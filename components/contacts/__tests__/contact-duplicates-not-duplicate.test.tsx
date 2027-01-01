@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContactCard } from '@/lib/jmap/types';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import { MAX_DISMISSED_DUPLICATE_PAIRS, hash64 } from '@/lib/contacts/not-duplicates';
+import { MAX_DISMISSED_DUPLICATE_PAIRS, activeDismissedPairs, entriesOfGroup, hash64, markPairsNotDuplicate } from '@/lib/contacts/not-duplicates';
 
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string, params?: Record<string, unknown>) =>
@@ -26,9 +26,14 @@ import { useSettingsStore } from '@/stores/settings-store';
 import { useToastStore } from '@/stores/toast-store';
 
 const LOGIN_ID = 'alice@example.org@mail.example.org';
+const LOGIN_B = 'bob@example.org@mail.example.org';
 
 const FAKE_CLIENT = {
   supportsPrincipals: () => false,
+  supportsContacts: () => true,
+  isOfflineOnly: () => false,
+  answeredFromDevice: () => false,
+  getServerUrl: () => 'https://mail.example.org',
 } as unknown as IJMAPClient;
 
 const anna1: ContactCard = {
@@ -45,6 +50,13 @@ const anna2: ContactCard = {
   name: { full: 'Anna Weber' },
   emails: { e0: { address: 'anna2@example.org' } },
 };
+const anna3: ContactCard = {
+  id: 'c-anna3',
+  uid: 'urn:uuid:anna3',
+  addressBookIds: {},
+  name: { full: 'Anna Weber' },
+  emails: { e0: { address: 'anna3@example.org' } },
+};
 const ben1: ContactCard = {
   id: 'c-ben1',
   uid: 'urn:uuid:ben1',
@@ -60,7 +72,7 @@ const ben2: ContactCard = {
   emails: { e0: { address: 'ben2@example.org' } },
 };
 
-function renderWith(contacts: ContactCard[]) {
+function renderWith(contacts: ContactCard[], extra?: { accountClients?: Array<{ localAccountId: string; client: IJMAPClient }> | null }) {
   act(() => {
     useAuthStore.setState({ isAuthenticated: true, client: FAKE_CLIENT, isLoading: false });
     useAccountStore.setState({ accounts: [{ id: LOGIN_ID }] as never, activeAccountId: LOGIN_ID });
@@ -72,7 +84,7 @@ function renderWith(contacts: ContactCard[]) {
       searchQuery: '',
       supportsSync: false,
       contactsLoaded: true,
-      accountClients: null,
+      accountClients: extra?.accountClients ?? null,
     });
   });
   return render(<ContactsApp />);
@@ -89,12 +101,11 @@ describe('Possible duplicates: Not a duplicate', () => {
 
   afterEach(() => cleanup());
 
-  it('hides the group at once, offers Undo, moves focus to the next group, and shows/hides marked groups without changing settings', async () => {
+  it('hides the group at once, offers Undo, moves focus, shows/hides without changing settings, and keeps Find duplicates in the menu', async () => {
     renderWith([anna1, anna2, ben1, ben2]);
     fireEvent.click(screen.getByText(/possible_duplicates/));
     const view = screen.getByTestId('contact-duplicates');
 
-    // Accessible name identifies the contacts in each group.
     const dismissButtons = within(view).getAllByRole('button', { name: /^not_duplicate_aria/i });
     expect(dismissButtons).toHaveLength(2);
     expect(dismissButtons[0].getAttribute('aria-label')).toContain('Anna Weber');
@@ -102,7 +113,6 @@ describe('Possible duplicates: Not a duplicate', () => {
 
     // Dismissing the first group removes it immediately and moves focus to the next group.
     fireEvent.click(dismissButtons[0]);
-
     expect(within(view).queryByText('Anna Weber')).toBeNull();
     expect(within(view).getAllByText('Ben Koch')).toHaveLength(2);
     expect(document.activeElement?.textContent).toContain('Ben Koch');
@@ -121,63 +131,117 @@ describe('Possible duplicates: Not a duplicate', () => {
     const showLine = within(view).getByRole('button', { name: /show_not_duplicates.*"count":2/i });
     expect(document.activeElement).toBe(showLine);
 
-    // Snapshot settings before toggling Show/Hide.
-    const settingsBeforeShow = structuredClone(useSettingsStore.getState().dismissedContactDuplicates);
+    // Even with zero unmarked duplicates left, the Contacts "+" menu still offers Find duplicates.
+    fireEvent.click(screen.getByRole('button', { name: 'new' }));
+    expect(screen.getByText('find_duplicates')).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
 
-    // Clicking "Show ..." opens a view with both marked groups; settings do NOT change.
+    // Show/Hide is a view only: settings never change.
+    const settingsBeforeShow = structuredClone(useSettingsStore.getState().dismissedContactDuplicates);
     fireEvent.click(showLine);
     expect(useSettingsStore.getState().dismissedContactDuplicates).toEqual(settingsBeforeShow);
     expect(within(view).getAllByText('Anna Weber')).toHaveLength(2);
     expect(within(view).getAllByText('Ben Koch')).toHaveLength(2);
     const hideLine = within(view).getByRole('button', { name: /hide_not_duplicates.*"count":2/i });
 
-    // Marked groups show "Remove mark" (with contact names in aria-label) beside Merge, not "Not a duplicate".
     const removeButtons = within(view).getAllByRole('button', { name: /^remove_not_duplicate_aria/i });
     expect(removeButtons).toHaveLength(2);
-    expect(removeButtons[0].getAttribute('aria-label')).toContain('Anna Weber');
     expect(within(view).queryByRole('button', { name: /^not_duplicate_aria/i })).toBeNull();
 
-    // Clicking "Hide ..." hides both again and STILL does not change settings.
     fireEvent.click(hideLine);
     expect(useSettingsStore.getState().dismissedContactDuplicates).toEqual(settingsBeforeShow);
     expect(within(view).getByText('duplicates_none')).toBeInTheDocument();
-    expect(within(view).getByRole('button', { name: /show_not_duplicates.*"count":2/i })).toBeInTheDocument();
 
-    // Show again and remove ONLY Anna's mark: Ben stays marked!
+    // Remove ONLY Anna's mark: Ben stays marked.
     fireEvent.click(within(view).getByRole('button', { name: /show_not_duplicates.*"count":2/i }));
     fireEvent.click(within(view).getAllByRole('button', { name: /^remove_not_duplicate_aria/i })[0]);
     expect(within(view).getAllByRole('button', { name: /^not_duplicate_aria/i })).toHaveLength(1);
     expect(within(view).getAllByRole('button', { name: /^remove_not_duplicate_aria/i })).toHaveLength(1);
     expect(within(view).getByRole('button', { name: /hide_not_duplicates.*"count":1/i })).toBeInTheDocument();
-
-    // Hiding now keeps Anna visible as a normal duplicate and hides only Ben.
-    fireEvent.click(within(view).getByRole('button', { name: /hide_not_duplicates.*"count":1/i }));
-    expect(within(view).getAllByText('Anna Weber')).toHaveLength(2);
-    expect(within(view).queryByText('Ben Koch')).toBeNull();
-    expect(within(view).getByRole('button', { name: /show_not_duplicates.*"count":1/i })).toBeInTheDocument();
   });
 
-  it('allows merging two cards that were marked as not duplicates and forgets the pair', async () => {
+  it('guards rapid double-click so two clicks in a row only dismiss one group', () => {
+    renderWith([anna1, anna2, ben1, ben2]);
+    fireEvent.click(screen.getByText(/possible_duplicates/));
+    const view = screen.getByTestId('contact-duplicates');
+
+    const first = within(view).getAllByRole('button', { name: /^not_duplicate_aria/i })[0];
+    // Simulate a browser double-click (click 1 at x=500,y=300; click 2 immediately at same spot with detail=2).
+    fireEvent.click(first, { clientX: 500, clientY: 300, detail: 1 });
+    const shifted = within(view).getAllByRole('button', { name: /^not_duplicate_aria/i })[0];
+    fireEvent.click(shifted, { clientX: 500, clientY: 300, detail: 2 });
+
+    // Ben Koch must still be visible (not accidentally dismissed by the second click).
+    expect(within(view).queryByText('Anna Weber')).toBeNull();
+    expect(within(view).getAllByText('Ben Koch')).toHaveLength(2);
+    expect(useToastStore.getState().toasts.filter((t) => t.title === 'not_duplicate_saved')).toHaveLength(1);
+  });
+
+  it('shows a mixed group split as in the normal list plus its marked part', () => {
+    const markedAB = markPairsNotDuplicate({}, entriesOfGroup([anna1, anna2]), 1_770_000_000_000);
+    act(() => {
+      useSettingsStore.setState({ dismissedContactDuplicates: { [LOGIN_ID]: markedAB } });
+    });
+
+    renderWith([anna1, anna2, anna3]);
+    fireEvent.click(screen.getByText(/possible_duplicates/));
+    const view = screen.getByTestId('contact-duplicates');
+
+    // Normal list has [anna1, anna3] and [anna2, anna3] (2 unmarked groups) + quiet line for 1 marked group.
+    expect(within(view).getAllByRole('button', { name: /^not_duplicate_aria/i })).toHaveLength(2);
+    const showLine = within(view).getByRole('button', { name: /show_not_duplicates.*"count":1/i });
+
+    // Show view keeps the 2 unmarked split groups AND appends the 1 marked [anna1, anna2] part.
+    fireEvent.click(showLine);
+    expect(within(view).getAllByRole('button', { name: /^not_duplicate_aria/i })).toHaveLength(2);
+    expect(within(view).getAllByRole('button', { name: /^remove_not_duplicate_aria/i })).toHaveLength(1);
+  });
+
+  it('merges marked cards and restores the mark on merge Undo', async () => {
     renderWith([anna1, anna2]);
     fireEvent.click(screen.getByText(/possible_duplicates/));
     const view = screen.getByTestId('contact-duplicates');
-    fireEvent.click(within(view).getByRole('button', { name: /not_duplicate_aria/i }));
+    fireEvent.click(within(view).getByRole('button', { name: /^not_duplicate_aria/i }));
     expect(within(view).getByRole('button', { name: /show_not_duplicates/i })).toBeInTheDocument();
 
-    // User opens the Show view and merges directly from the marked group.
     fireEvent.click(within(view).getByRole('button', { name: /show_not_duplicates/i }));
     fireEvent.click(within(view).getByRole('button', { name: 'merge_selected' }));
     await screen.findByTestId('merge-preview');
     fireEvent.click(screen.getByRole('button', { name: 'merge' }));
 
     await waitFor(() => expect(useContactStore.getState().contacts).toHaveLength(1));
-    // The dismissed pair is forgotten (no active dismissed entries left).
-    const active = Object.values(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_ID] ?? {})
-      .filter((v) => v > 0);
-    expect(active).toEqual([]);
+    expect(activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_ID]).size).toBe(0);
+
+    // Clicking Undo on the merge toast restores the deleted card AND restores the dismissed mark.
+    const mergeToast = useToastStore.getState().toasts.at(-1);
+    expect(mergeToast?.action?.label).toBe('undo');
+    await act(async () => {
+      mergeToast!.action!.onClick();
+    });
+    await waitFor(() => expect(useContactStore.getState().contacts).toHaveLength(2));
+    await waitFor(() =>
+      expect(activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_ID]).size).toBe(1),
+    );
   });
 
-  it('shows a plain-language notice and keeps existing marks untouched when at the 120-entry limit', () => {
+  it('Probe 1: opening Contacts in Pro multi-account mode before cards are prefixed never wipes active login marks', () => {
+    const marked = markPairsNotDuplicate({}, entriesOfGroup([anna1, anna2]), 1_770_000_000_000);
+    act(() => {
+      useSettingsStore.setState({ dismissedContactDuplicates: { [LOGIN_ID]: marked } });
+    });
+
+    // Simulate Pro mode setting accountClients while contacts still holds unprefixed cards from Login A's initFeature.
+    renderWith([anna1, anna2], {
+      accountClients: [
+        { localAccountId: LOGIN_ID, client: FAKE_CLIENT },
+        { localAccountId: LOGIN_B, client: FAKE_CLIENT },
+      ],
+    });
+
+    expect(activeDismissedPairs(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_ID]).size).toBe(1);
+  });
+
+  it('shows a plain-language notice and keeps existing marks untouched when at the 100-entry limit', () => {
     const full: Record<string, number> = {};
     for (let i = 0; i < MAX_DISMISSED_DUPLICATE_PAIRS; i++) {
       const a = hash64(`u:old-a-${i}`);
@@ -191,9 +255,8 @@ describe('Possible duplicates: Not a duplicate', () => {
     renderWith([anna1, anna2]);
     fireEvent.click(screen.getByText(/possible_duplicates/));
     const view = screen.getByTestId('contact-duplicates');
-    fireEvent.click(within(view).getByRole('button', { name: /not_duplicate_aria/i }));
+    fireEvent.click(within(view).getByRole('button', { name: /^not_duplicate_aria/i }));
 
-    // Group stays visible, notice explains the limit, and none of the 120 marks were dropped.
     expect(within(view).getAllByText('Anna Weber')).toHaveLength(2);
     expect(useToastStore.getState().toasts.at(-1)?.title).toBe('not_duplicate_limit');
     expect(useSettingsStore.getState().dismissedContactDuplicates[LOGIN_ID]).toEqual(full);

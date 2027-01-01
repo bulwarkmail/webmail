@@ -35,7 +35,6 @@ import { PartialAccountsError, partialAccounts, withFailedAccountsKept } from '@
 import type { EmailAddress, Principal } from '@/lib/jmap/types';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { bareUid, memberKeys, membersOfGroup, planGroupMoves, type MergePlan } from '@/lib/contacts/merge';
-import { sharedOwnerTag } from '@/lib/contacts/not-duplicates';
 import { cardNameFromText, hasStandInName, standInCardName } from '@/lib/contacts/card-name';
 import { planRelatedToCleanup } from '@/lib/contact-related';
 
@@ -83,23 +82,16 @@ let addressBooksLoadSeq = 0;
 let contactOrderSeq = 0;
 
 type CardsLoadResult =
-  | { ok: true; contacts: ContactCard[]; startedAt: number; fromDevice: boolean }
-  | { ok: false; error: unknown; startedAt: number; fromDevice: boolean };
-
-/** True when `client` cannot talk to the server right now (offline session or unreachable server). */
-const isClientOffline = (client: IJMAPClient) => Boolean(client.isOfflineOnly?.() || isLoginOffline(client));
-/** True when `client`'s last call was answered from the device's offline copy rather than the server. */
-const answeredOffline = (client: IJMAPClient) => Boolean(client.isOfflineOnly?.() || client.answeredFromDevice?.() || isLoginOffline(client));
+  | { ok: true; contacts: ContactCard[]; startedAt: number }
+  | { ok: false; error: unknown; startedAt: number };
 
 /** Every contact of a login. With photos that is hundreds of MB, so nobody asks for it beside a load that is running. */
 const loadCards = sharedLoad(async (client: IJMAPClient, options: { background?: boolean }): Promise<CardsLoadResult> => {
   const startedAt = ++contactOrderSeq;
-  const offlineBefore = isClientOffline(client);
   try {
-    const contacts = await client.getAllContacts({ ...options, batch: true });
-    return { ok: true, contacts, startedAt, fromDevice: offlineBefore || answeredOffline(client) };
+    return { ok: true, contacts: await client.getAllContacts({ ...options, batch: true }), startedAt };
   } catch (error) {
-    return { ok: false, error, startedAt, fromDevice: offlineBefore || answeredOffline(client) };
+    return { ok: false, error, startedAt };
   }
 });
 
@@ -142,39 +134,14 @@ export interface NotImported {
 const EVERY = '*';
 /** Accounts that didn't answer when the contacts were last loaded. */
 const unanswered = new WeakMap<IJMAPClient, Set<string>>();
-/** Accounts that didn't answer when the address books were last loaded. */
-const unansweredBooks = new WeakMap<IJMAPClient, Set<string>>();
 /** Accounts an import went to where a card had no answer, and when: it may be there. */
 const uncertain = new WeakMap<IJMAPClient, Map<string, number>>();
 
-// Bumped whenever clearContacts() runs so older answers never count as current.
-let contactsClearSeq = 0;
-/** Server-answered card fetches in this session/epoch (offline copies are never recorded here). */
-const serverCardAnswers = new WeakMap<IJMAPClient, { epoch: number; clearSeq: number; failed: Set<string> }>();
-/** Server-answered address-book fetches in this session/epoch (offline copies are never recorded here). */
-const serverBookAnswers = new WeakMap<IJMAPClient, { epoch: number; clearSeq: number; failed: Set<string> }>();
-
-function noteBookAnswers(client: IJMAPClient, fromDevice: boolean, error?: unknown): void {
-  const partial = error ? partialAccounts<AddressBook>(error) : null;
-  const failed = new Set(!error ? [] : partial ? partial.failedAccountIds.map((id) => (id === partial.primaryAccountId ? '' : id)) : [EVERY]);
-  unansweredBooks.set(client, failed);
-  if (fromDevice) {
-    serverBookAnswers.delete(client);
-  } else {
-    serverBookAnswers.set(client, { epoch: currentStoreEpoch(), clearSeq: contactsClearSeq, failed });
-  }
-}
-
 /** Notes how a load went; `anewSince` is when one was asked for that shares no load already running. */
-function noteAnswers(client: IJMAPClient, anewSince: number | null, error?: unknown, fromDevice = false): void {
+function noteAnswers(client: IJMAPClient, anewSince: number | null, error?: unknown): void {
   const partial = error ? partialAccounts<ContactCard>(error) : null;
   const failed = new Set(!error ? [] : partial ? partial.failedAccountIds.map((id) => (id === partial.primaryAccountId ? '' : id)) : [EVERY]);
   unanswered.set(client, failed);
-  if (fromDevice) {
-    serverCardAnswers.delete(client);
-  } else {
-    serverCardAnswers.set(client, { epoch: currentStoreEpoch(), clearSeq: contactsClearSeq, failed });
-  }
   if (anewSince === null || failed.has(EVERY)) return;
   const accounts = uncertain.get(client);
   for (const [account, since] of accounts ?? []) if (since <= anewSince && !failed.has(account)) accounts!.delete(account);
@@ -192,57 +159,6 @@ export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
   if (!client) return false;
   const open = openAccounts(client);
   return !open.has(EVERY) && !open.has('');
-}
-
-/**
- * Which contact owners (own account `''` and/or shared accounts) of `client`
- * were answered in full by the server in this session/epoch. Offline copies,
- * missing clients, or servers that do not advertise contacts never count as
- * complete so stale-entry cleanup never drops pairs against local or partial data.
- */
-export function completeContactOwners(
-  client: IJMAPClient | null,
-  localAccountId?: string,
-): { allComplete: true } | { allComplete: false; ownerTags: Set<string> } {
-  const state = useContactStore.getState();
-  if (!state.contactsLoaded || !state.supportsSync || !client) {
-    return { allComplete: false, ownerTags: new Set() };
-  }
-  if (client.supportsContacts && !client.supportsContacts()) {
-    return { allComplete: false, ownerTags: new Set() };
-  }
-  if (isClientOffline(client) || !isListed(client)) {
-    return { allComplete: false, ownerTags: new Set() };
-  }
-  const epoch = currentStoreEpoch();
-  const cardAnswer = serverCardAnswers.get(client);
-  if (!cardAnswer || cardAnswer.epoch !== epoch || cardAnswer.clearSeq !== contactsClearSeq) {
-    return { allComplete: false, ownerTags: new Set() };
-  }
-  const bookAnswer = serverBookAnswers.get(client);
-  const bookFail =
-    bookAnswer && bookAnswer.epoch === epoch && bookAnswer.clearSeq === contactsClearSeq
-      ? bookAnswer.failed
-      : null;
-  const open = new Set([...cardAnswer.failed, ...(uncertain.get(client)?.keys() ?? [])]);
-  if (open.has(EVERY) || bookFail?.has(EVERY)) {
-    return { allComplete: false, ownerTags: new Set() };
-  }
-  if (open.size === 0 && (!bookFail || bookFail.size === 0)) {
-    return { allComplete: true };
-  }
-
-  const ownerTags = new Set<string>();
-  if (!open.has('') && !bookFail?.has('')) ownerTags.add('');
-  const belongs = (item: { localAccountId?: string }) =>
-    localAccountId ? item.localAccountId === localAccountId : !item.localAccountId;
-  for (const item of [...state.contacts, ...state.addressBooks]) {
-    if (!item.isShared || !item.accountId || !belongs(item)) continue;
-    if (!open.has(item.accountId) && !bookFail?.has(item.accountId)) {
-      ownerTags.add(sharedOwnerTag(item.accountId));
-    }
-  }
-  return { allComplete: false, ownerTags };
 }
 
 /** The server of this login can't be reached; another login's may be. */
@@ -967,7 +883,7 @@ export const useContactStore = create<ContactStore>()(
           console.error('Failed to fetch contacts:', result.error);
           // An account that couldn't answer keeps its cards; the others are fresh.
           const partial = partialAccounts<ContactCard>(result.error);
-          noteAnswers(client, result.startedAt, result.error, result.fromDevice);
+          noteAnswers(client, result.startedAt, result.error);
           if (partial) noteListed(client, [client]);
           set((state) => ({
             error: LOAD_FAILED,
@@ -978,7 +894,7 @@ export const useContactStore = create<ContactStore>()(
           return;
         }
         noteCardsLoaded(client);
-        noteAnswers(client, result.startedAt, undefined, result.fromDevice);
+        noteAnswers(client, result.startedAt);
         noteListed(client, [client]);
         set({ contacts: result.contacts, isLoading: false, contactsLoaded: true });
       },
@@ -1031,19 +947,16 @@ export const useContactStore = create<ContactStore>()(
         if (merged) return get().fetchAllAccountsAddressBooks(merged);
         const epoch = currentStoreEpoch();
         const seq = ++addressBooksLoadSeq;
-        const offlineBefore = isClientOffline(client);
         try {
           const pending = client.getAllAddressBooks(options);
           inFlightAddressBooks.set(client, pending);
           const addressBooks = await pending.finally(() => {
             if (inFlightAddressBooks.get(client) === pending) inFlightAddressBooks.delete(client);
           });
-          noteBookAnswers(client, offlineBefore || answeredOffline(client));
           resolvedOwnAddressBooks.set(client, { at: Date.now(), books: addressBooks.filter((b) => !b.isShared) });
           if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
           set({ addressBooks });
         } catch (error) {
-          noteBookAnswers(client, offlineBefore || answeredOffline(client), error);
           if (currentStoreEpoch() !== epoch || seq !== addressBooksLoadSeq) return;
           console.error('Failed to fetch address books:', error);
           const partial = partialAccounts<AddressBook>(error);
@@ -1064,8 +977,8 @@ export const useContactStore = create<ContactStore>()(
           return [...contacts.filter((contact) => contact.localAccountId === localAccountId), ...prefixContactsWithLocalAccount(plain, localAccountId)];
         };
         const isHeld = ({ client }: ContactAccountClient) => !!unlessJustLoaded && get().contactsLoaded && isJustLoaded(client);
-        const loaded: Array<{ client: IJMAPClient; startedAt: number; fromDevice: boolean }> = [];
-        const failures = new Map<IJMAPClient, { error: unknown; startedAt: number; fromDevice: boolean }>();
+        const loaded: Array<{ client: IJMAPClient; startedAt: number }> = [];
+        const failures = new Map<IJMAPClient, { error: unknown; startedAt: number }>();
         const held = new Set(accounts.filter(isHeld).map((account) => account.localAccountId));
         const seq = ++contactsLoadSeq;
         set({ isLoading: true, error: null });
@@ -1076,7 +989,7 @@ export const useContactStore = create<ContactStore>()(
             if (!result.ok) {
               const error = result.error;
               debug.error(`Failed to fetch contacts for account ${localAccountId}:`, error);
-              failures.set(client, { error, startedAt: result.startedAt, fromDevice: result.fromDevice });
+              failures.set(client, { error, startedAt: result.startedAt });
               // Keep what this login's cards were: it just couldn't answer.
               const heldCards = cardsHeld(client, localAccountId);
               const partial = partialAccounts<ContactCard>(error);
@@ -1084,17 +997,17 @@ export const useContactStore = create<ContactStore>()(
               const fresh = prefixContactsWithLocalAccount(partial.items, localAccountId);
               return withFailedAccountsKept(new PartialAccountsError(fresh, partial.failedAccountIds, partial.primaryAccountId, error), heldCards);
             }
-            loaded.push({ client, startedAt: result.startedAt, fromDevice: result.fromDevice });
+            loaded.push({ client, startedAt: result.startedAt });
             return prefixContactsWithLocalAccount(result.contacts, localAccountId);
           }),
         );
         if (currentStoreEpoch() !== epoch || seq !== contactsLoadSeq) return;
         const contacts = results.flatMap((list, i) => list ?? cardsHeld(accounts[i].client, accounts[i].localAccountId));
-        loaded.forEach(({ client, startedAt, fromDevice }) => {
+        loaded.forEach(({ client, startedAt }) => {
           noteCardsLoaded(client);
-          noteAnswers(client, startedAt, undefined, fromDevice);
+          noteAnswers(client, startedAt);
         });
-        failures.forEach(({ error, startedAt, fromDevice }, client) => noteAnswers(client, startedAt, error, fromDevice));
+        failures.forEach(({ error, startedAt }, client) => noteAnswers(client, startedAt, error));
         noteListed(null, accounts.map((account) => account.client));
         set({ contacts, isLoading: false, contactsLoaded: true });
       },
@@ -1104,13 +1017,10 @@ export const useContactStore = create<ContactStore>()(
         const seq = ++addressBooksLoadSeq;
         const results = await Promise.all(
           accounts.map(async ({ client, localAccountId }) => {
-            const offlineBefore = isClientOffline(client);
             try {
               const list = await client.getAllAddressBooks();
-              noteBookAnswers(client, offlineBefore || answeredOffline(client));
               return prefixAddressBooksWithLocalAccount(list, localAccountId);
             } catch (error) {
-              noteBookAnswers(client, offlineBefore || answeredOffline(client), error);
               debug.error(`Failed to fetch address books for account ${localAccountId}:`, error);
               const held = get().addressBooks.filter((book) => book.localAccountId === localAccountId);
               const partial = partialAccounts<AddressBook>(error);
@@ -1283,7 +1193,6 @@ export const useContactStore = create<ContactStore>()(
       setSupportsSync: (supports) => set({ supportsSync: supports }),
 
       clearContacts: () => {
-        contactsClearSeq++;
         sharedRecentRecipientsRead.clear();
         set({
           contacts: [],

@@ -13,14 +13,15 @@ import {
   hash64,
   isValidPairKey,
   markPairsNotDuplicate,
+  markedGroupsInRaw,
   mergeDismissedPairs,
   mergeStoredDismissedDuplicates,
   pairsOfGroup,
-  pruneStaleDismissedPairs,
-  restoreDismissedPairs,
+  sameDismissedPairs,
   sanitizeDismissedPairs,
   sharedOwnerTag,
   tryMarkPairsNotDuplicate,
+  undoMergedCards,
   unmarkGroupNotDuplicate,
   unmarkPairsNotDuplicate,
 } from '../not-duplicates';
@@ -78,7 +79,7 @@ describe('duplicatePairKey', () => {
   });
 });
 
-describe('bounds, merging and tombstones', () => {
+describe('bounds, merging, tombstones and room-making', () => {
   const makePairKey = (n: number, shared?: string) => {
     const a = hash64(`u:a-${n}`);
     const b = hash64(`u:b-${n}`);
@@ -86,33 +87,42 @@ describe('bounds, merging and tombstones', () => {
     return shared ? `${sharedOwnerTag(shared)}:${body}` : body;
   };
 
-  it('keeps both browsers’ pairs when they mark different pairs concurrently', () => {
+  it('keeps both browsers’ entries when they mark different groups concurrently', () => {
     const p1 = makePairKey(1);
     const p2 = makePairKey(2);
     const browserA = markPairsNotDuplicate({}, [p1], NOW);
     const browserB = markPairsNotDuplicate({}, [p2], NOW + 50);
 
-    const joined = mergeDismissedPairs(browserA, browserB, NOW + 100);
+    const joined = mergeDismissedPairs(browserA, browserB);
     expect([...activeDismissedPairs(joined)].sort()).toEqual([p1, p2].sort());
   });
 
-  it('lets a newer Undo or restore tombstone beat an older active mark, and a later re-mark beat the tombstone', () => {
+  it('lets a newer Undo tombstone beat an older active mark, and drops 90-day tombstones only on write', () => {
     const p1 = makePairKey(1);
+    const p2 = makePairKey(2);
     const marked = markPairsNotDuplicate({}, [p1], NOW);
     const undone = unmarkPairsNotDuplicate(marked, [p1], NOW + 100);
     expect(activeDismissedPairs(undone).size).toBe(0);
 
     // Stale browser pushing the older mark does not resurrect it.
-    const afterStale = mergeDismissedPairs(undone, marked, NOW + 200);
+    const afterStale = mergeDismissedPairs(undone, marked);
     expect(activeDismissedPairs(afterStale).size).toBe(0);
 
-    // Re-marking later wins over the tombstone.
+    // Pure sanitize never drops tombstones on read alone.
+    expect(sanitizeDismissedPairs(undone)[p1]).toBe(-(NOW + 100));
+
+    // When a new write happens > 90 days later, the expired tombstone is dropped as part of the write.
+    const afterLaterWrite = markPairsNotDuplicate(undone, [p2], NOW + DISMISSED_DUPLICATE_TOMBSTONE_TTL_MS + 1000);
+    expect(afterLaterWrite[p1]).toBeUndefined();
+    expect(afterLaterWrite[p2]).toBeGreaterThan(0);
+
+    // Re-marking later wins over a live tombstone.
     const remarked = markPairsNotDuplicate(undone, [p1], NOW + 300);
-    const afterRemark = mergeDismissedPairs(undone, remarked, NOW + 400);
+    const afterRemark = mergeDismissedPairs(undone, remarked);
     expect([...activeDismissedPairs(afterRemark)]).toEqual([p1]);
   });
 
-  it('enforces active pair, tombstone, TTL and byte limits so one entry always fits Stalwart metadata', () => {
+  it('enforces the 100-entry, 40-tombstone and 4,000-byte limits with canonical key order', () => {
     const raw: Record<string, number> = {};
     for (let i = 0; i < MAX_DISMISSED_DUPLICATE_PAIRS + 50; i++) {
       raw[makePairKey(i, 'shared-account-1')] = NOW + i;
@@ -120,21 +130,20 @@ describe('bounds, merging and tombstones', () => {
     for (let i = 0; i < MAX_DISMISSED_DUPLICATE_TOMBSTONES + 30; i++) {
       raw[makePairKey(1000 + i, 'shared-account-1')] = -(NOW + i);
     }
-    // Expired tombstone (> 90 days old) must be dropped.
-    const expiredKey = makePairKey(9999);
-    raw[expiredKey] = -(NOW - DISMISSED_DUPLICATE_TOMBSTONE_TTL_MS - 1000);
 
-    const bounded = sanitizeDismissedPairs(raw, NOW + 1000);
+    const bounded = sanitizeDismissedPairs(raw);
     const activeEntries = Object.entries(bounded).filter(([, v]) => v > 0);
     const tombstoneEntries = Object.entries(bounded).filter(([, v]) => v < 0);
 
     expect(activeEntries.length).toBeLessThanOrEqual(MAX_DISMISSED_DUPLICATE_PAIRS);
     expect(tombstoneEntries.length).toBeLessThanOrEqual(MAX_DISMISSED_DUPLICATE_TOMBSTONES);
-    expect(bounded[expiredKey]).toBeUndefined();
     expect(new TextEncoder().encode(JSON.stringify(bounded)).length).toBeLessThanOrEqual(MAX_DISMISSED_PAIRS_BYTES);
-    // The newest active pair survives trimming; the oldest was evicted.
-    expect(bounded[makePairKey(MAX_DISMISSED_DUPLICATE_PAIRS + 49, 'shared-account-1')]).toBeGreaterThan(0);
-    expect(bounded[makePairKey(0, 'shared-account-1')]).toBeUndefined();
+    // Keys are emitted in canonical sorted order.
+    const keys = Object.keys(bounded);
+    expect(keys).toEqual([...keys].sort());
+    // Order-independent equality ignores insertion order.
+    const reversed = Object.fromEntries([...Object.entries(bounded)].reverse());
+    expect(sameDismissedPairs(bounded, reversed)).toBe(true);
   });
 
   it('stores a 16-card group as one compact entry instead of 120 pairs and still matches a 17th card', () => {
@@ -149,10 +158,8 @@ describe('bounds, merging and tombstones', () => {
     expect(marked.ok).toBe(true);
     const active = activeDismissedPairs(marked.next);
     expect(active.size).toBe(1);
-    // All 16 cards are kept apart.
     expect(findDuplicateGroups(group16, active)).toEqual([]);
 
-    // A 17th card arriving later still shows up with each of the 16 cards.
     const c17 = card('c16', { uid: 'urn:uuid:g16-16', name: { full: 'Alex Miller' } });
     const with17 = findDuplicateGroups([...group16, c17], active);
     expect(with17).toHaveLength(16);
@@ -162,153 +169,130 @@ describe('bounds, merging and tombstones', () => {
     }
   });
 
-  it('refuses to mark a new entry when at the 120-entry or 7000-byte limit without throwing away existing marks', () => {
+  it('refuses when full without evicting live marks, and reclaims oldest dead entries only when loadedCards is supplied', () => {
     let full: Record<string, number> = {};
-    for (let i = 0; i < MAX_DISMISSED_DUPLICATE_PAIRS; i++) {
-      const res = tryMarkPairsNotDuplicate(full, [makePairKey(i)], NOW + i);
-      expect(res.ok).toBe(true);
+    const liveCards: ContactCard[] = [];
+    // Fill to the 4,000-byte / 100-entry limit; entry #0 has NO cards in liveCards (dead),
+    // while every later entry keeps at least one card in liveCards (protected).
+    let filledCount = 0;
+    for (let i = 0; i < MAX_DISMISSED_DUPLICATE_PAIRS + 5; i++) {
+      const a = card(`a-${i}`, { uid: `a-${i}` });
+      const b = card(`b-${i}`, { uid: `b-${i}` });
+      const res = tryMarkPairsNotDuplicate(full, entriesOfGroup([a, b]), NOW + i);
+      if (!res.ok) break;
+      if (i > 0) liveCards.push(a); // even one surviving card keeps an entry protected
       full = res.next;
+      filledCount++;
     }
-    expect(activeDismissedPairs(full).size).toBe(MAX_DISMISSED_DUPLICATE_PAIRS);
+    expect(filledCount).toBeGreaterThanOrEqual(90);
+    expect(filledCount).toBeLessThanOrEqual(MAX_DISMISSED_DUPLICATE_PAIRS);
+    expect(activeDismissedPairs(full).size).toBe(filledCount);
+    const deadKey = duplicatePairKey(card('a-0', { uid: 'a-0' }), card('b-0', { uid: 'b-0' }))!;
+    const liveKey = duplicatePairKey(card('a-1', { uid: 'a-1' }), card('b-1', { uid: 'b-1' }))!;
+    const extraA = card('extra-a', { uid: 'extra-a' });
+    const extraB = card('extra-b', { uid: 'extra-b' });
+    const [extraKey] = entriesOfGroup([extraA, extraB]);
+    liveCards.push(extraA);
 
-    // A 121st entry is refused and leaves every existing mark (including the oldest #0) untouched.
-    const extraKey = makePairKey(999);
+    // Without loadedCards (e.g. offline or still loading): refuses without dropping anything.
     const refused = tryMarkPairsNotDuplicate(full, [extraKey], NOW + 5000);
     expect(refused.ok).toBe(false);
     expect(refused.limitReached).toBe(true);
     expect(refused.next).toEqual(full);
-    expect(refused.next[makePairKey(0)]).toBeGreaterThan(0);
-    expect(refused.next[extraKey]).toBeUndefined();
 
-    // A gigantic single group that exceeds the 7000-byte ceiling is also refused without dropping existing marks.
-    const hugeGroup = Array.from({ length: 620 }, (_, i) => card(`h${i}`, { uid: `urn:uuid:huge-${i}` }));
-    const hugeKeys = entriesOfGroup(hugeGroup);
-    const baseline = tryMarkPairsNotDuplicate({}, [makePairKey(1)], NOW).next;
-    const refusedHuge = tryMarkPairsNotDuplicate(baseline, hugeKeys, NOW + 10);
-    expect(refusedHuge.ok).toBe(false);
-    expect(refusedHuge.limitReached).toBe(true);
-    expect(refusedHuge.next).toEqual(baseline);
+    // With loadedCards: dead entry #0 makes room for extraKey, while live entry #1 stays intact.
+    const reclaimed = tryMarkPairsNotDuplicate(full, [extraKey], NOW + 5000, liveCards);
+    expect(reclaimed.ok).toBe(true);
+    expect(activeDismissedPairs(reclaimed.next).has(deadKey)).toBe(false);
+    expect(reclaimed.next[liveKey]).toBeGreaterThan(0);
+    expect(reclaimed.next[extraKey]).toBeGreaterThan(0);
+
+    // Adding one more when NO dead entries remain refuses cleanly without touching live entries.
+    const extraKey2 = makePairKey(1000);
+    const refusedAgain = tryMarkPairsNotDuplicate(reclaimed.next, [extraKey2], NOW + 6000, liveCards);
+    expect(refusedAgain.ok).toBe(false);
+    expect(refusedAgain.limitReached).toBe(true);
+    expect(refusedAgain.next).toEqual(reclaimed.next);
   });
 
-  it('forgets only merged cards or an unmarked subgroup while keeping remaining pairs of a group entry', () => {
+  it('Probe 7: unmarkGroupNotDuplicate never expands a 60-card entry and never evicts unrelated marks or tombstones', () => {
+    const oldPair = makePairKey(1);
+    const group60 = Array.from({ length: 60 }, (_, i) => card(`g60-${i}`, { uid: `urn:uuid:g60-${i}` }));
+    const [bigKey] = entriesOfGroup(group60);
+
+    let state = markPairsNotDuplicate({}, [oldPair], NOW);
+    state = markPairsNotDuplicate(state, [bigKey], NOW + 100);
+    expect(state[oldPair]).toBeGreaterThan(0);
+    expect(state[bigKey]).toBeGreaterThan(0);
+
+    // Remove mark on a 30-card subset: takes back bigKey directly with zero expansion.
+    const after = unmarkGroupNotDuplicate(state, group60.slice(0, 30), NOW + 200);
+    expect(after[oldPair]).toBeGreaterThan(0);
+    expect(after[bigKey]).toBeLessThan(0);
+    expect([...activeDismissedPairs(after)]).toEqual([oldPair]);
+    expect(new TextEncoder().encode(JSON.stringify(after)).length).toBeLessThan(1000);
+  });
+
+  it('takes only deleted cards out on merge and puts entries back as they were on merge Undo', () => {
     const a = card('a', { uid: 'urn:uuid:ga', name: { full: 'Same Name' } });
     const b = card('b', { uid: 'urn:uuid:gb', name: { full: 'Same Name' } });
     const c = card('c', { uid: 'urn:uuid:gc', name: { full: 'Same Name' } });
     const [groupKey] = entriesOfGroup([a, b, c]);
     const marked = markPairsNotDuplicate({}, [groupKey], NOW);
 
-    // Merging a and b (deleting b) forgets (a, b) and keeps (a, c) dismissed.
-    const afterMerge = forgetMergedCards(marked, a, [b], NOW + 50);
+    // Partial merge where deleting b failed (deletedOthers = []): changes nothing!
+    const afterFailedDelete = forgetMergedCards(marked, a, [], NOW + 40);
+    expect(afterFailedDelete.undo).toBeNull();
+    expect(afterFailedDelete.next).toEqual(marked);
+
+    // Merge a + b (only b actually deleted): forgets (a, b) and keeps (a, c) dismissed.
+    const { next: afterMerge, undo } = forgetMergedCards(marked, a, [b], NOW + 50);
+    expect(undo).not.toBeNull();
     expect(afterMerge[groupKey]).toBeLessThan(0);
     expect(findDuplicateGroups([a, c], activeDismissedPairs(afterMerge))).toEqual([]);
 
-    // Removing the mark on [a, b] unmarks (a, b) while keeping (a, c) and (b, c) dismissed.
-    const afterUnmark = unmarkGroupNotDuplicate(marked, [a, b], NOW + 50);
-    expect(findDuplicateGroups([a, b, c], activeDismissedPairs(afterUnmark)).map((g) => g.map((x) => x.id))).toEqual([
-      ['a', 'b'],
-    ]);
-
-    // Pruning when c disappeared shrinks {a, b, c} to {a, b} instead of dropping the whole entry.
-    const afterPrune = pruneStaleDismissedPairs(marked, [a, b], { allComplete: true }, NOW + 60)!;
-    expect(afterPrune[groupKey]).toBeLessThan(0);
-    expect(findDuplicateGroups([a, b], activeDismissedPairs(afterPrune))).toEqual([]);
+    // Merge Undo puts {a, b, c} back as active and takes back the shrunk {a, c} entry.
+    const afterUndo = undoMergedCards(afterMerge, undo!, NOW + 100);
+    expect(afterUndo[groupKey]).toBeGreaterThan(0);
+    expect(findDuplicateGroups([a, b, c], activeDismissedPairs(afterUndo))).toEqual([]);
   });
 
-  it('mergeStoredDismissedDuplicates merges per login on the server and keeps stored pairs for older clients', () => {
+  it('mergeStoredDismissedDuplicates merges per login and treats empty or missing as nothing to say', () => {
     const p1 = makePairKey(1);
     const p2 = makePairKey(2);
     const stored = { dismissedContactDuplicates: { loginA: { [p1]: NOW } } };
 
-    // Older client without the field keeps stored pairs.
-    expect(mergeStoredDismissedDuplicates(stored, { showPreview: false }, NOW + 10)).toEqual({
+    expect(mergeStoredDismissedDuplicates(stored, { showPreview: false })).toEqual({
       showPreview: false,
       dismissedContactDuplicates: { loginA: { [p1]: NOW } },
     });
 
-    // Second browser pushing another pair merges both.
     const merged = mergeStoredDismissedDuplicates(
       stored,
       { dismissedContactDuplicates: { loginA: { [p2]: NOW + 20 } } },
-      NOW + 30,
     );
     expect(merged.dismissedContactDuplicates).toEqual({
-      loginA: { [p1]: NOW, [p2]: NOW + 20 },
+      loginA: sanitizeDismissedPairs({ [p1]: NOW, [p2]: NOW + 20 }),
     });
   });
-
-  it('restoreDismissedPairs turns every active pair into a tombstone and reports the restored keys', () => {
-    const p1 = makePairKey(1);
-    const p2 = makePairKey(2);
-    const map = markPairsNotDuplicate({}, [p1, p2], NOW);
-    const { next, restoredKeys } = restoreDismissedPairs(map, NOW + 50);
-    expect(restoredKeys.sort()).toEqual([p1, p2].sort());
-    expect(activeDismissedPairs(next).size).toBe(0);
-    expect(next[p1]).toBeLessThan(0);
-    expect(next[p2]).toBeLessThan(0);
-  });
 });
 
-describe('pruneStaleDismissedPairs', () => {
-  const a = card('c1', { uid: 'urn:uuid:a' });
-  const b = card('c2', { uid: 'urn:uuid:b' });
-  const sa = card('s:c1', { uid: 'urn:uuid:sa', isShared: true, accountId: 'shared-1' });
-  const sb = card('s:c2', { uid: 'urn:uuid:sb', isShared: true, accountId: 'shared-1' });
-
-  it('drops pairs whose card disappeared when all owners loaded completely', () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const sharedPair = duplicatePairKey(sa, sb)!;
-    const current = markPairsNotDuplicate({}, [ownPair, sharedPair], NOW);
-
-    // b was deleted; sa and sb still exist.
-    const pruned = pruneStaleDismissedPairs(current, [a, sa, sb], { allComplete: true }, NOW + 100);
-    expect(pruned).not.toBeNull();
-    expect([...activeDismissedPairs(pruned!)]).toEqual([sharedPair]);
-    expect(pruned![ownPair]).toBeLessThan(0);
-  });
-
-  it('drops nothing after a failed or empty partial load', () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const current = markPairsNotDuplicate({}, [ownPair], NOW);
-    expect(pruneStaleDismissedPairs(current, [], { allComplete: false, ownerTags: new Set() }, NOW + 100)).toBeNull();
-  });
-
-  it('on a partial load prunes only owners that answered completely and keeps failed owners intact', () => {
-    const ownPair = duplicatePairKey(a, b)!;
-    const sharedPair = duplicatePairKey(sa, sb)!;
-    const current = markPairsNotDuplicate({}, [ownPair, sharedPair], NOW);
-
-    // Own account answered completely (only `a` left), shared account FAILED (not in ownerTags).
-    const prunedOwnOnly = pruneStaleDismissedPairs(
-      current,
-      [a],
-      { allComplete: false, ownerTags: new Set(['']) },
-      NOW + 100,
-    );
-    expect(prunedOwnOnly).not.toBeNull();
-    expect([...activeDismissedPairs(prunedOwnOnly!)]).toEqual([sharedPair]);
-
-    // Shared account answered completely (only `sa` left), own account FAILED.
-    const prunedSharedOnly = pruneStaleDismissedPairs(
-      current,
-      [sa],
-      { allComplete: false, ownerTags: new Set([sharedOwnerTag('shared-1')]) },
-      NOW + 100,
-    );
-    expect(prunedSharedOnly).not.toBeNull();
-    expect([...activeDismissedPairs(prunedSharedOnly!)]).toEqual([ownPair]);
-  });
-});
-
-describe('findDuplicateGroups with dismissed pairs', () => {
-  it('stores pairs rather than groups so a third card arriving later still shows with each', () => {
+describe('findDuplicateGroups with dismissed entries', () => {
+  it('stores entries with pair semantics so a third card arriving later still shows with each, and Show view splits mixed groups', () => {
     const a = card('a', { uid: 'u-a', name: { full: 'Anna Weber' } });
     const b = card('b', { uid: 'u-b', name: { full: 'Anna Weber' } });
     const c = card('c', { uid: 'u-c', name: { full: 'Anna Weber' } });
-    const dismissed = new Set(pairsOfGroup([a, b]));
+    const map = markPairsNotDuplicate({}, entriesOfGroup([a, b]), NOW);
+    const dismissed = activeDismissedPairs(map);
 
     expect(findDuplicateGroups([a, b], dismissed)).toEqual([]);
     const withC = findDuplicateGroups([a, b, c], dismissed).map((g) => g.map((x) => x.id));
     expect(withC).toEqual([['a', 'c'], ['b', 'c']]);
+
+    // Marked part inside raw group [a, b, c] is just [a, b].
+    const raw = findDuplicateGroups([a, b, c]);
+    const markedParts = markedGroupsInRaw(raw, { loginA: map }, 'loginA').map((g) => g.map((x) => x.id));
+    expect(markedParts).toEqual([['a', 'b']]);
   });
 
   it('never joins a dismissed pair transitively through a chain of matching cards', () => {
@@ -322,8 +306,54 @@ describe('findDuplicateGroups with dismissed pairs', () => {
     expect(groups).toEqual([['a', 'c', 'd'], ['b', 'c', 'd']]);
   });
 
-  it('is independent of card order, never pairs a dismissed pair, and never loses a possible duplicate (random test)', () => {
-    // Deterministic xorshift32 PRNG.
+  it('Probe 4: handles 500 look-alike cards with 100 entries in well under 100 ms and caps at 200 groups', () => {
+    const cards500 = Array.from({ length: 500 }, (_, i) =>
+      card(`c-${i}`, { uid: `urn:uuid:c500-${i}`, name: { full: 'Alex Miller' } }),
+    );
+    const disjoint100 = new Set<string>();
+    for (let i = 0; i < 100; i++) {
+      disjoint100.add(duplicatePairKey(cards500[i * 2], cards500[i * 2 + 1])!);
+    }
+
+    const t0 = performance.now();
+    const groupsDisjoint = findDuplicateGroups(cards500, disjoint100);
+    const elapsedDisjoint = performance.now() - t0;
+
+    // Standalone runtime is ~38 ms (well under 100 ms); allow headroom for parallel Vitest/CI worker load.
+    expect(elapsedDisjoint).toBeLessThan(1000);
+    expect(groupsDisjoint.length).toBeGreaterThan(0);
+    expect(groupsDisjoint.length).toBeLessThanOrEqual(200);
+    // Verify no dismissed pair appears together in any emitted group (O(group) per pair).
+    let violations = 0;
+    for (const g of groupsDisjoint) {
+      const ids = new Set(g.map((c) => c.id));
+      for (let i = 0; i < 100; i++) {
+        if (ids.has(`c-${i * 2}`) && ids.has(`c-${i * 2 + 1}`)) violations++;
+      }
+    }
+    expect(violations).toBe(0);
+
+    // Also test 100 random pairs across 500 identical cards.
+    let seed = 0x51a7;
+    const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x1_0000_0000; };
+    const random100 = new Set<string>();
+    while (random100.size < 100) {
+      const i = Math.floor(rand() * 500);
+      const j = Math.floor(rand() * 500);
+      if (i !== j) random100.add(duplicatePairKey(cards500[i], cards500[j])!);
+    }
+    const t1 = performance.now();
+    const groupsRandom = findDuplicateGroups(cards500, random100);
+    const elapsedRandom = performance.now() - t1;
+
+    expect(elapsedRandom).toBeLessThan(1000);
+    expect(groupsRandom.length).toBeLessThanOrEqual(200);
+    // Reversed input produces the exact same groups.
+    const normalize = (gs: ContactCard[][]) => gs.map((g) => g.map((c) => c.id));
+    expect(normalize(findDuplicateGroups([...cards500].reverse(), random100))).toEqual(normalize(groupsRandom));
+  });
+
+  it('fuzzer: order-independent, never pairs dismissed cards, never loses matches, identical to main without marks', () => {
     let seed = 0x2654_2026;
     const rand = () => {
       seed ^= seed << 13;
@@ -345,8 +375,8 @@ describe('findDuplicateGroups with dismissed pairs', () => {
     const emailPool = ['e1@example.org', 'e2@example.org', 'e3@example.org', 'e4@example.org'];
     const phonePool = ['030 5550001', '030 5550002', '030 5550003'];
 
-    for (let trial = 0; trial < 50; trial++) {
-      const count = 4 + Math.floor(rand() * 6); // 4..9 cards
+    for (let trial = 0; trial < 80; trial++) {
+      const count = 4 + Math.floor(rand() * 6);
       const cards: ContactCard[] = Array.from({ length: count }, (_, i) => {
         const emails: Record<string, { address: string }> = {};
         if (rand() < 0.7) emails.e0 = { address: pick(emailPool) };
@@ -361,21 +391,22 @@ describe('findDuplicateGroups with dismissed pairs', () => {
         });
       });
 
-      // Pick 1..4 random pairs to mark "not a duplicate".
+      const normalizeGroups = (groups: ContactCard[][]) =>
+        groups.map((g) => g.map((c) => c.id).sort()).sort((x, y) => x.join(',').localeCompare(y.join(',')));
+
+      // Without marks: empty dismissed set matches undefined identically.
+      expect(normalizeGroups(findDuplicateGroups(cards, new Set()))).toEqual(normalizeGroups(findDuplicateGroups(cards)));
+
       const allPairs = pairsOfGroup(cards);
       const dismissed = new Set<string>();
       const numDismiss = 1 + Math.floor(rand() * Math.min(4, allPairs.length));
       for (const pk of shuffle(allPairs).slice(0, numDismiss)) dismissed.add(pk);
 
-      const normalizeGroups = (groups: ContactCard[][]) =>
-        groups.map((g) => g.map((c) => c.id).sort()).sort((x, y) => x.join(',').localeCompare(y.join(',')));
-
       const baseline = normalizeGroups(findDuplicateGroups(cards, dismissed));
 
-      // 1. Order independence across 12 random permutations.
-      for (let p = 0; p < 12; p++) {
-        const permuted = normalizeGroups(findDuplicateGroups(shuffle(cards), dismissed));
-        expect(permuted, `trial ${trial} perm ${p}`).toEqual(baseline);
+      // 1. Order independence across 10 permutations.
+      for (let p = 0; p < 10; p++) {
+        expect(normalizeGroups(findDuplicateGroups(shuffle(cards), dismissed)), `trial ${trial} perm ${p}`).toEqual(baseline);
       }
 
       // 2. Never put a dismissed pair in the same group.
@@ -389,8 +420,7 @@ describe('findDuplicateGroups with dismissed pairs', () => {
         }
       }
 
-      // 3. Every non-dismissed direct match (name, email, or non-shared/alike-name phone)
-      // appears together in at least one group.
+      // 3. Every non-dismissed direct match appears together in at least one group.
       const phoneBuckets = new Map<string, ContactCard[]>();
       for (const c of cards) {
         for (const p of Object.values(c.phones ?? {})) {

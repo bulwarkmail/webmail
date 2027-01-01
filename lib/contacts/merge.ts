@@ -17,6 +17,7 @@ import {
   cardCanonicalOrderKey,
   cardFallbackIdKey,
   cardIdentityKey,
+  cardOwnerTag,
   hash64,
   isPairDismissedInIndex,
   type DismissedEntryIndex,
@@ -114,7 +115,15 @@ export type DismissedPairsLookup =
       activeLoginId?: string;
     };
 
-const MAX_CONFLICT_SPLITS = 64;
+/**
+ * Maximum split groups emitted for one raw duplicate component that contains
+ * dismissed pairs. Beyond 200 groups (e.g. hundreds of look-alike cards with
+ * many independent marks), further combinations are omitted so the list and
+ * main thread stay responsive; the first 200 groups are deterministic and
+ * independent of input card order.
+ */
+const MAX_SPLIT_GROUPS = 200;
+const BITSET_WORDS = Math.ceil(MAX_SPLIT_GROUPS / 32);
 
 function dismissedSetFor(
   lookup: DismissedPairsLookup | undefined,
@@ -138,104 +147,15 @@ function hasAnyDismissed(lookup: DismissedPairsLookup | undefined): boolean {
 }
 
 /**
- * Connected components of `adj` restricted to `vertices` (sorted ascending),
- * returning only components of size >= 2 (each sorted ascending).
- */
-function connectedComponentsOf(vertices: readonly number[], adj: readonly ReadonlySet<number>[]): number[][] {
-  const allowed = new Set(vertices);
-  const visited = new Set<number>();
-  const components: number[][] = [];
-  for (const start of vertices) {
-    if (visited.has(start)) continue;
-    const comp: number[] = [];
-    const queue = [start];
-    visited.add(start);
-    while (queue.length > 0) {
-      const cur = queue.pop()!;
-      comp.push(cur);
-      for (const next of adj[cur]) {
-        if (allowed.has(next) && !visited.has(next)) {
-          visited.add(next);
-          queue.push(next);
-        }
-      }
-    }
-    if (comp.length >= 2) {
-      comp.sort((a, b) => a - b);
-      components.push(comp);
-    }
-  }
-  return components;
-}
-
-/**
- * Enumerates maximal independent sets of `(vertices, conflictAdj)` via
- * Bron-Kerbosch with pivoting (on the complement compatibility graph), capped
- * at `MAX_CONFLICT_SPLITS` sets. Vertices are kept in canonical order so the
- * output is independent of input card order.
- */
-function maximalIndependentSets(
-  vertices: readonly number[],
-  conflictAdj: readonly ReadonlySet<number>[],
-): { sets: number[][]; hitCap: boolean } {
-  const sets: number[][] = [];
-  let hitCap = false;
-  const compatible = (u: number, v: number) => u !== v && !conflictAdj[u].has(v);
-
-  const bk = (r: number[], p: number[], x: number[]) => {
-    if (hitCap) return;
-    if (p.length === 0 && x.length === 0) {
-      sets.push([...r]);
-      if (sets.length >= MAX_CONFLICT_SPLITS) hitCap = true;
-      return;
-    }
-    // Pivot u in P ∪ X maximizing compatible neighbors in P.
-    let pivot = p[0] ?? x[0];
-    let bestCount = -1;
-    for (const u of [...p, ...x]) {
-      let count = 0;
-      for (const v of p) if (compatible(u, v)) count++;
-      if (count > bestCount) {
-        bestCount = count;
-        pivot = u;
-      }
-    }
-    const candidates = p.filter((v) => !compatible(pivot, v));
-    const pLeft = [...p];
-    const xNext = [...x];
-    for (const v of candidates) {
-      if (hitCap) return;
-      const pSub = pLeft.filter((w) => compatible(v, w));
-      const xSub = xNext.filter((w) => compatible(v, w));
-      bk([...r, v], pSub, xSub);
-      const idx = pLeft.indexOf(v);
-      if (idx >= 0) pLeft.splice(idx, 1);
-      xNext.push(v);
-    }
-  };
-
-  bk([], [...vertices], []);
-  return { sets, hitCap };
-}
-
-function isSubset(small: readonly number[], large: readonly number[]): boolean {
-  if (small.length > large.length) return false;
-  let j = 0;
-  for (let i = 0; i < small.length; i++) {
-    while (j < large.length && large[j] < small[i]) j++;
-    if (j >= large.length || large[j] !== small[i]) return false;
-  }
-  return true;
-}
-
-/**
- * Splits a connected component that contains one or more dismissed pairs into
- * inclusion-maximal conflict-free connected groups.
- *
- * Guarantees:
- * - No dismissed pair ever appears in the same group (not even via a third card).
- * - Every non-dismissed direct match edge appears in at least one emitted group.
- * - Output is 100% deterministic and independent of input card order.
+ * Splits a raw duplicate component that contains one or more dismissed pairs
+ * into deterministic, conflict-free groups:
+ * 1. Cards in no dismissed pair of this component ("free") are joined as on
+ *    main into connected cores.
+ * 2. Marked cards (in canonical order) each grow from every touched core or
+ *    unmarked match not yet covered by an earlier result, pulling in further
+ *    compatible marked cards (and touched cores) in the same canonical order.
+ * 3. Duplicates and strict subsets are dropped, keeping groups of size >= 2,
+ *    capped at `MAX_SPLIT_GROUPS`.
  */
 function splitConflictGroup(
   group: readonly ContactCard[],
@@ -248,140 +168,416 @@ function splitConflictGroup(
     return ka < kb ? -1 : ka > kb ? 1 : 0;
   });
   const n = sorted.length;
-  const conflictAdj: Array<Set<number>> = Array.from({ length: n }, () => new Set());
-  const matchAdj: Array<Set<number>> = Array.from({ length: n }, () => new Set());
 
+  // Build conflict adjacency in O(n + entries) by indexing card hashes once instead of O(n^2) pair hashing.
+  const conflictAdj: Array<Set<number>> = Array.from({ length: n }, () => new Set());
+  const ownerTag = cardOwnerTag(sorted[0]);
+  const byHash = new Map<string, number[]>();
+  const seenIdKeys = new Set<string>();
+  const dupIdKeys = new Set<string>();
+  for (const card of sorted) {
+    const idKey = cardIdentityKey(card);
+    if (seenIdKeys.has(idKey)) dupIdKeys.add(idKey);
+    else seenIdKeys.add(idKey);
+  }
+  const addHash = (h: string, idx: number) => {
+    const list = byHash.get(h);
+    if (list) list.push(idx);
+    else byHash.set(h, [idx]);
+  };
   for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      if (isPairDismissedInIndex(dismissedIndex, sorted[i], sorted[j])) {
-        conflictAdj[i].add(j);
-        conflictAdj[j].add(i);
+    const idKey = cardIdentityKey(sorted[i]);
+    const h = hash64(idKey);
+    if (dismissedIndex.cardHashes.has(h)) addHash(h, i);
+    if (dupIdKeys.has(idKey)) {
+      const fh = hash64(cardFallbackIdKey(sorted[i]));
+      if (dismissedIndex.cardHashes.has(fh)) addHash(fh, i);
+    }
+  }
+  for (const entry of dismissedIndex.entries) {
+    if (entry.ownerTag !== ownerTag) continue;
+    const slots: number[][] = [];
+    for (const h of entry.cards) {
+      const list = byHash.get(h);
+      if (list) slots.push(list);
+    }
+    if (slots.length < 2) continue;
+    for (let a = 0; a < slots.length; a++) {
+      for (let b = a + 1; b < slots.length; b++) {
+        for (const u of slots[a]) {
+          for (const v of slots[b]) {
+            if (u !== v) {
+              conflictAdj[u].add(v);
+              conflictAdj[v].add(u);
+            }
+          }
+        }
       }
     }
   }
 
-  const addMatchEdge = (i: number, j: number) => {
-    if (i === j || conflictAdj[i].has(j)) return;
-    matchAdj[i].add(j);
-    matchAdj[j].add(i);
-  };
+  const isMarked = new Uint8Array(n);
+  const freeVertices: number[] = [];
+  const markedVertices: number[] = [];
+  for (let i = 0; i < n; i++) {
+    if (conflictAdj[i].size > 0) {
+      isMarked[i] = 1;
+      markedVertices.push(i);
+    } else {
+      freeVertices.push(i);
+    }
+  }
+  if (markedVertices.length === 0) return [sorted];
 
+  // Index direct match buckets in O(n) (avoiding O(n^2) edge materialization for large buckets).
   const owner = ownerKey(sorted[0]);
-  const byName = new Map<string, number[]>();
-  const byEmail = new Map<string, number[]>();
-  const byPhone = new Map<string, PhoneOwner[]>();
+  const nameKeyToId = new Map<string, number>();
+  const emailKeyToId = new Map<string, number>();
+  const plainPhoneKeyToId = new Map<string, number>();
+  const nameBucketOf = new Int32Array(n).fill(-1);
+  const emailBucketsOf: number[][] = Array.from({ length: n }, () => []);
+  const plainPhoneBucketsOf: number[][] = Array.from({ length: n }, () => []);
+  const nameBuckets: number[][] = [];
+  const emailBuckets: number[][] = [];
+  const plainPhoneBuckets: number[][] = [];
+  const bySharedPhone = new Map<string, PhoneOwner[]>();
+
+  const intern = (map: Map<string, number>, list: number[][], key: string, idx: number) => {
+    let id = map.get(key);
+    if (id === undefined) {
+      id = list.length;
+      map.set(key, id);
+      list.push([idx]);
+    } else {
+      list[id].push(idx);
+    }
+    return id;
+  };
 
   sorted.forEach((card, i) => {
     const name = nameKey(card);
-    if (name) {
-      const list = byName.get(name);
-      if (list) list.push(i);
-      else byName.set(name, [i]);
-    }
+    if (name) nameBucketOf[i] = intern(nameKeyToId, nameBuckets, name, i);
     const emails = new Set<string>();
     for (const email of Object.values(card.emails ?? {})) {
       const address = email?.address?.trim().toLowerCase();
-      if (!address) continue;
+      if (!address || emails.has(address)) continue;
       emails.add(address);
-      const list = byEmail.get(address);
-      if (list) list.push(i);
-      else byEmail.set(address, [i]);
+      emailBucketsOf[i].push(intern(emailKeyToId, emailBuckets, address, i));
     }
     const phones = new Set<string>();
     for (const phone of Object.values(card.phones ?? {})) {
       const key = phone?.number && !phone.features?.fax ? phoneKey(phone.number) : '';
-      if (key) phones.add(`${owner}|${key}`);
-    }
-    for (const key of phones) {
-      const list = byPhone.get(key);
-      const entry = phoneOwner(card, i, emails);
-      if (list) list.push(entry);
-      else byPhone.set(key, [entry]);
+      if (!key) continue;
+      const fullKey = `${owner}|${key}`;
+      if (phones.has(fullKey)) continue;
+      phones.add(fullKey);
+      if (sharedPhones.has(fullKey)) {
+        const list = bySharedPhone.get(fullKey);
+        const entry = phoneOwner(card, i, emails);
+        if (list) list.push(entry);
+        else bySharedPhone.set(fullKey, [entry]);
+      } else {
+        plainPhoneBucketsOf[i].push(intern(plainPhoneKeyToId, plainPhoneBuckets, fullKey, i));
+      }
     }
   });
 
-  for (const bucket of byName.values()) {
-    for (let a = 0; a < bucket.length; a++) {
-      for (let b = a + 1; b < bucket.length; b++) addMatchEdge(bucket[a], bucket[b]);
-    }
-  }
-  for (const bucket of byEmail.values()) {
-    for (let a = 0; a < bucket.length; a++) {
-      for (let b = a + 1; b < bucket.length; b++) addMatchEdge(bucket[a], bucket[b]);
-    }
-  }
-  for (const [phoneBucketKey, owners] of byPhone) {
-    const shared = sharedPhones.has(phoneBucketKey);
+  // Shared phones only match pairs whose names are alike and not dismissed.
+  const sharedPhoneAdjSet: Array<Set<number>> = Array.from({ length: n }, () => new Set());
+  for (const owners of bySharedPhone.values()) {
     for (let a = 0; a < owners.length; a++) {
       for (let b = a + 1; b < owners.length; b++) {
-        if (!shared || namesAlike(owners[a].words, owners[b].words)) {
-          addMatchEdge(owners[a].index, owners[b].index);
+        const u = owners[a].index;
+        const v = owners[b].index;
+        if (!conflictAdj[u].has(v) && namesAlike(owners[a].words, owners[b].words)) {
+          sharedPhoneAdjSet[u].add(v);
+          sharedPhoneAdjSet[v].add(u);
         }
       }
     }
   }
+  const sharedPhoneAdj: number[][] = sharedPhoneAdjSet.map((s) => [...s].sort((a, b) => a - b));
 
-  const allIndices = Array.from({ length: n }, (_, i) => i);
-  const components = connectedComponentsOf(allIndices, matchAdj);
-  const emitted: number[][] = [];
-
-  for (const comp of components) {
-    const compSet = new Set(comp);
-    const conflictVertices: number[] = [];
-    const freeVertices: number[] = [];
-    for (const v of comp) {
-      let hasConflict = false;
-      for (const other of conflictAdj[v]) {
-        if (compSet.has(other)) {
-          hasConflict = true;
-          break;
-        }
-      }
-      if (hasConflict) conflictVertices.push(v);
-      else freeVertices.push(v);
+  // Step 1: Join free cards among themselves into connected cores via union-find.
+  const ufParent = new Int32Array(n);
+  for (let i = 0; i < n; i++) ufParent[i] = i;
+  const ufFind = (x: number): number => {
+    let r = x;
+    while (ufParent[r] !== r) r = ufParent[r];
+    while (ufParent[x] !== r) {
+      const p = ufParent[x];
+      ufParent[x] = r;
+      x = p;
     }
-
-    if (conflictVertices.length === 0) {
-      emitted.push(comp);
-      continue;
+    return r;
+  };
+  const ufLinkFreeBucket = (bucket: readonly number[]) => {
+    let first = -1;
+    for (const v of bucket) {
+      if (isMarked[v]) continue;
+      if (first < 0) first = v;
+      else ufParent[ufFind(v)] = ufFind(first);
     }
-
-    const { sets, hitCap } = maximalIndependentSets(conflictVertices, conflictAdj);
-    const seenKeys = new Set<string>();
-    const rawCandidates: number[][] = [];
-    for (const indSet of sets) {
-      const allowed = [...freeVertices, ...indSet].sort((a, b) => a - b);
-      for (const sub of connectedComponentsOf(allowed, matchAdj)) {
-        const key = sub.join(',');
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          rawCandidates.push(sub);
-        }
-      }
+  };
+  for (const b of nameBuckets) ufLinkFreeBucket(b);
+  for (const b of emailBuckets) ufLinkFreeBucket(b);
+  for (const b of plainPhoneBuckets) ufLinkFreeBucket(b);
+  for (const u of freeVertices) {
+    for (const v of sharedPhoneAdj[u]) {
+      if (!isMarked[v]) ufParent[ufFind(v)] = ufFind(u);
     }
-
-    // Keep only inclusion-maximal conflict-free connected groups.
-    rawCandidates.sort((a, b) => b.length - a.length);
-    const maximal: number[][] = [];
-    for (const cand of rawCandidates) {
-      if (!maximal.some((bigger) => isSubset(cand, bigger))) maximal.push(cand);
-    }
-
-    // Safety fallback if the cap triggered: cover any remaining uncovered match edge as a pair.
-    if (hitCap) {
-      for (const u of comp) {
-        for (const v of matchAdj[u]) {
-          if (v <= u || !compSet.has(v)) continue;
-          const covered = maximal.some((g) => g.includes(u) && g.includes(v));
-          if (!covered) maximal.push([u, v]);
-        }
-      }
-    }
-
-    emitted.push(...maximal);
   }
 
-  emitted.sort((a, b) => {
+  const coreMap = new Map<number, number[]>();
+  for (const f of freeVertices) {
+    const root = ufFind(f);
+    const list = coreMap.get(root);
+    if (list) list.push(f);
+    else coreMap.set(root, [f]);
+  }
+  const cores: number[][] = [...coreMap.values()].sort((a, b) => a[0] - b[0]);
+  const coreOf = new Int32Array(n).fill(-1);
+  cores.forEach((core, idx) => {
+    for (const f of core) coreOf[f] = idx;
+  });
+
+  // Precompute bucket-to-core and bucket-to-marked-vertices indices (all in canonical order).
+  const coreNameBuckets: number[][] = Array.from({ length: cores.length }, () => []);
+  const coreEmailBuckets: number[][] = Array.from({ length: cores.length }, () => []);
+  const corePlainPhoneBuckets: number[][] = Array.from({ length: cores.length }, () => []);
+  const coresInNameBucket: number[][] = Array.from({ length: nameBuckets.length }, () => []);
+  const coresInEmailBucket: number[][] = Array.from({ length: emailBuckets.length }, () => []);
+  const coresInPlainPhoneBucket: number[][] = Array.from({ length: plainPhoneBuckets.length }, () => []);
+  const markedInNameBucket: number[][] = Array.from({ length: nameBuckets.length }, () => []);
+  const markedInEmailBucket: number[][] = Array.from({ length: emailBuckets.length }, () => []);
+  const markedInPlainPhoneBucket: number[][] = Array.from({ length: plainPhoneBuckets.length }, () => []);
+
+  const addUniqueSorted = (arr: number[], val: number) => {
+    if (arr.length === 0 || arr[arr.length - 1] !== val) arr.push(val);
+  };
+  cores.forEach((core, cIdx) => {
+    const seenN = new Set<number>();
+    const seenE = new Set<number>();
+    const seenP = new Set<number>();
+    for (const f of core) {
+      const nb = nameBucketOf[f];
+      if (nb >= 0 && !seenN.has(nb)) {
+        seenN.add(nb);
+        coreNameBuckets[cIdx].push(nb);
+        addUniqueSorted(coresInNameBucket[nb], cIdx);
+      }
+      for (const eb of emailBucketsOf[f]) {
+        if (!seenE.has(eb)) {
+          seenE.add(eb);
+          coreEmailBuckets[cIdx].push(eb);
+          addUniqueSorted(coresInEmailBucket[eb], cIdx);
+        }
+      }
+      for (const pb of plainPhoneBucketsOf[f]) {
+        if (!seenP.has(pb)) {
+          seenP.add(pb);
+          corePlainPhoneBuckets[cIdx].push(pb);
+          addUniqueSorted(coresInPlainPhoneBucket[pb], cIdx);
+        }
+      }
+    }
+  });
+  for (const u of markedVertices) {
+    if (nameBucketOf[u] >= 0) markedInNameBucket[nameBucketOf[u]].push(u);
+    for (const eb of emailBucketsOf[u]) markedInEmailBucket[eb].push(u);
+    for (const pb of plainPhoneBucketsOf[u]) markedInPlainPhoneBucket[pb].push(u);
+  }
+
+  const coresTouchedByMarked: number[][] = Array.from({ length: n }, () => []);
+  const coreTouchedByAnyMarked = new Uint8Array(cores.length);
+  for (const u of markedVertices) {
+    const touched = new Set<number>();
+    if (nameBucketOf[u] >= 0) for (const c of coresInNameBucket[nameBucketOf[u]]) touched.add(c);
+    for (const eb of emailBucketsOf[u]) for (const c of coresInEmailBucket[eb]) touched.add(c);
+    for (const pb of plainPhoneBucketsOf[u]) for (const c of coresInPlainPhoneBucket[pb]) touched.add(c);
+    for (const nb of sharedPhoneAdj[u]) {
+      const c = coreOf[nb];
+      if (c >= 0) touched.add(c);
+    }
+    const list = [...touched].sort((a, b) => a - b);
+    coresTouchedByMarked[u] = list;
+    for (const c of list) coreTouchedByAnyMarked[c] = 1;
+  }
+
+  // O(1) pair coverage and subset checks via a compact bitset over emitted results.
+  const inGroups = new Uint32Array(n * BITSET_WORDS);
+  const results: number[][] = [];
+
+  const isPairCovered = (u: number, v: number): boolean => {
+    const bu = u * BITSET_WORDS;
+    const bv = v * BITSET_WORDS;
+    for (let w = 0; w < BITSET_WORDS; w++) {
+      if ((inGroups[bu + w] & inGroups[bv + w]) !== 0) return true;
+    }
+    return false;
+  };
+
+  const isSubsetOfExisting = (cand: readonly number[]): boolean => {
+    if (results.length === 0) return false;
+    const b0 = cand[0] * BITSET_WORDS;
+    for (let w = 0; w < BITSET_WORDS; w++) {
+      let mask = inGroups[b0 + w];
+      if (mask === 0) continue;
+      for (let i = 1; i < cand.length; i++) {
+        mask &= inGroups[cand[i] * BITSET_WORDS + w];
+        if (mask === 0) break;
+      }
+      if (mask !== 0) return true;
+    }
+    return false;
+  };
+
+  const recordResult = (cand: number[]) => {
+    if (cand.length < 2 || results.length >= MAX_SPLIT_GROUPS || isSubsetOfExisting(cand)) return;
+    const slot = results.length;
+    const word = slot >>> 5;
+    const bit = 1 << (slot & 31);
+    for (const x of cand) inGroups[x * BITSET_WORDS + word] |= bit;
+    results.push(cand);
+  };
+
+  // Scratch buffers reused across grow() calls to keep allocations minimal.
+  const inResult = new Uint8Array(n);
+  const blocked = new Uint8Array(n);
+  const coreAdded = new Uint8Array(cores.length);
+  const activeName = new Uint8Array(nameBuckets.length);
+  const activeEmail = new Uint8Array(emailBuckets.length);
+  const activePlainPhone = new Uint8Array(plainPhoneBuckets.length);
+
+  const grow = (seedCore: number | null, seedMarked: readonly number[]) => {
+    inResult.fill(0);
+    blocked.fill(0);
+    coreAdded.fill(0);
+    activeName.fill(0);
+    activeEmail.fill(0);
+    activePlainPhone.fill(0);
+    const addCore = (c: number) => {
+      if (coreAdded[c]) return;
+      coreAdded[c] = 1;
+      for (const nb of coreNameBuckets[c]) activeName[nb] = 1;
+      for (const eb of coreEmailBuckets[c]) activeEmail[eb] = 1;
+      for (const pb of corePlainPhoneBuckets[c]) activePlainPhone[pb] = 1;
+    };
+
+    const addMarked = (x: number) => {
+      if (inResult[x]) return;
+      inResult[x] = 1;
+      for (const c of conflictAdj[x]) blocked[c] = 1;
+      if (nameBucketOf[x] >= 0) activeName[nameBucketOf[x]] = 1;
+      for (const eb of emailBucketsOf[x]) activeEmail[eb] = 1;
+      for (const pb of plainPhoneBucketsOf[x]) activePlainPhone[pb] = 1;
+      for (const c of coresTouchedByMarked[x]) addCore(c);
+    };
+
+    const touchesResult = (w: number): boolean => {
+      if (nameBucketOf[w] >= 0 && activeName[nameBucketOf[w]]) return true;
+      for (const eb of emailBucketsOf[w]) if (activeEmail[eb]) return true;
+      for (const pb of plainPhoneBucketsOf[w]) if (activePlainPhone[pb]) return true;
+      for (const nb of sharedPhoneAdj[w]) {
+        if (inResult[nb]) return true;
+        const c = coreOf[nb];
+        if (c >= 0 && coreAdded[c]) return true;
+      }
+      return false;
+    };
+
+    if (seedCore !== null) addCore(seedCore);
+    for (const x of seedMarked) addMarked(x);
+
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const w of markedVertices) {
+        if (inResult[w] || blocked[w]) continue;
+        if (touchesResult(w)) {
+          addMarked(w);
+          grew = true;
+        }
+      }
+    }
+
+    const cand: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (inResult[i] || (coreOf[i] >= 0 && coreAdded[coreOf[i]])) cand.push(i);
+    }
+    recordResult(cand);
+  };
+
+  // Emit standalone free cores that touch no marked card.
+  for (let c = 0; c < cores.length; c++) {
+    if (!coreTouchedByAnyMarked[c] && cores[c].length >= 2) recordResult(cores[c]);
+  }
+
+  // Step 2: Marked cards in canonical order grow from touched cores and uncovered unmarked matches.
+  for (const u of markedVertices) {
+    if (results.length >= MAX_SPLIT_GROUPS) break;
+    for (const c of coresTouchedByMarked[u]) {
+      if (results.length >= MAX_SPLIT_GROUPS) break;
+      if (isPairCovered(cores[c][0], u)) continue;
+      grow(c, [u]);
+    }
+    if (results.length >= MAX_SPLIT_GROUPS) break;
+
+    // Collect unmarked marked neighbors v > u in canonical order.
+    const lists: number[][] = [];
+    if (nameBucketOf[u] >= 0) lists.push(markedInNameBucket[nameBucketOf[u]]);
+    for (const eb of emailBucketsOf[u]) lists.push(markedInEmailBucket[eb]);
+    for (const pb of plainPhoneBucketsOf[u]) lists.push(markedInPlainPhoneBucket[pb]);
+    if (sharedPhoneAdj[u].length > 0) lists.push(sharedPhoneAdj[u]);
+
+    if (lists.length === 1) {
+      for (const v of lists[0]) {
+        if (v <= u || !isMarked[v] || conflictAdj[u].has(v) || isPairCovered(u, v)) continue;
+        grow(null, [u, v]);
+        if (results.length >= MAX_SPLIT_GROUPS) break;
+      }
+    } else if (lists.length > 1) {
+      const neighbors = new Set<number>();
+      for (const list of lists) {
+        for (const v of list) {
+          if (v > u && isMarked[v] && !conflictAdj[u].has(v)) neighbors.add(v);
+        }
+      }
+      const ordered = [...neighbors].sort((a, b) => a - b);
+      for (const v of ordered) {
+        if (isPairCovered(u, v)) continue;
+        grow(null, [u, v]);
+        if (results.length >= MAX_SPLIT_GROUPS) break;
+      }
+    }
+  }
+
+  // Step 3: Drop strict subsets via the bitset (no two slots are equal because recordResult deduplicates)
+  // and sort canonically.
+  const maximal: number[][] = [];
+  for (let slot = 0; slot < results.length; slot++) {
+    const cand = results[slot];
+    if (cand.length < 2) continue;
+    const sWord = slot >>> 5;
+    const sBit = 1 << (slot & 31);
+    const b0 = cand[0] * BITSET_WORDS;
+    let containedInOther = false;
+    for (let w = 0; w < BITSET_WORDS; w++) {
+      let mask = inGroups[b0 + w];
+      if (w === sWord) mask &= ~sBit;
+      if (mask === 0) continue;
+      for (let i = 1; i < cand.length; i++) {
+        mask &= inGroups[cand[i] * BITSET_WORDS + w];
+        if (mask === 0) break;
+      }
+      if (mask !== 0) {
+        containedInOther = true;
+        break;
+      }
+    }
+    if (!containedInOther) maximal.push(cand);
+  }
+  maximal.sort((a, b) => {
     const len = Math.min(a.length, b.length);
     for (let i = 0; i < len; i++) {
       if (a[i] !== b[i]) return a[i] - b[i];
@@ -389,7 +585,7 @@ function splitConflictGroup(
     return a.length - b.length;
   });
 
-  return emitted.map((indices) => indices.map((i) => sorted[i]));
+  return maximal.map((indices) => indices.map((i) => sorted[i]));
 }
 
 /**
