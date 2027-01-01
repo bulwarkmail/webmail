@@ -92,8 +92,7 @@ function rowFor(list: HTMLElement, key: string | undefined): HTMLElement | null 
 }
 
 /** Whether the row's top edge shows in the list's scrolled view. */
-function startsInView(list: HTMLElement, row: HTMLElement): boolean {
-  const view = list.getBoundingClientRect();
+function startsInView(list: HTMLElement, row: HTMLElement, view = list.getBoundingClientRect()): boolean {
   const top = row.getBoundingClientRect().top;
   return top >= view.top - 1 && top < view.bottom;
 }
@@ -103,8 +102,11 @@ function startsInView(list: HTMLElement, row: HTMLElement): boolean {
  * draws a few rows above the view, and focusing one scrolls up to it.
  */
 function firstRowInView(list: HTMLElement): HTMLElement | null {
-  for (const row of Array.from(list.querySelectorAll<HTMLElement>('[role="row"]'))) {
-    if (startsInView(list, row)) return row;
+  const rows = list.querySelectorAll<HTMLElement>('[role="row"]');
+  if (rows.length === 0) return null;
+  const view = list.getBoundingClientRect();
+  for (const row of Array.from(rows)) {
+    if (startsInView(list, row, view)) return row;
   }
   return null;
 }
@@ -187,7 +189,6 @@ export function useListboxFocus(listRef: RefObject<HTMLElement | null>, activeKe
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    applyPositions(list);
     // Only when the selection moves (j/k, the next row after a delete) and
     // the focus is in the list: never pull it out of the reader, the
     // composer or a dialog. Rows scrolling in or out don't move it, or
@@ -196,13 +197,33 @@ export function useListboxFocus(listRef: RefObject<HTMLElement | null>, activeKe
       followedKey.current = activeKey;
       follow.current = list.contains(document.activeElement);
     }
+    // Read viewport geometry before applyPositions writes aria-posinset and
+    // aria-setsize attributes so writes never precede reads.
     const row = rowFor(list, activeKey);
     const target = row ?? firstRowInView(list) ?? list.querySelector<HTMLElement>('[role="row"]');
+    applyPositions(list);
     list.querySelectorAll<HTMLElement>('[role="row"][tabindex="0"]').forEach((el) => {
       if (el !== target) el.setAttribute("tabindex", "-1");
     });
     if (!target) return;
-    target.setAttribute("tabindex", "0");
+    let tabIndexFrame: number | null = null;
+    if (target.getAttribute("tabindex") !== "0") {
+      // Flipping tabindex on the currently focused element right after a DOM
+      // commit forces Chromium to re-check focusability synchronously. Since
+      // the row already has focus, deferring by one animation frame keeps Tab
+      // order intact without forcing a layout.
+      if (target === document.activeElement && typeof requestAnimationFrame === "function") {
+        tabIndexFrame = requestAnimationFrame(() => {
+          tabIndexFrame = null;
+          if (target.isConnected && target.getAttribute("tabindex") !== "0") target.setAttribute("tabindex", "0");
+        });
+      } else {
+        target.setAttribute("tabindex", "0");
+      }
+    }
+    const cancelDeferredTabIndex = () => {
+      if (tabIndexFrame !== null) cancelAnimationFrame(tabIndexFrame);
+    };
     // The list keeps a row on screen for the next message at its place (a
     // folder switch, a search; see useRowSlots). A focused row that now shows
     // another message hands the focus on through the list to its Tab stop,
@@ -212,13 +233,14 @@ export function useListboxFocus(listRef: RefObject<HTMLElement | null>, activeKe
     if (held && document.activeElement === held.row && held.row.getAttribute(ROW_KEY_ATTR) !== held.key) {
       focusedRow.current = null;
       list.focus({ preventScroll: true });
-      return;
+      return cancelDeferredTabIndex;
     }
-    if (!follow.current || !row) return;
+    if (!follow.current || !row) return cancelDeferredTabIndex;
     follow.current = false;
     const active = document.activeElement;
     if (active && active !== row && list.contains(active)) {
       row.focus({ preventScroll: false });
     }
+    return cancelDeferredTabIndex;
   }, [listRef, activeKey, renderVersion]);
 }

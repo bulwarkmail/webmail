@@ -838,10 +838,27 @@ export function EmailViewer({
   // message; the body documents report changes a moment after they happen.
   const [bodySelection, setBodySelection] = useQuietState<{ text: string }>(NO_BODY_SELECTION);
   useEffect(() => { setBodySelection(NO_BODY_SELECTION); }, [messageKey, setBodySelection]);
+  // Catch scroll events from any descendant scroll pane (including when the
+  // view swaps between message, source and conversation panes) so switching
+  // messages skips reading pane.scrollTop when it is already at the top.
+  const readerScrolledRef = useRef(false);
+  useEffect(() => {
+    if (!viewerRootEl) return;
+    const onScroll = (e: Event) => {
+      const target = e.target;
+      if (target instanceof HTMLElement && target.hasAttribute('data-reader-scroll')) {
+        readerScrolledRef.current = target.scrollTop > 0;
+      }
+    };
+    viewerRootEl.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => viewerRootEl.removeEventListener('scroll', onScroll, { capture: true });
+  }, [viewerRootEl]);
   // The next message starts at its top, whatever the last one was scrolled to.
   useLayoutEffect(() => {
+    if (!readerScrolledRef.current) return;
     const pane = viewerRootEl?.querySelector('[data-reader-scroll]');
-    if (pane && pane.scrollTop !== 0) pane.scrollTop = 0;
+    if (pane) pane.scrollTop = 0;
+    readerScrolledRef.current = false;
     // Only as the message changes: the root element is there by then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageKey]);

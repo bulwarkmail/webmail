@@ -70,9 +70,9 @@ export function computeFitScale(
 
 /** Undo a fit, leaving the body laid out at the iframe's own width. */
 function clearFit(body: HTMLElement): void {
-  body.style.transform = '';
-  body.style.width = '';
-  body.style.boxSizing = '';
+  if (body.style.transform) body.style.transform = '';
+  if (body.style.width) body.style.width = '';
+  if (body.style.boxSizing) body.style.boxSizing = '';
 }
 
 /** Widest thing in the document. */
@@ -84,7 +84,7 @@ const RELEASED_ATTR = 'data-bulwark-fit-released';
 export const MEASURE_RELEASED_ATTR = 'data-bulwark-measure-released';
 
 function releaseReadingMeasure(body: HTMLElement): void {
-  body.removeAttribute(MEASURE_RELEASED_ATTR);
+  if (body.hasAttribute(MEASURE_RELEASED_ATTR)) body.removeAttribute(MEASURE_RELEASED_ATTR);
   const narrowedTable = Array.from(body.querySelectorAll<HTMLElement>(`[${RELEASED_ATTR}]`)).some((table) => table.offsetWidth > 0);
   if (narrowedTable || body.scrollWidth > body.clientWidth + 1 || pinnedWiderThan(body)) {
     body.setAttribute(MEASURE_RELEASED_ATTR, '');

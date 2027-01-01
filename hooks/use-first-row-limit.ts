@@ -27,25 +27,28 @@ interface FirstRowLimit<T extends HTMLElement> {
  * item that fills the line on its own stays, with "+N more" under it.
  */
 export function useFirstRowLimit<T extends HTMLElement = HTMLDivElement>(count: number, enabled = true): FirstRowLimit<T> {
+  // Two or fewer items never collapse: hiding one item behind "Show 1 more"
+  // takes the space of the item it hides.
+  const active = enabled && count > 2;
   const [el, setEl] = useState<T | null>(null);
   const [width, setWidth] = useState(0);
   const [fit, setFit] = useState<{ key: string; limit: number | null } | null>(null);
   const key = `${count}:${width}`;
   const measured = fit?.key === key;
-  const limit = enabled && measured ? fit.limit : null;
+  const limit = active && measured ? fit.limit : null;
 
   useLayoutEffect(() => {
-    if (!el || typeof ResizeObserver === "undefined") return;
+    if (!active || !el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
       const next = Math.round(entries[0]?.contentRect.width ?? 0);
       setWidth((prev) => (prev === next ? prev : next));
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [el]);
+  }, [active, el]);
 
   useLayoutEffect(() => {
-    if (!enabled || !el) return;
+    if (!active || !el) return;
     const items = Array.from(el.children).filter((c) => c.hasAttribute(ROW_ITEM_ATTR));
     if (items.length === 0) return;
     const firstTop = items[0].getBoundingClientRect().top;
@@ -63,7 +66,7 @@ export function useFirstRowLimit<T extends HTMLElement = HTMLDivElement>(count: 
     if (fit.limit !== null && fit.limit > 1 && more && !onFirstRow(more)) {
       setFit({ key, limit: fit.limit - 1 });
     }
-  }, [el, enabled, measured, key, count, fit]);
+  }, [el, active, measured, key, count, fit]);
 
   return { ref: setEl, limit };
 }
