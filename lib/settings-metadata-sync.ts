@@ -52,7 +52,7 @@ export const METADATA_SETTING_NAMES: readonly string[] = [
   'enableCrossAllView', 'mailAttachmentAction', 'plainTextFont', 'messageSpacing', 'readReceiptResponse',
   'postExportAction', 'swipeLeftAction', 'swipeRightAction', 'archiveMode', 'firstDayOfWeek', 'showTimeInMonthView',
   'showWeekNumbers', 'calendarMonthTimedEvents', 'calendarFreeScroll', 'calendarHoverPreview', 'timeZone',
-  'showBirthdayCalendar', 'enableCalendarTasks', 'showTasksOnCalendar', 'showTasksApp', 'calendarInvitationParsingEnabled',
+  'showBirthdayCalendar', 'enableCalendarTasks', 'showTasksOnCalendar', 'showTasksApp', 'taskSortOrder', 'calendarInvitationParsingEnabled',
   'sidebarApps', 'keepAppsLoaded', 'emailDownloadTemplate', 'attachmentDownloadTemplate',
   'filenameSpaceReplacement', 'filenameLowercase', 'filenameStripDiacritics', 'birthdayCalendarColor',
   'toastDuration', 'quickReplyEnabled', 'calendarTintedEvents', 'recipientMentionsEnabled', 'mentionAddsRecipientTo',

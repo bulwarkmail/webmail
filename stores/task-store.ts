@@ -10,6 +10,13 @@ import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
 import { buildCrossAccountIdPrefix, loginKeys, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
+import type { JmapTaskICalendar } from '@/lib/jmap/types';
+
+export interface TaskReorderEntry {
+  id: string;
+  patch: Partial<CalendarTask>;
+  beforeICalendar: JmapTaskICalendar | null | undefined;
+}
 
 function prefixTask(task: CalendarTask, localAccountId: string): CalendarTask {
   return {
@@ -83,6 +90,12 @@ interface TaskStore {
   updateTask: (client: IJMAPClient, id: string, updates: Partial<CalendarTask>, base?: CalendarTask) => Promise<boolean>;
   deleteTask: (client: IJMAPClient, id: string) => Promise<boolean>;
   toggleTaskComplete: (client: IJMAPClient, task: CalendarTask) => Promise<void>;
+  /**
+   * Optimistically applies `entries` (order patches) and writes them in one
+   * CalendarEvent/set per account. Reverts only the touched tasks' `iCalendar`
+   * if the server refuses.
+   */
+  reorderTasks: (client: IJMAPClient, entries: TaskReorderEntry[]) => Promise<void>;
   clearTasks: () => void;
   /**
    * The logins whose tasks the list shows, set while the calendar shows
@@ -312,6 +325,64 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     // A toggle is reported as onTaskToggleComplete only, not also as
     // onTaskUpdate, so a plugin that listens to both sees each change once.
     void taskHooks.onTaskToggleComplete.emit({ taskId: task.id, complete: updates.progress === 'completed' });
+  },
+
+  reorderTasks: async (client, entries) => {
+    if (entries.length === 0) return;
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    const nowIso = new Date().toISOString();
+
+    // Optimistic update: show the new order right away.
+    set({
+      tasks: get().tasks.map((task) => {
+        const entry = byId.get(task.id);
+        if (!entry) return task;
+        return { ...applyPatchObject(task, entry.patch), updated: nowIso } as CalendarTask;
+      }),
+    });
+
+    // Group writes by login client so each login sends one CalendarEvent/set.
+    const byLogin = new Map<string | null, Array<{ id: string; rawId: string; updates: Partial<CalendarTask> }>>();
+    for (const entry of entries) {
+      const target = splitLoginId(entry.id);
+      const list = byLogin.get(target.localAccountId) ?? [];
+      list.push({ id: entry.id, rawId: target.raw, updates: entry.patch });
+      byLogin.set(target.localAccountId, list);
+    }
+
+    try {
+      for (const [localAccountId, batch] of byLogin) {
+        const targetClient = resolveAccountClient(client, localAccountId);
+        if (typeof targetClient.batchUpdateCalendarTasks === 'function') {
+          await targetClient.batchUpdateCalendarTasks(batch.map((b) => ({ id: b.rawId, updates: b.updates })));
+        } else {
+          for (const item of batch) {
+            await targetClient.updateCalendarTask(item.rawId, item.updates);
+          }
+        }
+      }
+      const updatedTasks = get().tasks;
+      for (const entry of entries) {
+        const task = updatedTasks.find((t) => t.id === entry.id);
+        if (task) void taskHooks.onTaskUpdate.emit(taskToView(task));
+      }
+    } catch (error) {
+      // Revert only the `iCalendar` field of the tasks in this move so any
+      // concurrent edits on other fields or other tasks stay intact.
+      set({
+        tasks: get().tasks.map((task) => {
+          const entry = byId.get(task.id);
+          if (!entry) return task;
+          if (entry.beforeICalendar === undefined) {
+            const copy = { ...task };
+            delete copy.iCalendar;
+            return copy;
+          }
+          return { ...task, iCalendar: entry.beforeICalendar };
+        }),
+      });
+      throw error;
+    }
   },
 
   clearTasks: () => {

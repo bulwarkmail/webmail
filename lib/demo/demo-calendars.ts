@@ -225,9 +225,20 @@ export class DemoCalendars extends DemoDomain {
   }
 
   async updateCalendarTask(taskId: string, updates: Partial<CalendarTask>): Promise<string> {
-    const task = this.data.calendarTasks.find(t => t.id === taskId);
-    if (task) Object.assign(task, updates, { updated: new Date().toISOString() });
+    const idx = this.data.calendarTasks.findIndex(t => t.id === taskId);
+    if (idx >= 0) {
+      this.data.calendarTasks[idx] = {
+        ...applyPatchObject(this.data.calendarTasks[idx], updates),
+        updated: new Date().toISOString(),
+      };
+    }
     return taskId;
+  }
+
+  async batchUpdateCalendarTasks(entries: Array<{ id: string; updates: Partial<CalendarTask> }>): Promise<void> {
+    for (const entry of entries) {
+      await this.updateCalendarTask(entry.id, entry.updates);
+    }
   }
 
   async deleteCalendarTask(taskId: string): Promise<void> {

@@ -1875,6 +1875,42 @@ export class CalendarSteps {
     await this.updateCalendarEvent(source.id, patch as unknown as Partial<CalendarEvent>, false, source.accountId);
     return taskId;
   }
+  /**
+   * Applies several task patches in one CalendarEvent/set per account (for
+   * example, renumbering a list when there is no room between neighbours).
+   * Sends no `ifInState` so concurrent edits in another browser are not blocked.
+   */
+  async batchUpdateCalendarTasks(
+    entries: Array<{ id: string; updates: Partial<CalendarTask> }>,
+    targetAccountId?: string,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    const byAccount = new Map<string, Record<string, Record<string, unknown>>>();
+    for (const entry of entries) {
+      const source = targetAccountId
+        ? { accountId: targetAccountId, id: entry.id }
+        : this.#splitCalendarObjectId(entry.id);
+      const patch = completeBareTaskDates(entry.updates) as Record<string, unknown>;
+      const map = byAccount.get(source.accountId) ?? {};
+      map[source.id] = patch;
+      byAccount.set(source.accountId, map);
+    }
+    for (const [accountId, update] of byAccount) {
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEvent/set", {
+          accountId,
+          sendSchedulingMessages: false,
+          update,
+        }),
+      ], this.c.calendarUsing());
+      const result = methodResult(response, "0", "CalendarEvent/set");
+      const notUpdated = result.notUpdated as Record<string, { type?: string; description?: string; properties?: string[] }> | undefined;
+      if (notUpdated && Object.keys(notUpdated).length > 0) {
+        const first = Object.values(notUpdated)[0];
+        throw jmapSetError(first?.description || "Failed to update tasks", first);
+      }
+    }
+  }
   // JMAP has no cross-account CalendarEvent move: create the task in the
   // destination account, then destroy the original. Creating first means a
   // failed create leaves the task where it was.
