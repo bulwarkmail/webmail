@@ -21,11 +21,14 @@ export const TASK_OPENS_PER_MINUTE = 20;
 
 /** Opens the task in the editor: true when it opened, false when the calendar does not have it. */
 export type OpenTaskHandler = (taskId: string) => boolean;
+export type OpenNewTaskHandler = (title?: string) => boolean;
 
 // The calendars on screen, the latest mounted last; it takes the request.
 const handlers = latestHandler<OpenTaskHandler>();
+const newTaskHandlers = latestHandler<OpenNewTaskHandler>();
 
 export const onOpenTask = handlers.add;
+export const onOpenNewTask = newTaskHandlers.add;
 
 /** Checks the request and opens the task: true when the editor opened, else false. */
 export function requestOpenTask(plugin: InstalledPlugin, taskId: unknown): boolean {
@@ -47,5 +50,11 @@ export function openLoadedTask(taskId: string): boolean {
   return handler ? handler(taskId) : false;
 }
 
+/** Opens the new-task form on the mounted calendar/tasks screen, prefilled with `title`. */
+export function openLoadedNewTask(title?: string): boolean {
+  const handler = newTaskHandlers.current();
+  return handler ? handler(title) : false;
+}
+
 /** Test helper. */
-export const resetOpenTask = handlers.clear;
+export const resetOpenTask = () => { handlers.clear(); newTaskHandlers.clear(); };

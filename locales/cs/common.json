@@ -5657,6 +5657,7 @@
       "task_updated": "Úkol byl aktualizován",
       "task_save_error": "Úkol se nepodařilo uložit",
       "task_update_error": "Úkol se nepodařilo aktualizovat",
+      "task_own_only": "V tomto seznamu můžete měnit jen své vlastní úkoly",
       "calendar_created": "Kalendář byl vytvořen",
       "calendar_deleted": "Kalendář byl odstraněn",
       "event_move_error": "Přesun události selhal",
@@ -6022,6 +6023,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Seznam",
+    "task_list_placeholder": "Vyberte seznam",
+    "task_list_unavailable": "Do tohoto seznamu již nelze přidávat úkoly",
     "task_list_not_in_calendar": "{name} (seznam úkolů, v kalendáři se nezobrazuje)",
     "copy_to_account": "Kopírovat do {address}",
     "copied_to_account": "Zkopírováno do {address}",

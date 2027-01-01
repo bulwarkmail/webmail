@@ -5683,6 +5683,7 @@
       "task_updated": "Sarcină actualizată",
       "task_save_error": "Sarcina nu a putut fi salvată",
       "task_update_error": "Sarcina nu a putut fi actualizată",
+      "task_own_only": "În această listă poți modifica doar sarcinile tale",
       "calendar_created": "Calendar creat",
       "calendar_deleted": "Calendar șters",
       "event_move_error": "Nu s-a putut muta evenimentul",
@@ -6022,6 +6023,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Listă",
+    "task_list_placeholder": "Alege o listă",
+    "task_list_unavailable": "Nu mai puteți adăuga sarcini în această listă",
     "task_list_not_in_calendar": "{name} (listă de sarcini, nu apare în calendar)",
     "copy_to_account": "Copiază în {address}",
     "copied_to_account": "Copiat în {address}",

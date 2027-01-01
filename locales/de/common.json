@@ -5658,6 +5658,7 @@
       "task_updated": "Aufgabe aktualisiert",
       "task_save_error": "Aufgabe konnte nicht gespeichert werden",
       "task_update_error": "Aufgabe konnte nicht aktualisiert werden",
+      "task_own_only": "In dieser Liste können Sie nur Ihre eigenen Aufgaben ändern",
       "calendar_created": "Kalender erstellt",
       "calendar_deleted": "Kalender gelöscht",
       "event_move_error": "Termin konnte nicht verschoben werden",
@@ -6023,6 +6024,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
+    "task_list_placeholder": "Liste auswählen",
+    "task_list_unavailable": "Sie können dieser Liste keine Aufgaben mehr hinzufügen",
     "task_list_not_in_calendar": "{name} (Aufgabenliste, nicht im Kalender sichtbar)",
     "copy_to_account": "In {address} kopieren",
     "copied_to_account": "In {address} kopiert",

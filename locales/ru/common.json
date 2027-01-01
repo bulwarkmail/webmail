@@ -5660,6 +5660,7 @@
       "task_updated": "Задача обновлена",
       "task_save_error": "Не удалось сохранить задачу",
       "task_update_error": "Не удалось обновить задачу",
+      "task_own_only": "В этом списке можно изменять только свои задачи",
       "calendar_created": "Календарь создан",
       "calendar_deleted": "Календарь удалён",
       "event_move_error": "Не удалось переместить событие",
@@ -6025,6 +6026,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Список",
+    "task_list_placeholder": "Выберите список",
+    "task_list_unavailable": "Вы больше не можете добавлять задачи в этот список",
     "task_list_not_in_calendar": "{name} (список задач, не отображается в календаре)",
     "copy_to_account": "Копировать в {address}",
     "copied_to_account": "Скопировано в {address}",

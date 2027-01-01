@@ -5685,6 +5685,7 @@
       "task_updated": "Đã cập nhật công việc",
       "task_save_error": "Không thể lưu việc cần làm",
       "task_update_error": "Không thể cập nhật công việc",
+      "task_own_only": "Bạn chỉ có thể thay đổi việc của mình trong danh sách này",
       "calendar_created": "Đã tạo lịch",
       "calendar_deleted": "Đã xóa lịch",
       "event_move_error": "Không thể di chuyển sự kiện",
@@ -6024,6 +6025,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Danh sách",
+    "task_list_placeholder": "Chọn danh sách",
+    "task_list_unavailable": "Bạn không thể thêm công việc vào danh sách này nữa",
     "task_list_not_in_calendar": "{name} (danh sách việc cần làm, không hiện trong lịch)",
     "copy_to_account": "Sao chép sang {address}",
     "copied_to_account": "Đã sao chép sang {address}",

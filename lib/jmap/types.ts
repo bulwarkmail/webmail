@@ -470,6 +470,9 @@ export interface Calendar extends JmapCalendar {
   // names only VTODO, or it was made here for tasks alone. A tasks-only
   // calendar without it just holds no event yet.
   refusesEvents?: boolean;
+  // True when the calendar's CalDAV component set leaves out VTODO, so the
+  // server refuses tasks in it.
+  refusesTasks?: boolean;
   // True for a calendar made here to hold tasks ("Tasks", or "Events and
   // tasks"). The server doesn't say which components a calendar takes, so
   // while such a calendar is empty nothing else tells it from an events

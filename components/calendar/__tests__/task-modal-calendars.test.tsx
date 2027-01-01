@@ -26,14 +26,14 @@ describe('task editor calendar select', () => {
     expect(names).toEqual(['Work', 'Personal']);
   });
 
-  it('keeps the calendar of a task that is already in a read-only one', () => {
+  it('opens a task in a read-only calendar without edit fields and names its list', () => {
     const task = {
       id: 't1', '@type': 'Task', title: 'Card for Ann', calendarIds: { birthdays: true },
       progress: 'needs-action', priority: 0, due: null, showWithoutTime: true, alerts: null,
     } as unknown as CalendarTask;
     render(<TaskModal task={task} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
-    const select = screen.getByLabelText('task_list_label') as HTMLSelectElement;
-    expect(select.value).toBe('birthdays');
+    expect(screen.getByText('Birthdays')).toBeInTheDocument();
+    expect(screen.queryByLabelText('task_list_label')).toBeNull();
   });
 });
 

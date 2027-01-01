@@ -5077,6 +5077,7 @@
       "task_updated": "อัปเดตงานแล้ว",
       "task_save_error": "ไม่สามารถบันทึกงานได้",
       "task_update_error": "ไม่สามารถอัปเดตงานได้",
+      "task_own_only": "คุณสามารถแก้ไขได้เฉพาะงานของคุณเองในรายการนี้",
       "calendar_created": "สร้างปฏิทินแล้ว",
       "calendar_deleted": "ลบปฏิทินแล้ว",
       "event_move_error": "ย้ายกิจกรรมไม่สำเร็จ",
@@ -5416,6 +5417,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "รายการ",
+    "task_list_placeholder": "เลือกรายการ",
+    "task_list_unavailable": "คุณไม่สามารถเพิ่มงานในรายการนี้ได้อีกต่อไป",
     "task_list_not_in_calendar": "{name} (รายการงาน ไม่แสดงในปฏิทิน)",
     "copy_to_account": "คัดลอกไปที่ {address}",
     "copied_to_account": "คัดลอกไปที่ {address} แล้ว",

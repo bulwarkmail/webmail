@@ -1,4 +1,4 @@
-import type { CalendarEvent, Calendar, CalendarRights } from '@/lib/jmap/types';
+import type { CalendarEvent, Calendar, CalendarRights, CalendarTask } from '@/lib/jmap/types';
 import { isOrganizer, getUserParticipantId } from '@/lib/calendar-participants';
 import { ownsEventOnServer } from '@/lib/calendar-participant-roles';
 
@@ -25,6 +25,27 @@ export function canCreateEventsIn(
   if (isSubscriptionCalendar?.(calendar.id)) return false;
   const r = calendar.myRights;
   return !r || r.mayWriteAll || r.mayWriteOwn;
+}
+
+/**
+ * Whether a task cannot be changed because any calendar it lives in is
+ * read-only, a company calendar, or a subscribed iCal feed.
+ */
+export function isTaskReadOnly(
+  task: Pick<CalendarTask, 'calendarIds'>,
+  calendars: readonly Calendar[] | ReadonlyMap<string, Calendar>,
+  isSubscriptionCalendar?: (calendarId: string) => boolean,
+  fallbackCalendar?: (calendarId: string) => Calendar | undefined,
+): boolean {
+  const find = Array.isArray(calendars)
+    ? (id: string) => calendars.find((c) => c.id === id) ?? fallbackCalendar?.(id)
+    : (id: string) => (calendars as ReadonlyMap<string, Calendar>).get(id) ?? fallbackCalendar?.(id);
+  return Object.keys(task.calendarIds ?? {}).some((id) => {
+    if (!task.calendarIds[id]) return false;
+    if (isSubscriptionCalendar?.(id)) return true;
+    const cal = find(id);
+    return !!cal && (cal.isCompany || !canCreateEventsIn(cal, isSubscriptionCalendar));
+  });
 }
 
 /** Ownerless (plain, non-scheduled) events are editable under `mayWriteOwn`. */

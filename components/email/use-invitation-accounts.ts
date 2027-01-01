@@ -13,6 +13,7 @@ import { useAccountOwner } from "@/components/calendar/answer-bars";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
 import { resolveTimeZone } from "@/lib/timezone";
 import { calendarAddressKey } from "@/lib/calendar-address";
+import { takesEvents } from "@/lib/calendar-targets";
 import { inInvitationAccount } from "@/lib/invitation-update";
 
 /**
@@ -90,7 +91,7 @@ export function useInvitationAccounts({ email }: {
     ? mailAccountId
     : null;
   const sharedAccountCalendars = sharedMailAccount
-    ? storeCalendars.filter((c) => inInvitationAccount(c, activeLocalAccountId, sharedMailAccount) && !c.isTasksOnly)
+    ? storeCalendars.filter((c) => inInvitationAccount(c, activeLocalAccountId, sharedMailAccount) && takesEvents(c, storeCalendars))
     : [];
   const sharedCalendar = sharedAccountCalendars.find((c) => c.isDefault) ?? sharedAccountCalendars[0] ?? null;
   const mailOwner = useAccountOwner(

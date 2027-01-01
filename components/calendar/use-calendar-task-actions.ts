@@ -2,7 +2,7 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { toast } from "@/stores/toast-store";
-import { onOpenTask } from "@/lib/plugin-sandbox/open-task";
+import { onOpenNewTask, onOpenTask } from "@/lib/plugin-sandbox/open-task";
 import { dueFor, type TaskDueChoice } from "@/components/calendar/task-context-menu";
 import { useIsTabInFront } from "@/hooks/use-pane-context";
 import { isTaskLoginUnreachable, useTaskStore } from "@/stores/task-store";
@@ -15,17 +15,22 @@ import { isPartialTaskUpdateError } from "@/lib/jmap/calendars";
 import { executeTaskScopeAction, isRecurringTask, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { debug } from "@/lib/debug";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
-import { asListedTask } from "@/lib/calendar-tasks";
+import { asListedTask, taskSeriesId } from "@/lib/calendar-tasks";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 import type { useCalendarEditors, useCalendarOpenEditors } from "@/components/calendar/use-calendar-editors";
 
 export function useCalendarTaskActions(
   { t, describeError, client }: ReturnType<typeof useCalendarShell>,
-  { taskStore, toggleTaskCompleteFn }: ReturnType<typeof useCalendarData>,
+  { calendars, taskStore, toggleTaskCompleteFn }: ReturnType<typeof useCalendarData>,
   { setPendingScopeAction, setShowTaskModal, editTask, setEditTask, setDeleteAsk }: ReturnType<typeof useCalendarEditors>,
-  { openEditTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
+  { openCreateTaskModal, openEditTaskModal }: ReturnType<typeof useCalendarOpenEditors>,
 ) {
+  const ownOnlyOption = useCallback((task?: Pick<CalendarTask, "calendarIds"> | null) => ({
+    ownOnlyList: Boolean(
+      task && (calendars ?? []).some((c) => task.calendarIds?.[c.id] && c.myRights?.mayWriteOwn === true && !c.myRights?.mayWriteAll),
+    ),
+  }), [calendars]);
   // A plugin drawing the task view opens a task in the editor
   // (api.ui.openTask), as a click in Bulwark's list does. Not in a tab behind another.
   const inFront = useIsTabInFront();
@@ -35,14 +40,18 @@ export function useCalendarTaskActions(
     openEditTaskModal(asListedTask(task));
     return true;
   })), [inFront, openEditTaskModal]);
+  useEffect(() => (!inFront ? undefined : onOpenNewTask((title) => {
+    openCreateTaskModal(undefined, title);
+    return true;
+  })), [inFront, openCreateTaskModal]);
 
   const handleToggleTaskComplete = useCallback((task: CalendarTask) => {
     if (!client) return;
     // The checkbox shows the result; only a failure needs saying.
     toggleTaskCompleteFn(client, task).catch((error: unknown) => {
-      toast.error(describeError(error, t("notifications.task_update_error")));
+      toast.error(describeError(error, t("notifications.task_update_error"), ownOnlyOption(task)));
     });
-  }, [client, toggleTaskCompleteFn, describeError, t]);
+  }, [client, toggleTaskCompleteFn, describeError, t, ownOnlyOption]);
 
   /** Changes or deletes the part of a recurring task `scope` names, and says how it went. False when it wasn't done. */
   const changeTaskSeries = useCallback(async (scope: RecurrenceEditScope, action: PendingTaskScopeAction): Promise<boolean> => {
@@ -59,10 +68,10 @@ export function useCalendarTaskActions(
       return true;
     } catch (error) {
       debug.error("Failed to execute task scope action:", error);
-      toast.error(describeError(error, t(deletes ? "notifications.task_delete_error" : "notifications.task_save_error")));
+      toast.error(describeError(error, t(deletes ? "notifications.task_delete_error" : "notifications.task_save_error"), ownOnlyOption(action.task)));
       return false;
     }
-  }, [client, taskStore, describeError, t, setShowTaskModal, setEditTask]);
+  }, [client, taskStore, describeError, t, setShowTaskModal, setEditTask, ownOnlyOption]);
 
   // false: a plugin stopped it and said why, or the save failed: the task
   // form stays open with what was typed.
@@ -77,7 +86,7 @@ export function useCalendarTaskActions(
         ? await taskStore.updateTask(client, editTask.id, data)
         : (await taskStore.createTask(client, data)) !== null;
     } catch (error) {
-      toast.error(describeError(error, t("notifications.task_save_error")));
+      toast.error(describeError(error, t("notifications.task_save_error"), ownOnlyOption(editTask)));
       return false;
     }
     if (!saved) return false;
@@ -86,7 +95,7 @@ export function useCalendarTaskActions(
     setEditTask(null);
     return true;
   }, [
-    client, editTask, taskStore, describeError, t, setShowTaskModal, setEditTask, changeTaskSeries,
+    client, editTask, taskStore, describeError, t, setShowTaskModal, setEditTask, changeTaskSeries, ownOnlyOption,
   ]);
 
   // A task delete can't be taken back, so it is asked first (R3): in the
@@ -113,14 +122,14 @@ export function useCalendarTaskActions(
       // false: a plugin stopped it and said why.
       if (!(await taskStore.deleteTask(client, task.id))) return;
     } catch (error) {
-      toast.error(describeError(error, t("notifications.task_delete_error")));
+      toast.error(describeError(error, t("notifications.task_delete_error"), ownOnlyOption(task)));
       return;
     }
     toast.success(t("notifications.task_deleted"));
     if (editTask?.id !== task.id) return;
     setShowTaskModal(false);
     setEditTask(null);
-  }, [client, editTask, taskStore, describeError, t, setShowTaskModal, setEditTask, changeTaskSeries]);
+  }, [client, editTask, taskStore, describeError, t, setShowTaskModal, setEditTask, changeTaskSeries, ownOnlyOption]);
 
   const handleSetTaskDue = useCallback((task: CalendarTask, choice: TaskDueChoice) => {
     if (!client) return;
@@ -130,16 +139,16 @@ export function useCalendarTaskActions(
       return;
     }
     taskStore.updateTask(client, task.id, dueFor(task, choice)).catch((error: unknown) => {
-      toast.error(describeError(error, t("notifications.task_update_error")));
+      toast.error(describeError(error, t("notifications.task_update_error"), ownOnlyOption(task)));
     });
-  }, [client, taskStore, describeError, t, setPendingScopeAction]);
+  }, [client, taskStore, describeError, t, setPendingScopeAction, ownOnlyOption]);
 
   const handleMoveTask = useCallback((task: CalendarTask, calendarId: string) => {
     if (!client) return;
-    taskStore.updateTask(client, task.id, { calendarIds: { [calendarId]: true } }).catch((error: unknown) => {
-      toast.error(describeError(error, t("notifications.task_update_error")));
+    taskStore.updateTask(client, taskSeriesId(task), { calendarIds: { [calendarId]: true } }).catch((error: unknown) => {
+      toast.error(describeError(error, t("notifications.task_update_error"), ownOnlyOption(task)));
     });
-  }, [client, taskStore, describeError, t]);
+  }, [client, taskStore, describeError, t, ownOnlyOption]);
 
   const latestReorderActionRef = useRef(0);
 
@@ -190,7 +199,7 @@ export function useCalendarTaskActions(
               if (switchedSort && !partial && latestReorderActionRef.current === undoActionSeq) {
                 useSettingsStore.getState().updateSetting("taskSortOrder", "manual");
               }
-              toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
+              toast.error(describeError(error, t("notifications.task_order_error"), ownOnlyOption(updates[0]?.task)), { group: "task-order" });
               if (partial) void taskStore.fetchTasks(client);
             });
           },
@@ -203,10 +212,10 @@ export function useCalendarTaskActions(
       if (switchedSort && !partial && isLatest) {
         useSettingsStore.getState().updateSetting("taskSortOrder", "default");
       }
-      toast.error(describeError(error, t("notifications.task_order_error")), { group: "task-order" });
+      toast.error(describeError(error, t("notifications.task_order_error"), ownOnlyOption(updates[0]?.task)), { group: "task-order" });
       if (partial) void taskStore.fetchTasks(client);
     });
-  }, [client, taskStore, describeError, t]);
+  }, [client, taskStore, describeError, t, ownOnlyOption]);
 
   return {
     handleToggleTaskComplete, handleSaveTask, changeTaskSeries, deleteTask, askDeleteInTaskEditor,

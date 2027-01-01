@@ -5679,6 +5679,7 @@
       "task_updated": "Feladat frissítve",
       "task_save_error": "Nem sikerült menteni a feladatot",
       "task_update_error": "Nem sikerült frissíteni a feladatot",
+      "task_own_only": "Ebben a listában csak a saját feladataidat módosíthatod",
       "calendar_created": "Naptár létrehozva",
       "calendar_deleted": "Naptár törölve",
       "event_move_error": "Nem sikerült áthelyezni az eseményt",
@@ -6018,6 +6019,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
+    "task_list_placeholder": "Válassz listát",
+    "task_list_unavailable": "Már nem adhat hozzá feladatokat ehhez a listához",
     "task_list_not_in_calendar": "{name} (feladatlista, a naptárban nem látszik)",
     "copy_to_account": "Másolás ide: {address}",
     "copied_to_account": "Átmásolva ide: {address}",

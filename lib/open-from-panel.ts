@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import { buildCalendarPath, calendarEventLinkState } from '@/lib/deep-links';
 import type { CalendarEvent } from '@/lib/jmap/types';
-import { openLoadedTask } from '@/lib/plugin-sandbox/open-task';
+import { openLoadedNewTask, openLoadedTask } from '@/lib/plugin-sandbox/open-task';
 import { navigateInApp } from '@/lib/plugin-sandbox/page-navigation';
 import { isProShellUp } from '@/lib/pro-shell';
 import { useAuthStore } from '@/stores/auth-store';
@@ -22,6 +22,17 @@ export async function openPanelTask(taskId: string, tasksApp: boolean): Promise<
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, TASK_POLL_MS));
     if (openLoadedTask(taskId)) return true;
+  }
+  return false;
+}
+
+/** Opens the new-task form prefilled with `title` when quick add has no own default list. */
+export async function openPanelNewTask(title: string, tasksApp: boolean): Promise<boolean> {
+  if (!navigateInApp(tasksApp ? '/tasks' : '/calendar/tasks')) return false;
+  const deadline = Date.now() + TASK_WAIT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, TASK_POLL_MS));
+    if (openLoadedNewTask(title)) return true;
   }
   return false;
 }

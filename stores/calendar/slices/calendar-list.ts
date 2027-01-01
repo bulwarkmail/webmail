@@ -1,4 +1,4 @@
-import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
+import type { Calendar } from '@/lib/jmap/types';
 import { debug } from '@/lib/debug';
 import { sortCalendars } from '@/lib/calendar-sort';
 import { mailServerKey } from '@/lib/offline/state';
@@ -13,38 +13,65 @@ import { loginOfClient } from '@/lib/account-utils';
 import { useAccountStore } from '@/stores/account-store';
 import { migrateLocalVisibility, visibleSelection } from '@/stores/calendar/slices/visibility';
 
+function shareRightsScore(calendar: Calendar): number {
+  const r = calendar.myRights;
+  if (!r || r.mayWriteAll) return 3;
+  if (r.mayWriteOwn) return 2;
+  return 1;
+}
+
 /**
  * A calendar one login sees as shared that another signed-in login owns
  * shows once, under its owner (pim-12): listed twice, each of its events
  * showed twice in the grid. One shared with several signed-in logins and
- * owned by none (a group's calendar, #1676) shows once, under the first of
- * them, and is changed through that login. `serverOf` names a calendar's
- * server: account ids repeat across servers.
+ * owned by none (a group's calendar, #1676) shows once, keeping the copy
+ * with the strongest write rights (and preserving order on a tie). `serverOf`
+ * names a calendar's server: account ids repeat across servers.
  */
 function withoutOwnedElsewhere(calendars: Calendar[], serverOf: (calendar: Calendar) => string = () => ''): Calendar[] {
   const key = (c: Calendar) => `${serverOf(c)}|${c.accountId}|${c.accountName ?? ''}|${c.originalId ?? c.id}`;
   const owned = new Set(calendars.filter((c) => !c.isShared && c.accountId).map(key));
-  const sharedSeen = new Set<string>();
+  const bestShared = new Map<string, Calendar>();
+  for (const cal of calendars) {
+    if (!cal.isShared || !cal.accountId) continue;
+    const k = key(cal);
+    if (owned.has(k)) continue;
+    const prev = bestShared.get(k);
+    if (!prev || shareRightsScore(cal) > shareRightsScore(prev)) {
+      bestShared.set(k, cal);
+    }
+  }
   return calendars.filter((c) => {
-    if (!c.isShared) return true;
-    if (!c.accountId) return true;
+    if (!c.isShared || !c.accountId) return true;
     const k = key(c);
-    if (owned.has(k) || sharedSeen.has(k)) return false;
-    sharedSeen.add(k);
-    return true;
+    return !owned.has(k) && bestShared.get(k) === c;
   });
 }
 
-// Ids of the calendars withoutOwnedElsewhere left out of the last load of
-// several logins. Their events are the kept calendar's events as another
-// login sees them, so they stay out of the store too: the grid hides them
-// with the calendar, but reminders and search read every event.
+// Ids and metadata of the calendars withoutOwnedElsewhere left out of the last
+// load of several logins. Their events and tasks are the kept calendar's as
+// another login sees them, so they stay out of the stores too: the grid hides
+// them with the calendar, but tasks, reminders and search read every item.
 let duplicateCalendarIds = new Set<string>();
+let duplicateCalendarsById = new Map<string, Calendar>();
 
-export function withoutDuplicateCalendarEvents(events: CalendarEvent[]): CalendarEvent[] {
-  if (duplicateCalendarIds.size === 0) return events;
-  return events.filter((event) => {
-    const ids = Object.keys(event.calendarIds ?? {});
+export function isDuplicateCalendarId(calendarId: string): boolean {
+  return duplicateCalendarIds.has(calendarId);
+}
+
+export function getDuplicateCalendar(calendarId: string): Calendar | undefined {
+  return duplicateCalendarsById.get(calendarId);
+}
+
+export function clearDuplicateCalendars(): void {
+  duplicateCalendarIds = new Set();
+  duplicateCalendarsById = new Map();
+}
+
+export function withoutDuplicateCalendarEvents<T extends { calendarIds?: Record<string, boolean> }>(items: T[]): T[] {
+  if (duplicateCalendarIds.size === 0) return items;
+  return items.filter((item) => {
+    const ids = Object.keys(item.calendarIds ?? {});
     return ids.length === 0 || ids.some((id) => !duplicateCalendarIds.has(id));
   });
 }
@@ -117,6 +144,7 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         const knownKinds = get().taskCalendarKinds;
         const owner = Object.keys(knownKinds).length > 0 ? subscriptionOwner(client) : '';
         const taskCalendarKinds = owner ? prunedTaskKinds(knownKinds, [owner], listed, () => owner) : knownKinds;
+        clearDuplicateCalendars();
         const calendars = sortCalendars(withTaskKinds(listed, taskCalendarKinds, () => owner));
         set({
           calendars,
@@ -169,7 +197,14 @@ export function createCalendarListSlice(set: CalendarStoreSet, get: () => Calend
         const all = [...results.flat(), ...notLoadedAgain(get().calendars, unloadedPrefixes)];
         const fetched = withoutOwnedElsewhere(all, (c) => servers.get(c.localAccountId ?? '') ?? '');
         const keptIds = new Set(fetched.map((c) => c.id));
-        duplicateCalendarIds = new Set(all.filter((c) => !keptIds.has(c.id)).map((c) => c.id));
+        const dropped = all.filter((c) => !keptIds.has(c.id));
+        duplicateCalendarIds = new Set(dropped.map((c) => c.id));
+        duplicateCalendarsById = new Map(dropped.map((c) => [c.id, c]));
+        if (duplicateCalendarIds.size > 0) {
+          void import('@/stores/task-store').then(({ reloadTasksIfUsingDuplicateCalendars }) => {
+            reloadTasksIfUsingDuplicateCalendars();
+          });
+        }
         const shownEvents = get().events;
         const events = withoutDuplicateCalendarEvents(shownEvents);
         const taskCalendarKinds = hasKinds ? prunedTaskKinds(knownKinds, listedOwners.filter(Boolean), fetched, ownerOf) : knownKinds;
