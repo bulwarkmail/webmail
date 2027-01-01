@@ -5687,6 +5687,7 @@
       "task_updated": "Opravilo je posodobljeno",
       "task_save_error": "Opravila ni bilo mogoče shraniti",
       "task_update_error": "Opravila ni bilo mogoče posodobiti",
+      "task_own_only": "Na tem seznamu lahko spreminjate samo svoja opravila",
       "calendar_created": "Koledar je ustvarjen",
       "calendar_deleted": "Koledar je izbrisan",
       "event_move_error": "Dogodka ni bilo mogoče premakniti",
@@ -6026,6 +6027,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Seznam",
+    "task_list_placeholder": "Izberite seznam",
+    "task_list_unavailable": "Na ta seznam ne morete več dodajati opravil",
     "task_list_not_in_calendar": "{name} (seznam opravil, ni prikazan v koledarju)",
     "copy_to_account": "Kopiraj v {address}",
     "copied_to_account": "Kopirano v {address}",

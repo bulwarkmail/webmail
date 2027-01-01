@@ -5678,6 +5678,7 @@
       "task_updated": "تم تحديث المهمة",
       "task_save_error": "تعذّر حفظ المهمة",
       "task_update_error": "تعذّر تحديث المهمة",
+      "task_own_only": "يمكنك تعديل مهامك الخاصة فقط في هذه القائمة",
       "calendar_created": "تم إنشاء التقويم",
       "calendar_deleted": "تم حذف التقويم",
       "event_move_error": "فشل نقل الحدث",
@@ -6017,6 +6018,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "القائمة",
+    "task_list_placeholder": "اختر قائمة",
+    "task_list_unavailable": "لم يعد بإمكانك إضافة مهام إلى هذه القائمة",
     "task_list_not_in_calendar": "{name} (قائمة مهام، لا تظهر في التقويم)",
     "copy_to_account": "نسخ إلى {address}",
     "copied_to_account": "تم النسخ إلى {address}",

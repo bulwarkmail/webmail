@@ -5655,6 +5655,7 @@
       "task_updated": "Uzdevums atjaunināts",
       "task_save_error": "Neizdevās saglabāt uzdevumu",
       "task_update_error": "Neizdevās atjaunināt uzdevumu",
+      "task_own_only": "Šajā sarakstā varat mainīt tikai savus uzdevumus",
       "calendar_created": "Kalendārs izveidots",
       "calendar_deleted": "Kalendārs izdzēsts",
       "event_move_error": "Neizdevās pārvietot pasākumu",
@@ -6021,6 +6022,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Saraksts",
+    "task_list_placeholder": "Izvēlieties sarakstu",
+    "task_list_unavailable": "Šim sarakstam vairs nevar pievienot uzdevumus",
     "task_list_not_in_calendar": "{name} (uzdevumu saraksts, kalendārā netiek rādīts)",
     "copy_to_account": "Kopēt uz {address}",
     "copied_to_account": "Nokopēts uz {address}",

@@ -129,6 +129,18 @@ export function finalizeOutgoing(
   return current;
 }
 
+const questionListeners = new Set<() => void>();
+
+/** Tells waiting composers that the user was asked or answered a sending question. */
+export function noteSendQuestion(): void {
+  for (const listener of [...questionListeners]) listener();
+}
+
+export function onSendQuestion(listener: () => void): () => void {
+  questionListeners.add(listener);
+  return () => { questionListeners.delete(listener); };
+}
+
 /**
  * Runs the checks in order and stops at the first that says no. A check
  * that throws is skipped: the checks warn, they don't guard, and a bug in
@@ -146,8 +158,14 @@ export async function runPreSendChecks(context: OutgoingContext, answered?: Map<
   const seen = JSON.stringify(context);
   for (const entry of [...checks]) {
     if (answered?.get(entry.id) === seen) continue;
+    // The external-recipient check notifies only when it actually asks; other
+    // registered checks may ask on their own, so note before and after.
+    const asksDirectly = entry.id !== 'external-recipients';
     try {
-      if (!(await entry.run(context))) {
+      if (asksDirectly) noteSendQuestion();
+      const ok = await entry.run(context);
+      if (asksDirectly) noteSendQuestion();
+      if (!ok) {
         debug.log('email', `Send stopped by the pre-send check ${entry.id}`);
         return false;
       }

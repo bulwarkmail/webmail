@@ -4,6 +4,7 @@ import { calendarHooks } from '@/lib/plugin-hooks';
 import { isSettingsLoadSettled } from '@/stores/settings-owner';
 import { useSettingsStore } from '@/stores/settings-store';
 import { applyVisibilityChoices, choicesFromLocalSelection, visibilityKeyOf, withVisibilityChoice } from '@/lib/calendar-visibility';
+import { takesEvents } from '@/lib/calendar-targets';
 import type { CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { calendarState } from '@/stores/calendar/store-handle';
 import { stripLocalAccountPrefix, CROSS_ACCOUNT_ID_DELIMITER, buildCrossAccountIdPrefix, splitLoginId } from '@/lib/cross-account-ids';
@@ -83,6 +84,10 @@ function selectionAfterFetch(
  * it counts as new once it holds an event.
  * Returns the selection and the calendars known from now on.
  */
+function isHiddenFromEventGrid(calendar: Calendar, calendars: Calendar[]): boolean {
+  return Boolean(calendar.isTasksOnly && (!calendar.isShared || !takesEvents(calendar, calendars)));
+}
+
 function withNewCalendars(
   selection: string[],
   known: string[] | null,
@@ -91,7 +96,7 @@ function withNewCalendars(
   unloadedPrefixes?: string[],
   rawOwner?: string,
 ): { selectedCalendarIds: string[]; knownCalendarIds: string[] } {
-  const tasksOnly = new Set(calendars.filter((c) => c.isTasksOnly).map((c) => c.id));
+  const tasksOnly = new Set(calendars.filter((c) => isHiddenFromEventGrid(c, calendars)).map((c) => c.id));
   const ids = calendars.map((c) => c.id).filter((id) => !tasksOnly.has(id));
   if (!known) return { selectedCalendarIds: selection, knownCalendarIds: ids };
   const seen = new Set(reconcileSelectedIds(known, calendars, unloadedPrefixes, rawOwner));
@@ -140,8 +145,9 @@ export function visibleSelection(
   login: string | null, activeLocalAccountId?: string,
 ) {
   unprefixedLogin = login;
-  // Tasks-only calendars stay out of the event grid.
-  const defaultSelected = calendars.filter(c => !c.isTasksOnly).map(c => c.id);
+  // Tasks-only calendars stay out of the event grid; shared calendars that
+  // still take events stay selected even while holding only tasks so far.
+  const defaultSelected = calendars.filter((c) => !isHiddenFromEventGrid(c, calendars)).map((c) => c.id);
   const selection = withNewCalendars(
     selectionAfterFetch(
       state.selectedCalendarIds, calendars, defaultSelected, unloadedPrefixes,

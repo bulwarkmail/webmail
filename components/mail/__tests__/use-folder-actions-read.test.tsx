@@ -171,15 +171,33 @@ describe('useFolderActions mark-read across logins', () => {
     expect(result.current.sharingMailbox).toBeNull();
   });
 
-  it.each([['no Inbox', [box('plans', 'Plans', 0)]], ['no folders yet', []]])('goes back to the active login that has %s', async (_what, own) => {
+  it.each([['no Inbox', [box('plans', 'Plans', 0)]], ['no folders yet', []]])('marks the active login read when it has %s without leaving the viewed login', async (_what, own) => {
     const { clientA, clientB, foldersB } = setupTwoLogins();
     useEmailStore.setState({ mailboxes: own });
     const { result } = renderHook(() => useFolderActions({
       client: clientA, mailboxes: foldersB, selectedMailbox: 'inbox', ask: { confirm: vi.fn().mockResolvedValue(true) } as never,
       openFolder: async (id) => useEmailStore.getState().selectAccountMailbox(null, id), showListOnPhone: vi.fn(), buildPopulatedUnifiedAccounts: vi.fn(),
     }));
-    await act(async () => { result.current.toActiveLogin(); await result.current.handleMarkAllFoldersRead(); });
+    await act(async () => { await result.current.handleMarkAllFoldersRead(undefined, { ofActiveLogin: true }); });
     expect([clientA.markAllAsRead, clientB.markAllAsRead].map((mark) => vi.mocked(mark).mock.calls.length)).toEqual([1, 0]);
+    expect(useEmailStore.getState().viewingAccountId).toBe('login-b');
+  });
+
+  it('recovers mark-read errors on the action login without refreshing or setting error on the viewed login', async () => {
+    const { clientA, clientB, foldersB } = setupTwoLogins();
+    vi.mocked(clientA.markMailboxAsRead).mockRejectedValueOnce(new Error('server 500'));
+    vi.mocked(clientA.markAllAsRead).mockRejectedValueOnce(new Error('server 500'));
+    const { result } = renderHook(() => useFolderActions({
+      client: clientA, mailboxes: foldersB, selectedMailbox: 'inbox', ask: { confirm: vi.fn().mockResolvedValue(true) } as never,
+      openFolder: vi.fn(), showListOnPhone: vi.fn(), buildPopulatedUnifiedAccounts: vi.fn(),
+    }));
+    await act(async () => { await result.current.handleMarkFolderRead('inbox', { ofActiveLogin: true }); });
+    await act(async () => { await result.current.handleMarkAllFoldersRead(undefined, { ofActiveLogin: true }); });
+    expect(clientA.getAllMailboxesWithState).toHaveBeenCalledTimes(2);
+    expect(clientB.getAllMailboxesWithState).not.toHaveBeenCalled();
+    expect(clientB.getEmails).not.toHaveBeenCalled();
+    expect(useEmailStore.getState().viewingAccountId).toBe('login-b');
+    expect(useEmailStore.getState().error).toBeNull();
   });
 
   describe('a folder with its subfolders', () => {
@@ -277,10 +295,10 @@ describe('useFolderActions mark-read across logins', () => {
     it('after marking all folders read from the folder list, with a folder of another login open', async () => {
       const { result } = setupOwnFolders({ viewingAccountId: 'login-b' });
       await act(async () => {
-        result.current.toActiveLogin();
-        await result.current.handleMarkAllFoldersRead();
+        await result.current.handleMarkAllFoldersRead(undefined, { ofActiveLogin: true });
       });
-      expect(shown()).toEqual(['inbox', ['inbox']]);
+      expect(useEmailStore.getState().viewingAccountId).toBe('login-b');
+      expect(shown()).toEqual(['d', []]);
     });
 
     it.each(['handleMarkFolderRead', 'handleMarkFolderTreeRead'] as const)('after %s, when another folder was opened meanwhile', async (action) => {

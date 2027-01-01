@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { EmailComposer, type ComposerDraftData } from "@/components/email/email-composer";
+import { EmailComposer, type ComposerDraftData, type ComposerRequestClose } from "@/components/email/email-composer";
 import { ErrorBoundary, ComposerErrorFallback } from "@/components/error";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -37,7 +37,7 @@ interface ProComposeTabBodyProps {
   closeRef?: CloseRef;
 }
 
-export type CloseRef = React.RefObject<((afterClose?: () => void) => void) | null>;
+export type CloseRef = React.RefObject<ComposerRequestClose | null>;
 
 /** Ends the composer's place: its tab, or the dock in a message's tab. */
 function useEndComposer(docked: boolean | undefined): (tabId: string) => void {

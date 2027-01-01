@@ -16,10 +16,11 @@ import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overrideP
 import { isPartialTaskUpdateError, markPartialTaskUpdateError } from '@/lib/jmap/calendars';
 import { taskSortOrderPatch } from '@/lib/task-order';
 import { currentStoreEpoch, setUntilSwitch } from '@/lib/store-epoch';
-import { serverKey, useOfflineStore } from '@/lib/offline/state';
+import { mailServerKey, serverKey, useOfflineStore } from '@/lib/offline/state';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { toast, useToastStore } from '@/stores/toast-store';
+import { isDuplicateCalendarId } from '@/stores/calendar/slices/calendar-list';
 
 export interface TaskOfflineCheckState {
   browserOffline: boolean;
@@ -212,6 +213,64 @@ let latestFetch = 0;
 
 type TaskStateUpdate = Partial<TaskStore> | ((state: TaskStore) => Partial<TaskStore>);
 
+function rawTaskCalendarIds(task: CalendarTask): string {
+  const prefix = task.accountId ? `${task.accountId}:` : '';
+  return Object.keys(task.calendarIds ?? {})
+    .filter((id) => task.calendarIds[id])
+    .map((id) => {
+      const raw = splitLoginId(id).raw;
+      return prefix && raw.startsWith(prefix) ? raw.slice(prefix.length) : raw;
+    })
+    .sort()
+    .join(',');
+}
+
+/**
+ * Deduplicates tasks across multiple signed-in logins on the same server using
+ * what each task carries itself (server, account id, raw calendar ids, raw task
+ * id, and uid), so shared tasks are never counted twice before calendars load
+ * and distinct tasks without a server or with different uids are never merged.
+ * Own copies win over shared copies; among shared copies, a kept (stronger-rights)
+ * calendar wins over a dropped duplicate copy; a lone copy is never dropped.
+ */
+function deduplicateAccountTasks(tasks: CalendarTask[], accounts: CalendarAccountClient[]): CalendarTask[] {
+  if (tasks.length < 2) return tasks;
+  const servers = new Map(accounts.map((a) => [a.localAccountId, mailServerKey(a.client.getServerUrl?.() ?? '')]));
+  const primaryAccounts = new Map(accounts.map((a) => [a.localAccountId, a.client.getCalendarsAccountId?.() ?? '']));
+
+  const keyOf = (task: CalendarTask): string | null => {
+    const server = servers.get(task.localAccountId ?? '') ?? '';
+    if (!server) return null;
+    const acct = task.accountId || primaryAccounts.get(task.localAccountId ?? '') || '';
+    const uid = task.uid ?? '';
+    if (!acct || !uid) return null;
+    const rawId = task.originalId || (() => {
+      const raw = splitLoginId(task.id).raw;
+      const prefix = task.accountId ? `${task.accountId}:` : '';
+      return prefix && raw.startsWith(prefix) ? raw.slice(prefix.length) : raw;
+    })();
+    return `${server}\0${acct}\0${rawTaskCalendarIds(task)}\0${rawId}\0${uid}`;
+  };
+
+  const rankOf = (task: CalendarTask): number => {
+    if (!task.isShared) return 3;
+    const ids = Object.keys(task.calendarIds ?? {});
+    return ids.length > 0 && ids.every((id) => isDuplicateCalendarId(id)) ? 1 : 2;
+  };
+
+  const bestByKey = new Map<string, CalendarTask>();
+  for (const task of tasks) {
+    const k = keyOf(task);
+    if (!k) continue;
+    const prev = bestByKey.get(k);
+    if (!prev || rankOf(task) > rankOf(prev)) bestByKey.set(k, task);
+  }
+  return tasks.filter((task) => {
+    const k = keyOf(task);
+    return !k || bestByKey.get(k) === task;
+  });
+}
+
 export const useTaskStore = create<TaskStore>((set, get) => ({
   tasks: [],
   filter: 'all',
@@ -251,7 +310,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     setHere({ isLoading: true, loads: get().loads + 1, error: null });
     try {
       const accounts = get().accountClients;
-      const tasks = accounts
+      const loadedTasks = accounts
         ? (await Promise.all(accounts.map(async (a) => {
             const own = calendarIds
               ?.map(splitLoginId)
@@ -262,6 +321,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
             return list.map((task) => prefixTask(task, a.localAccountId));
           }))).flat()
         : await client.getCalendarTasks(calendarIds);
+      const tasks = accounts ? deduplicateAccountTasks(loadedTasks, accounts) : loadedTasks;
       // A fetch started later (or a switch/sign-out) decides the list.
       if (!stillCurrent()) return;
       debug.log('tasks', 'TaskStore/fetchTasks received', tasks.length, 'tasks');
@@ -735,6 +795,21 @@ export function forgetLoginTasks(localAccountId: string): void {
   const ofLogin = (task: CalendarTask) => task.localAccountId === localAccountId;
   if (!useTaskStore.getState().tasks.some(ofLogin)) return;
   useTaskStore.setState((s) => ({ tasks: s.tasks.filter((task) => !ofLogin(task)) }));
+}
+
+/**
+ * When calendars load after tasks and another login won a shared calendar that
+ * stored tasks came through, reload tasks once so the winning login's copy
+ * replaces the superseded one.
+ */
+export function reloadTasksIfUsingDuplicateCalendars(): void {
+  const { accountClients, tasks } = useTaskStore.getState();
+  if (!accountClients || accountClients.length === 0 || tasks.length === 0) return;
+  const usesSupersededCalendar = tasks.some((task) =>
+    Object.keys(task.calendarIds ?? {}).some((id) => task.calendarIds[id] && isDuplicateCalendarId(id)),
+  );
+  if (!usesSupersededCalendar) return;
+  void useTaskStore.getState().fetchTasks(accountClients[0].client);
 }
 
 registerAccountStore('task', {

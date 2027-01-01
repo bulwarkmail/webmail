@@ -5688,6 +5688,7 @@
       "task_updated": "Uppgift uppdaterad",
       "task_save_error": "Det gick inte att spara uppgiften",
       "task_update_error": "Det gick inte att uppdatera uppgiften",
+      "task_own_only": "Du kan bara ändra dina egna uppgifter i den här listan",
       "calendar_created": "Kalender skapad",
       "calendar_deleted": "Kalender borttagen",
       "event_move_error": "Det gick inte att flytta händelsen",
@@ -6027,6 +6028,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
+    "task_list_placeholder": "Välj en lista",
+    "task_list_unavailable": "Du kan inte längre lägga till uppgifter i den här listan",
     "task_list_not_in_calendar": "{name} (uppgiftslista, visas inte i kalendern)",
     "copy_to_account": "Kopiera till {address}",
     "copied_to_account": "Kopierad till {address}",

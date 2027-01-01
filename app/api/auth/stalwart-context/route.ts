@@ -160,6 +160,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
         ...(stamp.serverId !== undefined ? { serverId: stamp.serverId } : {}),
         ...(stamp.passwordLogin ? { passwordLogin: true } : {}),
         ...(stamp.customServer ? { customServer: stamp.customServer } : {}),
+        ...(stamp.clientId ? { clientId: stamp.clientId } : {}),
+        ...(stamp.clientRegistered ? { clientRegistered: true } : {}),
       }, stamp.remember === undefined ? undefined : getSignInCookieOptions(stamp.remember));
     }
 

@@ -5,6 +5,7 @@ import { debug } from '@/lib/debug';
 import { sortCalendars, sortOrderUpdates } from '@/lib/calendar-sort';
 import { getClientByLocalAccountId } from '@/stores/client-registry';
 import { calendarHooks } from '@/lib/plugin-hooks';
+import { takesEvents } from '@/lib/calendar-targets';
 import type { TaskCalendarKind, CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import { resolveCalendar, prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
@@ -101,7 +102,7 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
       try {
         const { cal, realId, targetAccountId, client: owner } = resolveCalendar(client, get().calendars, calendarId);
         client = owner;
-        if (cal && (!writableCollection(cal) || cal.isCompany || cal.isTasksOnly || get().isSubscriptionCalendar(cal.id))) {
+        if (cal && (!writableCollection(cal) || cal.isCompany || !takesEvents(cal, get().calendars) || get().isSubscriptionCalendar(cal.id))) {
           throw new Error('Failed to set default calendar');
         }
         if (cal?.isShared) {

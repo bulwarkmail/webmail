@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ComposerDraftData } from "@/components/email/email-composer";
+import type { ComposerDraftData, ComposerRequestClose } from "@/components/email/email-composer";
 import type { EmailWriteSource } from "@/stores/email/types";
 import type { AnsweredMessage } from "@/lib/outgoing/held-registry";
 import type { Email } from "@/lib/jmap/types";
@@ -31,7 +31,7 @@ export type ComposerMode = 'compose' | 'reply' | 'replyAll' | 'forward';
  * pane, so opening one shows that pane.
  */
 export function useComposerSession(isMobile: boolean, setActiveView: (view: 'list' | 'viewer') => void) {
-  const [showComposer, setShowComposer] = useState(false);
+  const [showComposer, setShowComposerState] = useState(false);
   const [composerMode, setComposerMode] = useState<ComposerMode>('compose');
   const [composerDraftText, setComposerDraftText] = useState("");
   // Reply with attachments: the reply starts with the original's files.
@@ -60,6 +60,15 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   const [resumedReplySession, setResumedReplySession] = useState<number | null>(null);
   const showComposerRef = useRef(showComposer);
   showComposerRef.current = showComposer;
+  // Keep the ref in sync synchronously on every show/hide, regardless of caller.
+  const setShowComposer = useCallback<React.Dispatch<React.SetStateAction<boolean>>>((next) => {
+    if (typeof next === 'boolean') showComposerRef.current = next;
+    setShowComposerState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      showComposerRef.current = value;
+      return value;
+    });
+  }, []);
   const pendingDraftRef = useRef(pendingDraft);
   pendingDraftRef.current = pendingDraft;
   // The "Continue draft" bar's draft deleted another way (the list, a pop-out's
@@ -92,7 +101,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
   // The inline composer publishes its dirty-aware close here (the Pro tab bar
   // already uses the same seam), so entry points that replace the session can
   // ask before discarding unsaved text.
-  const composerRequestCloseRef = useRef<((afterClose?: () => void) => void) | null>(null);
+  const composerRequestCloseRef = useRef<ComposerRequestClose | null>(null);
   // Mountain View writes replies in place under the conversation until the
   // user pops one out into the docked window.
   const [mvReplyPoppedOut, setMvReplyPoppedOut] = useState(false);
@@ -154,7 +163,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     showComposerRef.current = true;
     setShowComposer(true);
     if (isMobile) setActiveView('viewer');
-  }, [isMobile, setActiveView]);
+  }, [isMobile, setActiveView, setShowComposer]);
 
   /**
    * A fresh session in `mode`, with the draft or the text to start from. No
@@ -186,7 +195,7 @@ export function useComposerSession(isMobile: boolean, setActiveView: (view: 'lis
     setComposerPrefill(null);
     setComposerInitialFiles(null);
     setComposerQuoteHeader(null);
-  }, []);
+  }, [setShowComposer]);
 
   return {
     showComposer, setShowComposer,

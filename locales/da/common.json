@@ -5680,6 +5680,7 @@
       "task_updated": "Opgave opdateret",
       "task_save_error": "Opgaven kunne ikke gemmes",
       "task_update_error": "Opgaven kunne ikke opdateres",
+      "task_own_only": "Du kan kun ændre dine egne opgaver i denne liste",
       "calendar_created": "Kalender oprettet",
       "calendar_deleted": "Kalender slettet",
       "event_move_error": "Kunne ikke flytte begivenhed",
@@ -6019,6 +6020,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
+    "task_list_placeholder": "Vælg en liste",
+    "task_list_unavailable": "Du kan ikke længere tilføje opgaver til denne liste",
     "task_list_not_in_calendar": "{name} (opgaveliste, vises ikke i kalenderen)",
     "copy_to_account": "Kopiér til {address}",
     "copied_to_account": "Kopieret til {address}",

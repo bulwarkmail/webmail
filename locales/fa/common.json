@@ -5677,6 +5677,7 @@
       "task_updated": "وظیفه به‌روزرسانی شد",
       "task_save_error": "ذخیره وظیفه ممکن نشد",
       "task_update_error": "به‌روزرسانی وظیفه ممکن نشد",
+      "task_own_only": "در این فهرست فقط می‌توانید کارهای خودتان را تغییر دهید",
       "calendar_created": "تقویم ایجاد شد",
       "calendar_deleted": "تقویم حذف شد",
       "event_move_error": "انتقال رویداد ناموفق بود",
@@ -6016,6 +6017,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "فهرست",
+    "task_list_placeholder": "یک فهرست انتخاب کنید",
+    "task_list_unavailable": "دیگر نمی‌توانید به این فهرست کاری اضافه کنید",
     "task_list_not_in_calendar": "{name} (فهرست کارها، در تقویم نشان داده نمی‌شود)",
     "copy_to_account": "رونوشت در {address}",
     "copied_to_account": "در {address} رونوشت شد",

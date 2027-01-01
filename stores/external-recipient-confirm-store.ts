@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ExternalRecipient } from '@/lib/external-mail';
+import { noteSendQuestion } from '@/lib/outgoing/send-pipeline';
 
 interface Question {
   recipients: ExternalRecipient[];
@@ -30,6 +31,7 @@ export const useExternalRecipientConfirmStore = create<ExternalRecipientConfirmS
   pending: null,
   queue: [],
   ask: (recipients) => new Promise<boolean>((resolve) => {
+    noteSendQuestion();
     const question = { recipients, resolve };
     if (get().pending) set((state) => ({ queue: [...state.queue, question] }));
     else set({ pending: question });
@@ -37,6 +39,7 @@ export const useExternalRecipientConfirmStore = create<ExternalRecipientConfirmS
   answer: (send) => {
     const { pending, queue } = get();
     if (!pending) return;
+    noteSendQuestion();
     const [next = null, ...rest] = queue;
     set({ pending: next, queue: rest });
     pending.resolve(send);

@@ -16,7 +16,9 @@ import {
 } from "@/components/icons";
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
+import { useAccountStore } from "@/stores/account-store";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { defaultTaskList, taskTargets } from "@/lib/calendar-targets";
 import { useContactStore, getContactDisplayName, getContactPrimaryEmail } from "@/stores/contact-store";
 import { usePolicyStore } from "@/stores/policy-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -33,7 +35,8 @@ import { Button } from "@/components/ui/button";
 import type { CalendarEvent } from "@/lib/jmap/types";
 import { writeSideStripHint } from "@/lib/boot-skeleton/hints";
 import { onLayoutCommand } from "@/lib/layout-commands";
-import { openAppLink } from "@/lib/open-from-panel";
+import { openAppLink, openPanelNewTask } from "@/lib/open-from-panel";
+import { useBuiltInAppsShown } from "@/hooks/use-built-in-apps-shown";
 import { navigateInApp } from "@/lib/plugin-sandbox/page-navigation";
 import { savePendingMailto } from "@/lib/protocol-handlers/session";
 import { useCalendarErrorMessage } from "@/hooks/use-calendar-error-message";
@@ -480,9 +483,13 @@ function TasksPanel({ onClose }: { onClose?: () => void }) {
   const t = useTranslations("sidebar");
   const tCal = useTranslations("calendar");
   const client = useAuthStore((s) => s.client);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const calendars = useCalendarStore((s) => s.calendars);
+  const isSubscriptionCalendar = useCalendarStore((s) => s.isSubscriptionCalendar);
   const fetchCalendars = useCalendarStore((s) => s.fetchCalendars);
+  const tasks = useTaskStore((s) => s.tasks);
   const createTask = useTaskStore((s) => s.createTask);
+  const { tasks: tasksApp } = useBuiltInAppsShown();
   const describeError = useCalendarErrorMessage();
   const [draft, setDraft] = useState("");
 
@@ -490,12 +497,19 @@ function TasksPanel({ onClose }: { onClose?: () => void }) {
     if (client && calendars.length === 0) void fetchCalendars(client);
   }, [client, calendars.length, fetchCalendars]);
 
-  const taskCalendar = calendars.find((c) => c.isTasksOnly) ?? calendars[0];
+  const taskTargetLists = useMemo(
+    () => taskTargets(calendars, isSubscriptionCalendar, { holdingTasks: tasks.flatMap((t) => Object.keys(t.calendarIds ?? {})) }),
+    [calendars, isSubscriptionCalendar, tasks],
+  );
+  const taskCalendar = useMemo(
+    () => defaultTaskList(taskTargetLists, activeAccountId, isSubscriptionCalendar),
+    [taskTargetLists, activeAccountId, isSubscriptionCalendar],
+  );
 
   return (
     <>
       <PanelHeader title={t("mv_tasks")} href="/calendar" onClose={onClose} />
-      {client && taskCalendar && (
+      {client && taskTargetLists.length > 0 && (
         <form
           data-side-panel-bar=""
           className="px-4 pb-2"
@@ -503,6 +517,12 @@ function TasksPanel({ onClose }: { onClose?: () => void }) {
             e.preventDefault();
             const title = draft.trim();
             if (!title) return;
+            if (!taskCalendar) {
+              const opened = await openPanelNewTask(title, tasksApp);
+              if (opened) setDraft("");
+              else toast.error(tCal("status.tasks_load_failed"));
+              return;
+            }
             setDraft("");
             const created = await createTask(client, { "@type": "Task", title, progress: "needs-action", calendarIds: { [taskCalendar.id]: true } })
               .catch((error: unknown) => {

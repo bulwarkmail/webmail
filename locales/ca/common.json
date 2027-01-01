@@ -5683,6 +5683,7 @@
       "task_updated": "Tasca actualitzada",
       "task_save_error": "No s'ha pogut desar la tasca",
       "task_update_error": "No s'ha pogut actualitzar la tasca",
+      "task_own_only": "Només pots canviar les teves pròpies tasques en aquesta llista",
       "calendar_created": "Calendari creat",
       "calendar_deleted": "Calendari suprimit",
       "event_move_error": "No s'ha pogut moure l'esdeveniment",
@@ -6022,6 +6023,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Llista",
+    "task_list_placeholder": "Tria una llista",
+    "task_list_unavailable": "Ja no podeu afegir tasques a aquesta llista",
     "task_list_not_in_calendar": "{name} (llista de tasques, no es mostra al calendari)",
     "copy_to_account": "Copia a {address}",
     "copied_to_account": "S'ha copiat a {address}",

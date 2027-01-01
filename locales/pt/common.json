@@ -5686,6 +5686,7 @@
       "task_updated": "Tarefa atualizada",
       "task_save_error": "Não foi possível salvar a tarefa",
       "task_update_error": "Não foi possível atualizar a tarefa",
+      "task_own_only": "Você só pode alterar suas próprias tarefas nesta lista",
       "calendar_created": "Calendário criado",
       "calendar_deleted": "Calendário excluído",
       "event_move_error": "Não foi possível mover o evento",
@@ -6025,6 +6026,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
+    "task_list_placeholder": "Escolha uma lista",
+    "task_list_unavailable": "Já não pode adicionar tarefas a esta lista",
     "task_list_not_in_calendar": "{name} (lista de tarefas, não aparece no calendário)",
     "copy_to_account": "Copiar para {address}",
     "copied_to_account": "Copiado para {address}",

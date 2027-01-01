@@ -120,8 +120,12 @@ export function useCalendarEditors(
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [editTask, setEditTask] = useState<import("@/lib/jmap/types").CalendarTask | null>(null);
   const [defaultTaskDueDate, setDefaultTaskDueDate] = useState<Date | undefined>();
+  const [defaultTaskTitle, setDefaultTaskTitle] = useState<string | undefined>();
   useEffect(() => {
-    if (!showTaskModal) setDefaultTaskDueDate(undefined);
+    if (!showTaskModal) {
+      setDefaultTaskDueDate(undefined);
+      setDefaultTaskTitle(undefined);
+    }
   }, [showTaskModal]);
   const [editTaskRevision, setEditTaskRevision] = useState(0);
   const [editTaskAutoFocus, setEditTaskAutoFocus] = useState(true);
@@ -198,7 +202,7 @@ export function useCalendarEditors(
     detailPinned, setDetailPinned, detailPinnedRef, pendingPreview, setPendingPreview, quickDraft,
     setQuickDraft, defaultModalTitle, setDefaultModalTitle, modalStartsInEdit,
     setModalStartsInEdit, copySource, setCopySource, showTaskModal, setShowTaskModal, editTask,
-    setEditTask, defaultTaskDueDate, setDefaultTaskDueDate, editTaskRevision, editTaskAutoFocus, setEditTaskAutoFocus, newTaskParent, setNewTaskParent, mobileReturnToMonth, setMobileReturnToMonth,
+    setEditTask, defaultTaskDueDate, setDefaultTaskDueDate, defaultTaskTitle, setDefaultTaskTitle, editTaskRevision, editTaskAutoFocus, setEditTaskAutoFocus, newTaskParent, setNewTaskParent, mobileReturnToMonth, setMobileReturnToMonth,
     eventDraftRef, taskDraftRef, keepEventDraft, keepTaskDraft, eventSavingRef, eventSaving, setEventSaving, editorDirty, restored, setRestored,
     deleteAsk, setDeleteAsk, moveQuestion,
   };
@@ -212,7 +216,7 @@ export function useCalendarOpenEditors(
   const { setShowEventModal, setDefaultCalendarIdForCreate, setEditEvent,
     setDefaultModalDate, setDefaultModalEndDate, setDefaultModalAllDay, setPendingPreview,
     setQuickDraft, setDefaultModalTitle, setModalStartsInEdit, setCopySource,
-    setShowTaskModal, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent,
+    setShowTaskModal, setEditTask, setDefaultTaskDueDate, setDefaultTaskTitle, setEditTaskAutoFocus, setNewTaskParent,
     eventDraftRef, taskDraftRef, eventSavingRef, setRestored, setDeleteAsk } = editors;
 
   // Read as an editor closes, which can be while the page itself goes away.
@@ -310,14 +314,15 @@ export function useCalendarOpenEditors(
     setShowEventModal,
   ]);
 
-  const openCreateTaskModal = useCallback((dueDate?: Date) => whenEditorsDiscarded(() => {
+  const openCreateTaskModal = useCallback((dueDate?: Date, title?: string) => whenEditorsDiscarded(() => {
     closeEventPanelForTask();
     setEditTask(null);
     setDefaultTaskDueDate(dueDate);
+    setDefaultTaskTitle(title);
     setEditTaskAutoFocus(true);
     setNewTaskParent(null);
     setShowTaskModal(true);
-  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setEditTaskAutoFocus, setNewTaskParent, setShowTaskModal]);
+  }), [closeEventPanelForTask, whenEditorsDiscarded, setEditTask, setDefaultTaskDueDate, setDefaultTaskTitle, setEditTaskAutoFocus, setNewTaskParent, setShowTaskModal]);
 
   // The list's "Add subtask…" (#1048): a new task under `parent`.
   const openCreateSubtaskModal = useCallback((parent: CalendarTask) => whenEditorsDiscarded(() => {
