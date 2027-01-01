@@ -49,7 +49,7 @@ import { ROW_TAG_GROUP_CLASS } from "./row-tag-classes";
 import { useEmailDrag } from "@/hooks/use-email-drag";
 import { useLongPress } from "@/hooks/use-long-press";
 import { ThreadEmailItem } from "./thread-email-item";
-import { EmailHoverActions, type HoverStripPlacement, measureInitialHoverPlacement } from "./email-hover-actions";
+import { EmailHoverActions, prepareHoverStripPlacement } from "./email-hover-actions";
 import { SearchSnippetText } from "./search-snippet-text";
 import { PluginRowBadges } from "./plugin-row-badges";
 import { TeamRowBadges } from "@/components/team-mailboxes/team-row-badges";
@@ -172,28 +172,27 @@ function useSwipeRows(): boolean {
  * before it clicks, and would press the button that came up under it. Buttons
  * the mouse already brought up stay, and a finger can press them.
  */
-function useArmOnPointerOver(messageKey = ''): [boolean, HoverStripPlacement | null, (row?: HTMLElement | null) => void, (e: React.PointerEvent<HTMLElement>) => void] {
-  const [armed, setArmed] = React.useState<{ key: string; placement: HoverStripPlacement | null } | null>(null);
+function useArmOnPointerOver(messageKey = ''): [boolean, (row?: HTMLElement | null) => void, (e: React.PointerEvent<HTMLElement>) => void] {
+  const [armedFor, setArmedFor] = React.useState<string | null>(null);
   const keyRef = React.useRef(messageKey);
   keyRef.current = messageKey;
-  const armedKeyRef = React.useRef<string | null>(null);
-  armedKeyRef.current = armed?.key ?? null;
+  const armedRef = React.useRef<string | null>(null);
+  armedRef.current = armedFor;
   const arm = React.useCallback((row?: HTMLElement | null) => {
-    if (armedKeyRef.current === keyRef.current) return;
-    const placement = measureInitialHoverPlacement(row ?? null);
-    setArmed({ key: keyRef.current, placement });
+    if (armedRef.current === keyRef.current) return;
+    prepareHoverStripPlacement(row ?? null);
+    setArmedFor(keyRef.current);
   }, []);
   // Forgotten as soon as the row shows another message, so coming back to
   // this one (back to the folder) finds it unarmed too, as a new row would.
-  if (armed !== null && armed.key !== messageKey) setArmed(null);
+  if (armedFor !== null && armedFor !== messageKey) setArmedFor(null);
   const onPointerOver = React.useCallback((e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType !== 'touch') return arm(e.currentTarget);
     // The menus the buttons open bubble here from outside the row; they need the buttons mounted.
     const target = e.target as Element;
-    if (e.currentTarget.contains(target) && !target.closest('[data-hover-strip], [data-floating-side]')) setArmed(null);
+    if (e.currentTarget.contains(target) && !target.closest('[data-hover-strip], [data-floating-side]')) setArmedFor(null);
   }, [arm]);
-  const isArmed = armed?.key === messageKey;
-  return [isArmed, isArmed ? armed.placement : null, arm, onPointerOver];
+  return [armedFor === messageKey, arm, onPointerOver];
 }
 
 function UnreadDot({ besideAvatar }: { besideAvatar: boolean }) {
@@ -689,7 +688,7 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
       sourceMailboxId: selectedMailbox,
     });
 
-    const [hoverActionsArmed, hoverPlacement, armHoverActions, armOnPointerOver] = useArmOnPointerOver(emailKeyFor(email));
+    const [hoverActionsArmed, armHoverActions, armOnPointerOver] = useArmOnPointerOver(emailKeyFor(email));
     const { onTouchStart, onTouchEnd, onTouchMove, onTouchCancel, isPressed } = useLongPress(
       useCallback((pos) => {
         onContextMenu?.(
@@ -818,7 +817,6 @@ const SingleEmailItem = React.forwardRef<HTMLDivElement, SingleEmailItemProps>(
         mailboxRole={currentMailboxRole ?? null}
         pinToFirstLine={mvRow}
         onTextLine={actionsOnTextLine}
-        initialPlacement={hoverPlacement}
       />
     ) : null;
 
@@ -1292,7 +1290,7 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
       rowFor: (action) => rowMessages(thread.emails, action, listRowWhere(emailStore.getState, useAuthStore.getState().client)),
     });
 
-    const [hoverActionsArmed, hoverPlacement, armHoverActions, armOnPointerOver] = useArmOnPointerOver();
+    const [hoverActionsArmed, armHoverActions, armOnPointerOver] = useArmOnPointerOver();
     const { onTouchStart: threadOnTouchStart, onTouchEnd: threadOnTouchEnd, onTouchMove: threadOnTouchMove, onTouchCancel: threadOnTouchCancel, isPressed: isThreadPressed } = useLongPress(
       useCallback((pos) => {
         onContextMenu?.(
@@ -1512,7 +1510,6 @@ const ConversationRow = React.forwardRef<HTMLDivElement, ThreadListItemProps>(
         mailboxRole={currentMailboxRole ?? null}
         pinToFirstLine={mvRow}
         onTextLine={actionsOnTextLine}
-        initialPlacement={hoverPlacement}
       />
     ) : null;
 
