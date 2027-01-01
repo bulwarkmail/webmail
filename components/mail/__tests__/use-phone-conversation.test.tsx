@@ -28,3 +28,39 @@ it('changes a message in the conversation and in the row it was opened from', ()
     [['m2', ['inbox']], ['m1', ['trash']]], [['m1', ['trash']], ['m2', ['inbox']]],
   ]);
 });
+
+it('reloadPhoneConversation preserves source stamps, filters trashed messages, and annotates scheduled sends', async () => {
+  const { useEmailStore } = await import('@/stores/email-store');
+  useEmailStore.setState({
+    mailboxes: [
+      { id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-b' },
+      { id: 'trash', name: 'Trash', role: 'trash', accountId: 'acc-b' },
+    ] as never,
+    selectedMailbox: 'inbox',
+    scheduledSubmissionByEmailId: new Map([
+      ['login-b|acc-b|m-sched', { submissionId: 'sub-1', identityId: 'id-1', sendAt: '2026-12-30T10:00:00Z', undoStatus: 'pending' }],
+    ]),
+  });
+  const stampedRef = {
+    id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true },
+    sourceClientAccountId: 'login-b', sourceAccountId: 'acc-b',
+  } as unknown as Email;
+  const trashed = { id: 'm-trash', threadId: 't1', mailboxIds: { trash: true }, keywords: { $seen: true } } as unknown as Email;
+  const scheduled = { id: 'm-sched', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true } } as unknown as Email;
+  const fresh = { id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true } } as unknown as Email;
+  const client = { getThreadEmails: vi.fn(async () => [trashed, fresh, scheduled]), getAccountId: () => 'acc-b' } as never;
+  const thread = { threadId: 't1', threadKey: 'login-b:acc-b:t1', latestEmail: stampedRef, emails: [stampedRef] } as unknown as ThreadGroup;
+
+  const { result } = renderHook(() => usePhoneConversation(vi.fn()));
+  act(() => result.current.showPhoneConversation(thread, [stampedRef], { client, clientAccountId: 'login-b', accountId: 'acc-b' }));
+  const seq = result.current.conversationOpenSeqRef.current;
+
+  await act(async () => {
+    await result.current.reloadPhoneConversation(thread, { client, clientAccountId: 'login-b', accountId: 'acc-b' }, seq);
+  });
+
+  expect(result.current.conversationEmails.map((e) => e.id)).toEqual(['m1', 'm-sched']);
+  expect(result.current.conversationEmails[0].sourceClientAccountId).toBe('login-b');
+  expect(result.current.conversationEmails[0].sourceAccountId).toBe('acc-b');
+  expect(result.current.conversationEmails[1].isScheduled).toBe(true);
+});

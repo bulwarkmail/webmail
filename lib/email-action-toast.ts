@@ -103,6 +103,7 @@ export function undoKeywordAction(
   get: StoreGet, client: IJMAPClient | null | undefined,
   points: KeywordRestorePoint[],
   labels: UndoLabels,
+  onUndone?: () => void,
 ): UndoToastAction | undefined {
   if (!client || points.length === 0) return undefined;
   return {
@@ -121,8 +122,9 @@ export function undoKeywordAction(
         if (failed) {
           console.error("Failed to undo:", failed.reason);
           toast.error(labels.failed);
-        } else {
+        } else if (results.every((r) => r.status === "fulfilled" && r.value !== false)) {
           confirmUndone(labels.undone ?? labels.done);
+          onUndone?.();
         }
       })();
     },

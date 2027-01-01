@@ -226,11 +226,34 @@ export function useReaderConversation({
       ...prev, emails: prev.emails.map(e => e.id === target.id ? patch(e) : e),
     } : prev);
   // The conversation an open fetched, with the bodies its cards loaded while
-  // the open was on its way: those cards ask only once. (#2010)
+  // the open was on its way: those cards ask only once, while fresher folders
+  // and keywords from the server win. (#2010)
   const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
     if (!prev || prev.threadId !== threadId) return emails;
     const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [emailKeyFor(e), e]));
-    return emails.map((e) => (e.bodyValues ? e : loaded.get(emailKeyFor(e)) ?? e));
+    return emails.map((e) => {
+      if (e.bodyValues) return e;
+      const old = loaded.get(emailKeyFor(e));
+      return old ? { ...e, bodyValues: old.bodyValues, htmlBody: old.htmlBody, textBody: old.textBody, attachments: old.attachments } : e;
+    });
+  };
+
+  // Reloads the conversation on screen from the server (after a per-message
+  // move, tag or Undo), keeping already-loaded card bodies and ignoring a
+  // reply if another conversation or account is open by then.
+  const reloadMvConversation = async (threadId: string, source: EmailBlobContext) => {
+    if (!client) return;
+    const isSameOpen = () => {
+      const open = emailStore.getState().selectedEmail;
+      if (!open || open.threadId !== threadId) return false;
+      const openSource = resolveEmailBlobContext(emailStore.getState, open, client);
+      return openSource.client === source.client && openSource.accountId === source.accountId;
+    };
+    if (!isSameOpen()) return;
+    mvConversationLoadRef.current = null;
+    const fresh = await loadMvConversation(emailStore.getState().selectedEmail!, client, source);
+    if (!mountedRef.current || !isSameOpen()) return;
+    setMvConversationResult((prev) => fresh ? { emails: withLoadedBodies(fresh, threadId)(prev), source, threadId } : null);
   };
 
   // An unfolded conversation message needs its body: the thread fetch above
@@ -274,7 +297,7 @@ export function useReaderConversation({
     }
   };
   return {
-    mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
+    mvConversation, loadMvConversation, reloadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
     withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   };
 }

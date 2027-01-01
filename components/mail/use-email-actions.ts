@@ -646,43 +646,50 @@ export function useEmailActions({
     && isInAccountOf(emailStore.getState(), selectedEmail, folderToLeave);
 
   // `picked`: the message as the caller holds it, for one the list doesn't hold (any more).
-  // `stay`: a move of one message of a conversation that still has others (#2703).
-  // The conversation stays open instead of leaving as a move of the open message does.
-  const handleMoveToMailbox = async (emailId: string, mailboxId: string, emailKey?: string, picked?: Email, stay = false) => {
-    if (!client) return;
+  const handleMoveToMailbox = async (
+    emailId: string, mailboxId: string, emailKey?: string, picked?: Email, onUndone?: () => void,
+  ): Promise<boolean> => {
+    if (!client) return false;
     // Undo: back to its folders; a move to another account moves back the
     // same way (the receipts).
-    const [key, held] = picked ? messageRef(emailStore.getState, picked) : [emailKey];
-    const email = held?.email ?? listedOrOpen(emailStore.getState(), singleEmailMatcher(emailId, key));
+    const [key, refHeld] = picked ? messageRef(emailStore.getState, picked) : [emailKey];
+    const email = refHeld?.email ?? listedOrOpen(emailStore.getState(), singleEmailMatcher(emailId, key)) ?? picked;
     // The folder is one of the message's own login (moveFoldersFor), the
     // list the move looks it up in: the toast names the folder it went to.
     const offered = moveFoldersFor(emailStore.getState, email ? [email] : []);
     if (offered.unavailable) {
       toast.error(t('notifications.move_failed'), moveUnavailableHint(offered.unavailable));
-      return;
+      return false;
     }
     const destinationList = offered.mailboxes;
     const destination = destinationList.find(m => m.id === mailboxId);
     const restore = email ? restoreBatchesFor(emailStore.getState, [email], client) : null;
+    const write = email ? emailWriteSource(emailStore.getState, email, client) : null;
     const receipts: CrossAccountMoveReceipt[] = [];
-    if (email && !stay) leaveIfOpen(email);
-    // Not open any more by now, perhaps.
-    const source = email ? messageRef(emailStore.getState, email)[1] : undefined;
+    if (email) leaveIfOpen(email);
+    // Not open any more by now, perhaps. An unlisted message (such as an older
+    // message of a conversation) carries its login and account explicitly.
+    let source = email ? messageRef(emailStore.getState, email)[1] : undefined;
+    if (!source && email && !listedOrOpen(emailStore.getState(), singleEmailMatcher(emailId, key)) && write?.clientAccountId) {
+      source = { clientAccountId: write.clientAccountId, accountId: write.accountId, email };
+    }
     try {
-      if (!(await moveToMailboxCrossAware(client, emailId, mailboxId, key, receipts, ...(source ? [source] : [])))) return;
+      if (!(await moveToMailboxCrossAware(client, emailId, mailboxId, key, receipts, ...(source ? [source] : [])))) return false;
       // One line: "Moved to Family", not "Email moved. Moved to Family." (mail-18)
       toastWithUndo(
         destination
           ? t('mail_list_extra.moved_to', { mailbox: getMailboxPath(destination, destinationList) })
           : t('notifications.email_moved'),
-        undoMoveAction(emailStore.getState, client, restore, undo, receipts),
+        undoMoveAction(emailStore.getState, client, restore, undo, receipts, onUndone),
       );
+      return true;
     } catch (error) {
       console.error("Failed to move email:", error);
       const reason = error instanceof Error && error.name === 'MoveFolderUnavailableError'
         ? moveUnavailableHint((error as MoveFolderUnavailableError).reason)
         : undefined;
       toast.error(t('notifications.move_failed'), reason ?? t('notifications.move_error'));
+      return false;
     }
   };
 
@@ -733,7 +740,8 @@ export function useEmailActions({
     if (!newest || members.length < 2) {
       if (newest && members.length === 0) return onlyDrafts(conversation);
       const only = members[0];
-      return only ? handleMoveToMailbox(only.id, mailboxId, actionKeyFor(only), only) : handleMoveToMailbox(emailId, mailboxId, emailKey);
+      await (only ? handleMoveToMailbox(only.id, mailboxId, actionKeyFor(only), only) : handleMoveToMailbox(emailId, mailboxId, emailKey));
+      return;
     }
     const { leave, reopen } = leavingConversation(members);
     await moveConversationTo(members, mailboxId, leave, reopen);
@@ -841,7 +849,7 @@ export function useEmailActions({
   };
   const setTagRow = async (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[]) => {
     const newest = conversation?.find(singleEmailMatcher(emailId, emailKey));
-    if (!newest) return handleSetTag(emailId, tagId, emailKey, conversation);
+    if (!newest) { await handleSetTag(emailId, tagId, emailKey, conversation); return; }
     const members = rowTargets(newest, conversation, 'tag');
     if (members.length === 0) return;
     await handleSetTag(members[0].id, tagId, actionKeyFor(members[0]), members, members[0]);
@@ -918,23 +926,25 @@ export function useEmailActions({
   // change covers. The row shows a tag while any of them has it, so taking it
   // off takes it off all of them, and putting it on puts it on all. (#460)
   // `picked` as for handleMoveToMailbox.
-  const handleSetTag = async (emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[], picked?: Email) => {
-    if (!client) return;
+  const handleSetTag = async (
+    emailId: string, tagId: string | null, emailKey?: string, conversation?: Email[], picked?: Email, onUndone?: () => void,
+  ): Promise<boolean> => {
+    if (!client) return false;
 
     if (conversation && conversation.length > 1) {
       try {
         const current = getThreadTagIds(conversation);
         const add = tagId !== null && !current.includes(tagId);
         const tagIds = tagId === null ? current : [tagId];
-        await setConversationTagsWithUndo(emailStore.getState, client, conversation, tagIds, add, {
+        return await setConversationTagsWithUndo(emailStore.getState, client, conversation, tagIds, add, {
           describe: () => t(add ? 'notifications.email_tagged' : 'notifications.tag_removed'),
           labels: undo,
         });
       } catch (error) {
         console.error("Failed to set tag:", error);
         toast.error(t('notifications.tag_failed'));
+        return false;
       }
-      return;
     }
 
     try {
@@ -943,10 +953,11 @@ export function useEmailActions({
       // The open message need not be listed: one older than the loaded page,
       // opened by its address, has no row. (#2092)
       const isTarget = singleEmailMatcher(emailId, emailKey);
-      const email = emails.find(isTarget) ?? (selectedEmail && isTarget(selectedEmail) ? selectedEmail : picked);
+      const listed = listedOrOpen(emailStore.getState(), isTarget);
+      const email = listed ?? picked;
       if (!email) {
         toast.error(t('notifications.tag_failed'));
-        return;
+        return false;
       }
 
       // Only the tag keywords change: writing the whole set from this row
@@ -961,19 +972,28 @@ export function useEmailActions({
       // dropped by the server. (#281)
       const names = Object.keys(changes);
       const points = keywordRestorePoints(emailStore.getState, [email], names);
-      if (await patchEmailKeywords(client, emailId, changes, ...messageRef(emailStore.getState, email)) && names.length > 0) {
+      const [key, refHeld] = messageRef(emailStore.getState, email);
+      let source = refHeld;
+      if (!source && !listed) {
+        const write = emailWriteSource(emailStore.getState, email, client);
+        if (write.clientAccountId) source = { clientAccountId: write.clientAccountId, accountId: write.accountId, email };
+      }
+      const changed = await patchEmailKeywords(client, emailId, changes, key, ...(source ? [source] : []));
+      if (changed && names.length > 0) {
         // Ctrl+Z puts the tags back as they were.
         const added = Object.values(changes).some(Boolean);
-        recordQuietUndo(t(added ? 'notifications.email_tagged' : 'notifications.tag_removed'), undoKeywordAction(emailStore.getState, client, points, undo));
+        recordQuietUndo(t(added ? 'notifications.email_tagged' : 'notifications.tag_removed'), undoKeywordAction(emailStore.getState, client, points, undo, onUndone));
       }
 
       // Refresh tag counts
       fetchTagCounts(client);
+      return changed && names.length > 0;
     } catch (error) {
       // The message keeps its old tags. Stalwart 1.0 refuses keywords over
       // 128 bytes and more than 100 on one message.
       console.error("Failed to set tag:", error);
       toast.error(t('notifications.tag_failed'));
+      return false;
     }
   };
 

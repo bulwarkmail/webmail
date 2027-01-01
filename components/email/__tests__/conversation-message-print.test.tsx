@@ -493,4 +493,72 @@ describe('moving and labelling one message of a conversation (#2703)', () => {
     expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
     expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
   });
+
+  it('hides Move and Tag in a read-only shared folder and in a read-only own account', async () => {
+    const { ConversationMessageMenu } = await import('../conversation-message-menu');
+    const { EmailContextMenu } = await import('../email-context-menu');
+
+    const roFolder = {
+      id: 'shared:inbox', originalId: 'inbox', name: 'Inbox', role: 'inbox', isShared: true, accountId: 'shared',
+      myRights: { mayReadItems: true, mayAddItems: false, mayRemoveItems: false, maySetSeen: true, maySetKeywords: false },
+    } as unknown as Mailbox;
+    const ownArchive = { id: 'archive', name: 'Archive', role: 'archive', accountId: 'acc', myRights: { mayAddItems: true } } as unknown as Mailbox;
+    const sharedMsg = mail(1, 'Shared', { mailboxIds: { 'shared:inbox': true } });
+    const sharedClient = {
+      getAccountId: () => 'acc',
+      getSieveAccountId: () => null,
+      getAccountInfo: (id: string) => ({ name: id, isPersonal: id === 'acc', isReadOnly: false, accountCapabilities: {} }),
+    } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: sharedClient, activeAccountId: 'login-a' } as never);
+
+    const { unmount } = render(
+      <>
+        <ConversationMessageMenu
+          email={sharedMsg} blobSource={{ client: sharedClient, clientAccountId: 'login-a', accountId: 'shared' }}
+          mailboxes={[ownArchive, roFolder]} selectedMailbox="shared:inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+        <EmailContextMenu
+          email={sharedMsg} position={{ x: 0, y: 0 }} isOpen onClose={vi.fn()} menuRef={{ current: null }}
+          mailboxes={[ownArchive, roFolder]} selectedMailbox="shared:inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-tag')).not.toBeInTheDocument();
+    unmount();
+
+    // Read-only own account where mailboxes omit accountId.
+    const roOwnClient = {
+      getAccountId: () => 'acc-ro',
+      getSieveAccountId: () => null,
+      getAccountInfo: (id: string) => (id === 'acc-ro' ? { name: 'RO', isPersonal: true, isReadOnly: true, accountCapabilities: {} } : null),
+    } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: roOwnClient, activeAccountId: 'login-a' } as never);
+    const ownFolders = [
+      { id: 'inbox', name: 'Inbox', role: 'inbox', myRights: { mayAddItems: true, mayRemoveItems: true, maySetKeywords: true } },
+      { id: 'archive', name: 'Archive', role: 'archive', myRights: { mayAddItems: true, mayRemoveItems: true, maySetKeywords: true } },
+    ] as unknown as Mailbox[];
+    const ownMsg = mail(2, 'Own', { mailboxIds: { inbox: true } });
+
+    render(
+      <>
+        <ConversationMessageMenu
+          email={ownMsg} blobSource={{ client: roOwnClient, clientAccountId: 'login-a' }}
+          mailboxes={ownFolders} selectedMailbox="inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+        <EmailContextMenu
+          email={ownMsg} position={{ x: 0, y: 0 }} isOpen onClose={vi.fn()} menuRef={{ current: null }}
+          mailboxes={ownFolders} selectedMailbox="inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-tag')).not.toBeInTheDocument();
+  });
 });

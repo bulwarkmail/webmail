@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import type { Email, ThreadGroup } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import { resolveEmailBlobContext, trashIdsInView } from "@/stores/email/routing";
+import { annotateScheduledEmails } from "@/stores/email/scheduled";
 import { withoutTrashed } from "@/lib/thread-utils";
 import { messageMatcher } from "@/stores/email/row-patches";
 import type { EmailBlobContext } from "@/stores/email/types";
@@ -41,6 +42,14 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
     setActiveView('viewer');
   }, [setActiveView]);
 
+  const fetchPhoneConversation = async (thread: ThreadGroup, source: EmailBlobContext): Promise<Email[]> => {
+    const emails = await source.client!.getThreadEmails(thread.threadId, source.accountId);
+    const ref = thread.latestEmail;
+    const stamped = emails.map((e) => ({ ...e, ...sourceStamps(ref) }));
+    const annotated = annotateScheduledEmails(emailStore.getState, stamped, emailStore.getState().scheduledSubmissionByEmailId);
+    return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()));
+  };
+
   // Opens a list row's conversation, read through its own login (never an
   // unrelated one), its messages stamped as the row is.
   const openPhoneConversation = async (thread: ThreadGroup, client: IJMAPClient | null) => {
@@ -55,18 +64,32 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
     setIsLoadingConversation(true);
 
     try {
-      const emails = await source.client.getThreadEmails(thread.threadId, source.accountId);
+      const shown = await fetchPhoneConversation(thread, source);
       if (openSeq !== conversationOpenSeqRef.current) return;
-      // Preserve UI identity stamps; direct-folder messages stay unstamped.
-      const ref = thread.latestEmail;
-      const shown = withoutTrashed(emails, emails.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()));
-      setConversationEmails(shown.map(e => ({ ...e, ...sourceStamps(ref) })));
+      setConversationEmails(shown);
     } catch (error) {
       if (openSeq !== conversationOpenSeqRef.current) return;
       console.error('Failed to fetch thread emails:', error);
       setConversationEmails(thread.emails);
     } finally {
       if (openSeq === conversationOpenSeqRef.current) setIsLoadingConversation(false);
+    }
+  };
+
+  const reloadPhoneConversation = async (thread: ThreadGroup, source: EmailBlobContext, openSeq: number) => {
+    if (!source.client || openSeq !== conversationOpenSeqRef.current) return;
+    try {
+      const shown = await fetchPhoneConversation(thread, source);
+      if (openSeq !== conversationOpenSeqRef.current) return;
+      setConversationEmails(shown);
+      const latest = shown.find((e) => e.id === thread.latestEmail.id) ?? shown.at(-1);
+      if (latest) {
+        setConversationThread((prev) => prev && prev.threadKey === thread.threadKey
+          ? { ...prev, latestEmail: latest, emails: shown }
+          : prev);
+      }
+    } catch (error) {
+      console.error('Failed to reload thread emails:', error);
     }
   };
 
@@ -79,6 +102,6 @@ export function usePhoneConversation(setActiveView: (view: 'list' | 'viewer') =>
 
   return {
     patchPhoneConversation, conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation,
-    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
+    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation, reloadPhoneConversation,
   };
 }

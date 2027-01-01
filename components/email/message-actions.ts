@@ -143,6 +143,8 @@ export interface MessageActionOptions {
   currentMailboxRole?: string;
   /** Folders to move to exist and the host can move. */
   canMove?: boolean;
+  /** Folder and account rights allow changing tags on this message. */
+  canTag?: boolean;
   /** Without canMove: Move shows, not offered, with this as the reason (moveFoldersFor). */
   moveUnavailableHint?: string;
   /** The message is also in another folder and the list shows one folder. */
@@ -397,7 +399,9 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
       : [];
     const star = item("star", Star, isStarred ? t("unstar") : t("star"), o.onToggleStar, { testId: isStarred ? "ctx-unstar" : "ctx-star" });
     const pin = o.onTogglePinned ? [item("pin", isPinned ? PinOff : Pin, isPinned ? t("unpin") : t("pin"), o.onTogglePinned)] : [];
-    const tag: MessageActionEntry = { kind: "submenu", key: "tag", icon: Tag, label: t("tag"), testId: "ctx-tag" };
+    const tag: MessageActionEntry[] = o.canTag === false
+      ? []
+      : [{ kind: "submenu", key: "tag", icon: Tag, label: t("tag"), testId: "ctx-tag" }];
     const spamHandler = inJunk ? o.onUndoSpam : o.onMarkAsSpam;
     const spam = spamApplicable
       ? [SEPARATOR, item("spam", inJunk ? ShieldCheck : ShieldAlert, inJunk ? t("not_spam") : t("mark_as_spam"), spamHandler, {
@@ -438,14 +442,14 @@ export function useMessageActionList(o: MessageActionOptions): MessageActionEntr
     list = mountainView
       ? [
           ...draft, ...replies, ...restore, ...archive, del, ...delConversation, read, SEPARATOR,
-          ...move, tag, ...rules, ...copy, SEPARATOR,
+          ...move, ...tag, ...rules, ...copy, SEPARATOR,
           star, ...pin, ...spam, ...reportPhishing, ...find, SEPARATOR,
           ...createEvent, ...template, ...links, SEPARATOR, ...views, SEPARATOR, ...openWindow, ...file,
         ]
       : [
           ...draft, ...replies, ...restore, ...archive, del, ...delConversation, SEPARATOR,
           ...move, ...copy, ...rules, SEPARATOR,
-          read, star, ...pin, tag, SEPARATOR,
+          read, star, ...pin, ...tag, SEPARATOR,
           ...spam, ...reportPhishing, ...find, SEPARATOR,
           ...openWindow, ...createEvent, ...template, ...links, SEPARATOR,
           ...views, SEPARATOR,

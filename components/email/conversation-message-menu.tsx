@@ -11,7 +11,7 @@ import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { useEmailTagScope } from "@/hooks/use-account-tags";
 import { useEmailExport } from "@/hooks/use-message-file-actions";
 import { getEmailTagIds } from "@/lib/thread-utils";
-import { resolveMoveOwnerAccountId } from "@/lib/move-targets";
+import { messageFolderRights, resolveMoveOwnerAccountId } from "@/lib/move-targets";
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -88,18 +88,19 @@ export function ConversationMessageMenu({
   // This message's own account, so a conversation that spans accounts moves and
   // tags the one behind the ⋮ rather than the one the conversation was opened on.
   const ownerAccountId = resolveMoveOwnerAccountId(email, mailboxes, selectedMailbox);
+  const rights = messageFolderRights(email, mailboxes, ownerAccountId, source.client, selectedMailbox);
   const moveEmails = useMemo(() => [email], [email]);
   const moveModel = useMoveMenu(mailboxes, {
-    currentMailboxId: email.mailboxIds?.[selectedMailbox ?? ""] ? selectedMailbox : null,
+    currentMailboxId: rights.currentMailboxId,
     ownerAccountId,
     emails: moveEmails,
     heading: moveHeading,
   });
-  const canMove = !!onMoveToMailbox && !moveMenuIsEmpty(moveModel);
+  const canMove = !!onMoveToMailbox && rights.canMoveFrom && !moveMenuIsEmpty(moveModel);
   const chooseMoveFolder = useChooseMoveFolder();
   const tagScope = useEmailTagScope(email);
   const tagIds = useMemo(() => getEmailTagIds(email.keywords), [email.keywords]);
-  const canTag = !!onSetTag;
+  const canTag = !!onSetTag && rights.canTag;
   if (!onPrint && !canViewSource && !onDelete && !canMove && !canTag && !renderExtraActions && !onToggleDetails) return null;
   return (
     <>
@@ -165,7 +166,14 @@ export function ConversationMessageMenu({
                   ? () => {
                     const anchorRect = pointAnchorRect(menu.contextMenu.position.x, menu.contextMenu.position.y);
                     menu.closeContextMenu();
-                    chooseMoveFolder({ emails: moveEmails, onMove: onMoveToMailbox!, anchorRect, mailboxes, selectedMailbox, heading: moveHeading });
+                    chooseMoveFolder({
+                      emails: moveEmails,
+                      onMove: onMoveToMailbox!,
+                      anchorRect,
+                      mailboxes,
+                      selectedMailbox: rights.currentMailboxId ?? undefined,
+                      heading: moveHeading,
+                    });
                   }
                   : undefined}
               />
@@ -185,6 +193,7 @@ export function ConversationMessageMenu({
             icon={Trash2}
             label={t("delete")}
             testId="conversation-message-delete"
+            disabled={!canChangeMail}
             destructive
             onClick={() => { menu.closeContextMenu(); onDelete(); }}
           />

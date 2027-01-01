@@ -48,3 +48,29 @@ export function resolveMoveOwnerAccountId(
   if (container?.accountId) return container.accountId;
   return mailboxes.find((m) => m.id === selectedMailboxId)?.accountId;
 }
+
+/**
+ * Folder-level write rights for one message, shared by the list's context menu
+ * and a conversation message's menu: Move needs `mayRemoveItems`, Tag needs
+ * `maySetKeywords`, and a read-only account allows neither.
+ */
+export function messageFolderRights(
+  email: Pick<Email, "mailboxIds" | "sourceAccountId">,
+  mailboxes: Mailbox[],
+  ownerAccountId: string | undefined,
+  client: { getAccountId?: () => string | undefined; getAccountInfo?: (accountId: string) => { isReadOnly?: boolean } | null } | null | undefined,
+  selectedMailbox?: string,
+): { canMoveFrom: boolean; canTag: boolean; currentMailboxId: string | null } {
+  const accountId = ownerAccountId ?? client?.getAccountId?.();
+  const readOnly = !!accountId && client?.getAccountInfo?.(accountId)?.isReadOnly === true;
+  const inFolders = mailboxes.filter((m) =>
+    emailInMailbox(email, m)
+    || (!!ownerAccountId && m.accountId === ownerAccountId && !!m.originalId && !!email.mailboxIds?.[m.originalId]),
+  );
+  const current = selectedMailbox ? mailboxes.find((m) => m.id === selectedMailbox) : undefined;
+  return {
+    canMoveFrom: !readOnly && inFolders.every((m) => m.myRights?.mayRemoveItems !== false),
+    canTag: !readOnly && inFolders.every((m) => m.myRights?.maySetKeywords !== false),
+    currentMailboxId: current && inFolders.includes(current) ? selectedMailbox! : null,
+  };
+}
