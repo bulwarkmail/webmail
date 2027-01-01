@@ -2158,6 +2158,9 @@ export class CalendarSteps {
     if (!result) {
       throw new Error("Failed to delete calendar object");
     }
+    if (!Array.isArray(result.destroyed) || !result.destroyed.includes(id)) {
+      throw new Error("Failed to delete calendar object - destroy not confirmed");
+    }
   }
   // JMAP has no cross-account CalendarEvent move: read fresh, create in the
   // destination account, verify, then destroy the original.

@@ -15,6 +15,7 @@ import {
   compareMovedCalendarObject,
   hasCustomTimeZone,
   hasEventGuests,
+  isDefiniteNonWrite,
   moveCalendarObjectAcrossAccounts,
 } from '@/lib/jmap/calendar-move';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
@@ -43,6 +44,12 @@ class FakeMoveServer {
   throwOnDestroy: Error | null = null;
   httpStatusOnCreate: number | null = null;
   httpStatusOnDestroy: number | null = null;
+  rawResponseOnCreate: (() => Response) | null = null;
+  rawResponseOnCreateAfterWrite: (() => Response) | null = null;
+  rawResponseOnDestroy: (() => Response) | null = null;
+  rawResponseOnDestroyAfterWrite: (() => Response) | null = null;
+  rawResponseOnRollback: (() => Response) | null = null;
+  rawResponseOnRollbackAfterWrite: (() => Response) | null = null;
   refuseCreatePrivacy = false;
   refuseDestroy = false;
   refuseRollback = false;
@@ -230,6 +237,11 @@ class FakeMoveServer {
             this.throwOnCreate = null;
             throw err;
           }
+          if (this.rawResponseOnCreate) {
+            const make = this.rawResponseOnCreate;
+            this.rawResponseOnCreate = null;
+            return make();
+          }
           if (this.httpStatusOnCreate != null) {
             const status = this.httpStatusOnCreate;
             this.httpStatusOnCreate = null;
@@ -262,6 +274,11 @@ class FakeMoveServer {
           if (this.serverGoesDownAfterCreate) {
             this.offline = true;
           }
+          if (this.rawResponseOnCreateAfterWrite) {
+            const make = this.rawResponseOnCreateAfterWrite;
+            this.rawResponseOnCreateAfterWrite = null;
+            return make();
+          }
           if (this.dropCreateResponseAfterWrite) {
             this.dropCreateResponseAfterWrite = false;
             throw new TypeError('Failed to fetch');
@@ -273,6 +290,11 @@ class FakeMoveServer {
           const ids = args.destroy as string[];
           const isRollbackCall = ids.some((id) => id.startsWith('new-'));
           if (isRollbackCall) {
+            if (this.rawResponseOnRollback) {
+              const make = this.rawResponseOnRollback;
+              this.rawResponseOnRollback = null;
+              return make();
+            }
             if (this.refuseRollback) {
               methodResponses.push(['CalendarEvent/set', {
                 accountId: accId,
@@ -282,6 +304,11 @@ class FakeMoveServer {
             }
             for (const id of ids) map.delete(id);
             const newState = this.bumpState(accId);
+            if (this.rawResponseOnRollbackAfterWrite) {
+              const make = this.rawResponseOnRollbackAfterWrite;
+              this.rawResponseOnRollbackAfterWrite = null;
+              return make();
+            }
             if (this.dropRollbackResponseAfterWrite) {
               this.dropRollbackResponseAfterWrite = false;
               throw new TypeError('Failed to fetch');
@@ -298,6 +325,11 @@ class FakeMoveServer {
             const err = this.throwOnDestroy;
             this.throwOnDestroy = null;
             throw err;
+          }
+          if (this.rawResponseOnDestroy) {
+            const make = this.rawResponseOnDestroy;
+            this.rawResponseOnDestroy = null;
+            return make();
           }
           if (this.httpStatusOnDestroy != null) {
             const status = this.httpStatusOnDestroy;
@@ -331,6 +363,11 @@ class FakeMoveServer {
             else notDestroyed[id] = { type: 'notFound', description: 'Already gone' };
           }
           const newState = destroyed.length > 0 ? this.bumpState(accId) : this.stateOf(accId);
+          if (this.rawResponseOnDestroyAfterWrite) {
+            const make = this.rawResponseOnDestroyAfterWrite;
+            this.rawResponseOnDestroyAfterWrite = null;
+            return make();
+          }
           if (this.dropDestroyResponseAfterWrite && !this.destroyedOnce) {
             this.destroyedOnce = true;
             if (this.serverGoesDownAfterDestroyAttempt) this.offline = true;
@@ -357,7 +394,7 @@ function makeRichEvent(): Record<string, unknown> {
     '@type': 'Event',
     uid: 'uid-rich-1',
     calendarIds: { 'cal-a': true },
-    title: 'Quarterly review',
+    title: 'Quarterly planning',
     description: 'Bring all metrics',
     descriptionContentType: 'text/plain',
     start: '2026-11-10T09:00:00',
@@ -381,7 +418,7 @@ function makeRichEvent(): Record<string, unknown> {
     },
     recurrenceRule: { '@type': 'RecurrenceRule', frequency: 'weekly', count: 5 },
     recurrenceOverrides: {
-      '2026-11-17T09:00:00': { title: 'Quarterly review (moved)', start: '2026-11-17T11:00:00' },
+      '2026-11-17T09:00:00': { title: 'Quarterly planning (moved)', start: '2026-11-17T11:00:00' },
       '2026-11-24T09:00:00': { excluded: true },
     },
     iCalendar: {
@@ -634,7 +671,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.create)).toHaveLength(1);
   });
 
-  it('leaves original untouched and reports create_uncertain (never offline) when create gets no answer and nothing is found (Decision C, Item 2)', async () => {
+  it('leaves original untouched and reports create_uncertain (never offline) when create gets no answer and nothing is found', async () => {
     serverA.seed('acct-a', simple);
     serverB.dropCreateResponseBeforeWrite = true;
 
@@ -667,7 +704,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
   });
 
-  it('never deletes somebody else\'s event sharing the uid during lost-response create recovery (Decision C, Item 3)', async () => {
+  it('never deletes somebody else\'s event sharing the uid during lost-response create recovery', async () => {
     serverA.seed('acct-a', simple);
     serverB.dropCreateResponseBeforeWrite = true;
     serverB.onBeforeCreateDrop = () => {
@@ -762,7 +799,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
   });
 
-  it('repeats destroy on lost response instead of rolling back destination copy (Decision B, Item 2)', async () => {
+  it('repeats destroy on lost response instead of rolling back destination copy', async () => {
     serverA.seed('acct-a', simple);
     // First destroy drops before write; second destroy succeeds cleanly.
     serverA.dropDestroyResponseBeforeWrite = true;
@@ -781,7 +818,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
   });
 
-  it('never rolls back destination copy when destroy times out repeatedly; reports delete_uncertain (Decision B, Item 2)', async () => {
+  it('never rolls back destination copy when destroy times out repeatedly; reports delete_uncertain', async () => {
     serverA.seed('acct-a', simple);
     serverA.dropDestroyResponsesCount = 10;
 
@@ -811,7 +848,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
   });
 
-  it('retries destroy with updated ifInState when another object in the account changed (Decision B, Item 1)', async () => {
+  it('retries destroy with updated ifInState when another object in the account changed', async () => {
     serverA.seed('acct-a', simple);
     let bumped = false;
     serverA.onBeforeDestroy = () => {
@@ -837,7 +874,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(destroyCalls[1].args.ifInState).not.toBe(destroyCalls[0].args.ifInState);
   });
 
-  it('rolls back and starts over once when original is edited between read and destroy, then moves updated version (Decision B, Item 1)', async () => {
+  it('rolls back and starts over once when original is edited between read and destroy, then moves updated version', async () => {
     serverA.seed('acct-a', simple);
     let editedOnce = false;
     serverB.mutateOnCreate = () => {
@@ -860,7 +897,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')[0].title).toBe('Edited concurrently');
   });
 
-  it('rolls back and reports changed_elsewhere if original is edited again on the retry (Decision B, Item 1)', async () => {
+  it('rolls back and reports changed_elsewhere if original is edited again on the retry', async () => {
     serverA.seed('acct-a', simple);
     let editCount = 0;
     serverB.mutateOnCreate = () => {
@@ -880,14 +917,16 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')).toHaveLength(0);
   });
 
-  it('treats 401/403/429/4xx/500 and RequestNotSentError as clear refusals, never lost responses (Decision C, Item 15)', async () => {
+  it('treats 4xx, auth/rate-limit errors, and RequestNotSentError as clear refusals, never lost responses', async () => {
     const clearErrors: Array<{ label: string; setup: (s: FakeMoveServer) => void; expectName?: string }> = [
       { label: 'CredentialsRefusedError', setup: (s) => { s.throwOnCreate = new CredentialsRefusedError(); }, expectName: 'CredentialsRefusedError' },
       { label: 'AccountUnavailableError', setup: (s) => { s.throwOnCreate = new AccountUnavailableError(); }, expectName: 'AccountUnavailableError' },
       { label: 'RateLimitError', setup: (s) => { s.throwOnCreate = new RateLimitError(5000); }, expectName: 'RateLimitError' },
       { label: 'RequestNotSentError', setup: (s) => { s.throwOnCreate = new RequestNotSentError(1000); }, expectName: 'RequestNotSentError' },
+      { label: 'HTTP 400', setup: (s) => { s.httpStatusOnCreate = 400; } },
+      { label: 'HTTP 403', setup: (s) => { s.httpStatusOnCreate = 403; } },
+      { label: 'HTTP 404', setup: (s) => { s.httpStatusOnCreate = 404; } },
       { label: 'HTTP 413', setup: (s) => { s.httpStatusOnCreate = 413; } },
-      { label: 'HTTP 500', setup: (s) => { s.httpStatusOnCreate = 500; } },
     ];
 
     for (const { setup, expectName } of clearErrors) {
@@ -909,25 +948,151 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
       expect(caught).toBeInstanceOf(Error);
       expect(caught).not.toBeInstanceOf(CalendarMoveError);
       if (expectName) expect((caught as Error).name).toBe(expectName);
-      // Must NOT run UID recovery after a clear server refusal.
+      // Must NOT run UID recovery after a clear refusal.
       expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/query' && (c.args.filter as Record<string, unknown>)?.inCalendar)).toHaveLength(0);
     }
 
-    // And on destroy: RequestNotSentError / HTTP 500 rolls back copy as delete_refused.
-    serverA.accounts.get('acct-a')!.clear();
-    serverB.accounts.get('acct-b')!.clear();
-    serverA.seed('acct-a', simple);
-    serverA.throwOnDestroy = new RequestNotSentError(1000);
-    await expect(moveCalendarObjectAcrossAccounts(
-      { client: clientA, accountId: 'acct-a', id: 'orig-1' },
-      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'] },
-    )).rejects.toMatchObject({ code: 'delete_refused' });
-    expect(serverA.allEvents('acct-a')).toHaveLength(1);
-    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+    // On destroy: a clear refusal (RequestNotSentError / HTTP 403) rolls back copy as delete_refused.
+    for (const setup of [
+      () => { serverA.throwOnDestroy = new RequestNotSentError(1000); },
+      () => { serverA.httpStatusOnDestroy = 403; },
+    ]) {
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverA.seed('acct-a', simple);
+      setup();
+      await expect(moveCalendarObjectAcrossAccounts(
+        { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+        { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+        { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0] },
+      )).rejects.toMatchObject({ code: 'delete_refused' });
+      expect(serverA.allEvents('acct-a')).toHaveLength(1);
+      expect(serverB.allEvents('acct-b')).toHaveLength(0);
+    }
   });
 
-  it('refuses private/secret event when shared calendar rejects privacy with private_in_shared (Decision D, Item 12)', async () => {
+  it('never replays a write by itself in JMAPClient and treats every 5xx and non-JMAP response as no answer on create, destroy, and rollback', async () => {
+    const noAnswerCases: Array<{ name: string; makeResponse: () => Response }> = [
+      { name: 'HTTP 500', makeResponse: () => new Response('Internal Server Error', { status: 500 }) },
+      { name: 'HTTP 502', makeResponse: () => new Response('Bad Gateway', { status: 502 }) },
+      { name: 'HTTP 503', makeResponse: () => new Response('Service Unavailable', { status: 503 }) },
+      { name: 'HTTP 504', makeResponse: () => new Response('Gateway Timeout', { status: 504 }) },
+      { name: 'HTML page with 200', makeResponse: () => new Response('<!doctype html><html><body>Maintenance</body></html>', { status: 200, headers: { 'Content-Type': 'text/html' } }) },
+      { name: 'truncated JSON with 200', makeResponse: () => new Response('{"methodResponses":[["CalendarEvent/set",{"accountId":', { status: 200, headers: { 'Content-Type': 'application/json' } }) },
+      { name: 'empty 200', makeResponse: () => new Response('', { status: 200 }) },
+      { name: 'non-JMAP JSON object with 200', makeResponse: () => new Response('{"ok":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }) },
+      { name: 'half CalendarEvent/set answer with neither created/destroyed nor error', makeResponse: () => new Response(JSON.stringify({ methodResponses: [['CalendarEvent/set', { accountId: 'acct-a' }, '0']] }), { status: 200, headers: { 'Content-Type': 'application/json' } }) },
+    ];
+
+    // 1. Direct JMAPClient calls never replay a CalendarEvent/set write on their own, and every case has isDefiniteNonWrite === false.
+    for (const { name, makeResponse } of noAnswerCases) {
+      serverB.calls.length = 0;
+      serverB.rawResponseOnCreate = makeResponse;
+      let createErr: unknown;
+      try {
+        await clientB.createCalendarObjectRaw({ '@type': 'Event', uid: 'u-direct', title: 'Direct', calendarIds: { 'cal-b': true } }, 'acct-b');
+      } catch (e) { createErr = e; }
+      expect(createErr, `create ${name}`).toBeInstanceOf(Error);
+      expect(isDefiniteNonWrite(createErr), `isDefiniteNonWrite(create ${name})`).toBe(false);
+      expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set'), `single create attempt for ${name}`).toHaveLength(1);
+
+      serverA.calls.length = 0;
+      serverA.rawResponseOnDestroy = makeResponse;
+      let destroyErr: unknown;
+      try {
+        await clientA.destroyCalendarObjectRaw('orig-1', 'acct-a');
+      } catch (e) { destroyErr = e; }
+      expect(destroyErr, `destroy ${name}`).toBeInstanceOf(Error);
+      expect(isDefiniteNonWrite(destroyErr), `isDefiniteNonWrite(destroy ${name})`).toBe(false);
+      expect(serverA.calls.filter((c) => c.method === 'CalendarEvent/set'), `single destroy attempt for ${name}`).toHaveLength(1);
+    }
+
+    // 2. End-to-end create: every 5xx / non-JMAP answer enters UID+calendar recovery (reports create_uncertain if not written; recovers if written).
+    for (const { name, makeResponse } of noAnswerCases) {
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverB.calls.length = 0;
+      serverA.seed('acct-a', simple);
+      serverB.rawResponseOnCreate = makeResponse;
+
+      await expect(moveCalendarObjectAcrossAccounts(
+        { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+        { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+        { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
+      ), `create-not-written ${name}`).rejects.toMatchObject({ code: 'create_uncertain' });
+      expect(serverA.allEvents('acct-a'), `original kept for ${name}`).toHaveLength(1);
+      expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set'), `create never retried for ${name}`).toHaveLength(1);
+
+      // Same fault AFTER the server already wrote the event: recovers cleanly by uid + inCalendar.
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverA.seed('acct-a', simple);
+      serverB.rawResponseOnCreateAfterWrite = makeResponse;
+
+      const recovered = await moveCalendarObjectAcrossAccounts(
+        { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+        { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+        { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
+      );
+      expect(recovered.recoveredByUid, `recovered create ${name}`).toBe(true);
+      expect(serverA.allEvents('acct-a')).toHaveLength(0);
+      expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    }
+
+    // 3. End-to-end destroy: every 5xx / non-JMAP answer keeps destination copy and repeats destroy instead of rolling back.
+    for (const { name, makeResponse } of noAnswerCases) {
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverB.calls.length = 0;
+      serverA.seed('acct-a', simple);
+      serverA.rawResponseOnDestroyAfterWrite = makeResponse;
+
+      const moved = await moveCalendarObjectAcrossAccounts(
+        { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+        { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+        { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0] },
+      );
+      expect(moved.recoveredByUid, `destroy after write ${name}`).toBe(true);
+      expect(serverA.allEvents('acct-a')).toHaveLength(0);
+      expect(serverB.allEvents('acct-b')).toHaveLength(1);
+      // Destination copy was NEVER rolled back!
+      expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy), `no rollback for ${name}`).toHaveLength(0);
+    }
+
+    // 4. End-to-end rollback: 5xx / non-JMAP answer on rollback checks by uid+inCalendar and retries instead of treating it as refused.
+    for (const { name, makeResponse } of noAnswerCases) {
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverA.seed('acct-a', simple);
+      serverA.refuseDestroy = true;
+      serverB.rawResponseOnRollback = makeResponse;
+
+      await expect(moveCalendarObjectAcrossAccounts(
+        { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+        { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+        { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0] },
+      ), `rollback retry ${name}`).rejects.toMatchObject({ code: 'delete_refused' });
+      expect(serverA.allEvents('acct-a')).toHaveLength(1);
+      expect(serverB.allEvents('acct-b')).toHaveLength(0);
+
+      // Rollback response lost AFTER destination deleted the copy: recognizes it is gone right away.
+      serverA.accounts.get('acct-a')!.clear();
+      serverB.accounts.get('acct-b')!.clear();
+      serverA.seed('acct-a', simple);
+      serverB.rawResponseOnRollbackAfterWrite = makeResponse;
+
+      await expect(moveCalendarObjectAcrossAccounts(
+        { client: clientA, accountId: 'acct-a', id: 'orig-1' },
+        { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+        { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0] },
+      ), `rollback after write ${name}`).rejects.toMatchObject({ code: 'delete_refused' });
+      expect(serverA.allEvents('acct-a')).toHaveLength(1);
+      expect(serverB.allEvents('acct-b')).toHaveLength(0);
+    }
+    serverA.refuseDestroy = false;
+  });
+
+  it('refuses private or secret event when a shared calendar rejects privacy with private_in_shared', async () => {
     serverA.seed('acct-a', { ...simple, privacy: 'private' });
     serverB.refuseCreatePrivacy = true;
 
@@ -941,7 +1106,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')).toHaveLength(0);
   });
 
-  it('refuses events with custom non-IANA VTIMEZONE rules before writing (Decision D, Item 5)', async () => {
+  it('refuses events with custom non-IANA VTIMEZONE rules before writing', async () => {
     const customTzEvent = {
       ...simple,
       timeZone: null,
@@ -965,7 +1130,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
   });
 
-  it('refuses guests stored under participants/<id> JSON Pointer keys in recurrenceOverrides, while allowing lone owner (Decision D, Item 9)', async () => {
+  it('refuses guests stored under participants/<id> JSON Pointer keys in recurrenceOverrides, while allowing lone owner', async () => {
     const overrideGuest = {
       ...simple,
       recurrenceOverrides: {
@@ -995,7 +1160,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(hasEventGuests(loneOwnerOverride)).toBe(false);
   });
 
-  it('transfers and verifies per-occurrence attachments under links/<id> JSON Pointer keys (Decision D, Item 10)', async () => {
+  it('transfers and verifies per-occurrence attachments under links/<id> JSON Pointer keys', async () => {
     const seriesWithOverrideBlob = {
       ...simple,
       recurrenceRule: { '@type': 'RecurrenceRule', frequency: 'weekly', count: 3 },
@@ -1030,7 +1195,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverA.allEvents('acct-a')).toHaveLength(0);
   });
 
-  it('accepts harmless UTC vs Etc/UTC and task progress spelling differences (Decision D, Item 11)', async () => {
+  it('accepts harmless UTC vs Etc/UTC and task progress spelling differences', async () => {
     serverA.seed('acct-a', { ...simple, timeZone: 'UTC' });
     serverB.mutateOnCreate = (obj) => { obj.timeZone = 'Etc/UTC'; };
 
@@ -1055,7 +1220,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     )).toEqual([]);
   });
 
-  it('preserves default reminders when destination calendar has none, and keeps useDefaultAlerts when it does (Decision E)', () => {
+  it('preserves default reminders when destination calendar has none, and keeps useDefaultAlerts when it does', () => {
     const srcWithDefaults = {
       defaultAlertsWithTime: { d1: { '@type': 'Alert' as const, trigger: { '@type': 'OffsetTrigger' as const, offset: '-PT15M', relativeTo: 'start' as const }, action: 'display' as const, acknowledged: null, relatedTo: null } },
       defaultAlertsWithoutTime: null,
@@ -1101,7 +1266,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
 });
 
 describe('compareMovedCalendarObject', () => {
-  it('flags missing attachments, alerts, recurrenceOverrides, X-properties, and all Item 13 fields', () => {
+  it('flags missing attachments, alerts, recurrenceOverrides, iCalendar properties and components, relations, and metadata', () => {
     const expected: Record<string, unknown> = {
       ...makeRichEvent(),
       descriptionContentType: 'text/html',

@@ -130,11 +130,13 @@ export function isServerRefusal(error: unknown): boolean {
 
 /**
  * Whether an error proves that the server definitely did NOT execute this write:
- * - JMAP method error or SetError (`isServerRefusal`)
+ * - JMAP method error or SetError returned by the JMAP server (`isServerRefusal`)
  * - Client-side pre-flight refusal (`RequestNotSentError`, `OfflineUnavailableError`)
- * - Auth / account / rate-limit errors (401/403/429)
- * - HTTP 4xx or server-originated 5xx response (excluding 502/504 gateway drops
- *   where a proxy may have forwarded the request before losing the upstream)
+ * - Auth, account, or rate-limit refusal (`CredentialsRefusedError`, `AccountUnavailableError`, `RateLimitError`)
+ * - HTTP 4xx response (400, 401, 403, 404, 413, 429, etc.)
+ *
+ * Every 5xx (500, 502, 503, 504, ...), broken line, timeout, and non-JMAP
+ * answer (HTML page, half answer, empty 200) is treated as "no answer".
  */
 export function isDefiniteNonWrite(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -159,7 +161,7 @@ export function isDefiniteNonWrite(error: unknown): boolean {
     return true;
   }
   const status = (error as { httpStatus?: unknown }).httpStatus;
-  if (typeof status === 'number' && status >= 400 && status < 600 && status !== 502 && status !== 504) {
+  if (typeof status === 'number' && status >= 400 && status < 500) {
     return true;
   }
   return false;
@@ -754,7 +756,7 @@ export function buildMovedPayload(
 
   patched.calendarIds = { [destCalendarId]: true };
 
-  // Decision E: an event using its calendar's default reminders keeps doing so
+  // An event using its calendar's default reminders keeps doing so
   // when the new calendar has defaults; when the new calendar has none, it
   // carries the old calendar's defaults over as its own explicit reminders.
   if (patched.useDefaultAlerts === true && options.destCalendar) {
@@ -1314,25 +1316,33 @@ function sleep(ms: number): Promise<void> {
 /**
  * Best-effort rollback of a copy proven to be created by us in the destination
  * account. Returns `true` only when the destination copy is confirmed gone.
+ * Treats 5xx, broken lines, timeouts, and non-JMAP answers as "no answer":
+ * checks by `uid` and destination calendar and retries idempotently instead of
+ * assuming the rollback was refused.
  */
 async function rollbackDestination(
   dest: MoveCalendarObjectDestination,
   createdId: string,
   uid: string,
+  retryDelaysMs: readonly number[] = DEFAULT_DESTROY_RETRY_DELAYS_MS,
 ): Promise<boolean> {
-  try {
-    await dest.client.destroyCalendarObjectRaw(createdId, dest.accountId);
-    return true;
-  } catch (error) {
-    if (jmapErrorType(error) === 'notFound') return true;
-    if (isDefiniteNonWrite(error)) return false;
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+    if (attempt > 0) await sleep(retryDelaysMs[attempt - 1]);
     try {
-      const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId, { inCalendar: dest.calendarId });
-      return !ids.includes(createdId);
-    } catch {
-      return false;
+      await dest.client.destroyCalendarObjectRaw(createdId, dest.accountId);
+      return true;
+    } catch (error) {
+      if (jmapErrorType(error) === 'notFound') return true;
+      if (isDefiniteNonWrite(error)) return false;
+      try {
+        const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId, { inCalendar: dest.calendarId });
+        if (!ids.includes(createdId)) return true;
+      } catch {
+        // Still unanswered: try again after pause if attempts remain.
+      }
     }
   }
+  return false;
 }
 
 /**
@@ -1480,9 +1490,9 @@ export async function moveCalendarObjectAcrossAccounts(
         }
         throw error;
       }
-      // Decision C: lost answer (timeout / broken line) — ask by uid AND destination
-      // calendar with retries, accepting ONLY an object equal to what we sent.
-      // Never delete anything not proven ours; never report "no connection".
+      // Unanswered create (timeout, broken line, 5xx, or non-JMAP response):
+      // ask by uid and destination calendar with pauses, accepting only an
+      // object equal to what we sent. Never delete anything not proven ours.
       const recovered = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, createDelays);
       if (!recovered) {
         throw new CalendarMoveError('create_uncertain', { kind, cause: error });
@@ -1499,7 +1509,7 @@ export async function moveCalendarObjectAcrossAccounts(
       try {
         got = await dest.client.getCalendarObjectFull(createdId, dest.accountId);
       } catch (error) {
-        const rolledBack = await rollbackDestination(dest, createdId, uid);
+        const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
         if (!rolledBack) {
           throw new CalendarMoveError('both_exist', { kind, cause: error });
         }
@@ -1507,22 +1517,22 @@ export async function moveCalendarObjectAcrossAccounts(
         throw new CalendarMoveError('verification_failed', { kind, missing: ['readback'], cause: error });
       }
       if (!got) {
-        const rolledBack = await rollbackDestination(dest, createdId, uid);
+        const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
         if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
         throw new CalendarMoveError('verification_failed', { kind, missing: ['readback'] });
       }
       readBack = got.object;
       const missing = compareMovedCalendarObject(outgoingPayload, readBack, kind);
       if (missing.length > 0) {
-        const rolledBack = await rollbackDestination(dest, createdId, uid);
+        const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
         if (!rolledBack) throw new CalendarMoveError('both_exist', { kind, missing });
         throw new CalendarMoveError('verification_failed', { kind, missing });
       }
     }
 
-    // Step 4 (Decision B): Re-read original in full with its state right before
+    // Step 4: Re-read original in full with its state right before
     // destroying, guard destroy with `ifInState`, restart once if changed
-    // elsewhere, and NEVER roll back the copy once a destroy goes out without a
+    // elsewhere, and never roll back the copy once a destroy goes out without a
     // clear answer.
     let latestState = step1.state;
     let shouldRestart = false;
@@ -1543,20 +1553,20 @@ export async function moveCalendarObjectAcrossAccounts(
       preDestroyCheck = await rereadAndCheckSource();
     } catch (error) {
       // No destroy has gone out yet, so rollback is completely safe.
-      const rolledBack = await rollbackDestination(dest, createdId, uid);
+      const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
       if (!rolledBack) throw new CalendarMoveError('both_exist', { kind, cause: error });
       if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { kind, cause: error });
       throw new CalendarMoveError('delete_refused', { kind, cause: error });
     }
 
     if (preDestroyCheck === 'gone') {
-      const rolledBack = await rollbackDestination(dest, createdId, uid);
+      const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
       if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
       throw new CalendarMoveError('not_found', { kind });
     }
 
     if (preDestroyCheck === 'changed') {
-      const rolledBack = await rollbackDestination(dest, createdId, uid);
+      const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
       if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
       if (restartAttempt === 0) {
         shouldRestart = true;
@@ -1595,7 +1605,7 @@ export async function moveCalendarObjectAcrossAccounts(
               // Never roll back once a destroy went out without a clear answer.
               throw new CalendarMoveError('delete_uncertain', { kind, cause: readErr });
             }
-            const rolledBack = await rollbackDestination(dest, createdId, uid);
+            const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
             throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { kind, cause: readErr });
           }
 
@@ -1604,7 +1614,7 @@ export async function moveCalendarObjectAcrossAccounts(
             if (destroySentWithoutClearAnswer) {
               return { createdId, createdObject: readBack, recoveredByUid: true };
             }
-            const rolledBack = await rollbackDestination(dest, createdId, uid);
+            const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
             if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
             throw new CalendarMoveError('not_found', { kind });
           }
@@ -1613,7 +1623,7 @@ export async function moveCalendarObjectAcrossAccounts(
             if (destroySentWithoutClearAnswer) {
               throw new CalendarMoveError('delete_uncertain', { kind });
             }
-            const rolledBack = await rollbackDestination(dest, createdId, uid);
+            const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
             if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
             if (restartAttempt === 0) {
               shouldRestart = true;
@@ -1630,22 +1640,22 @@ export async function moveCalendarObjectAcrossAccounts(
           if (destroySentWithoutClearAnswer) {
             throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
           }
-          const rolledBack = await rollbackDestination(dest, createdId, uid);
+          const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
           throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { kind, cause: error });
         }
 
-        // Clear refusal (forbidden, 401/403/429/4xx/5xx server answer, RequestNotSentError, OfflineUnavailableError):
-        // Roll back ONLY if no earlier destroy went out without a clear answer.
+        // Clear refusal (JMAP method/set error, HTTP 4xx, RequestNotSentError, OfflineUnavailableError):
+        // roll back only if no earlier destroy went out without a clear answer.
         if (isDefiniteNonWrite(error)) {
           if (destroySentWithoutClearAnswer) {
             throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
           }
-          const rolledBack = await rollbackDestination(dest, createdId, uid);
+          const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
           throw new CalendarMoveError(rolledBack ? 'delete_refused' : 'both_exist', { kind, cause: error });
         }
 
-        // Decision B: destroy went out without a clear answer (timeout / broken line).
-        // NEVER roll back the copy; repeat the destroy after pauses instead.
+        // Destroy went out without a clear answer (timeout, broken line, 5xx, or non-JMAP response).
+        // Never roll back the copy; repeat the destroy after pauses instead.
         destroySentWithoutClearAnswer = true;
         recoveredByUid = true;
         if (noAnswerAttempt < destroyDelays.length) {
