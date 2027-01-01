@@ -2368,7 +2368,10 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           if (restored) void handleEmailSelect(restored);
         });
       };
-      if (neighbour) await handleEmailSelect(neighbour);
+      if (neighbour) {
+        const switched = await handleEmailSelect(neighbour);
+        if (switched instanceof Error && (switched.message === 'composer stayed open' || switched.message === 'another folder was opened')) return;
+      }
       const moved = await handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target, onUndone);
       if (moved) {
         void reload();
