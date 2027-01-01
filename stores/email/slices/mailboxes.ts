@@ -19,7 +19,7 @@ import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
+import { invalidateUnifiedMailboxes, seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
 import { dropSourceMailboxSnapshots, isClientOnScreen, listRowSource, loginClient, loginOfChange, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
@@ -243,7 +243,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // fetch that finished while this one was in flight.
         set((state) => ({
           accountMailboxes: {
-            ...(hasOwnLogin ? dropSourceMailboxSnapshots(state.accountMailboxes, accountId) : state.accountMailboxes),
+            ...(hasOwnLogin ? dropSourceMailboxSnapshots(state.accountMailboxes, accountId, client.getAccountId()) : state.accountMailboxes),
             [accountId]: mailboxes,
             ...(clientAccountId ? { [sourceMailboxesKey(clientAccountId, accountId)]: mailboxes } : {}),
           },
@@ -393,6 +393,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         let mailboxes = get().mailboxes;
         if (mailboxes.length === 0) return { applied: false };
         let anyPatched = false;
+        const patchedAccounts: string[] = [];
 
         for (const [acct, types] of Object.entries(changed)) {
           const pushedState = types?.Mailbox;
@@ -431,13 +432,26 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
               mb.accountId === acct ? (freshById.get(jmapIdOf(mb)) ?? mb) : mb,
             );
             anyPatched = true;
+            patchedAccounts.push(acct);
           }
           states[acct] = delta.newState;
         }
 
         // What a later reading wrote has this change too.
         if (turn.overtaken()) return { applied: true };
-        setHere({ mailboxes, mailboxSyncStates: states });
+        let accountMailboxes = get().accountMailboxes;
+        if (patchedAccounts.length > 0) {
+          invalidateUnifiedMailboxes(client);
+          const activeLogin = useAuthStore.getState().activeAccountId;
+          for (const acct of patchedAccounts) {
+            accountMailboxes = dropSourceMailboxSnapshots(accountMailboxes, activeLogin, acct);
+          }
+        }
+        setHere({
+          mailboxes,
+          mailboxSyncStates: states,
+          ...(patchedAccounts.length > 0 ? { accountMailboxes } : {}),
+        });
         turn.wrote();
         return { applied: true, ...(anyPatched ? { patched: mailboxes } : {}) };
       });
@@ -464,6 +478,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           return false;
         }
         const created = await target.client.createMailbox(name, target.mailboxId, target.accountId);
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxCreate.emit({ mailboxId: created?.id ?? null, name, parentId: parentId ?? null });
         await refreshMailboxesForViewingAccount(get, set, client, viewingId);
       } catch (error) {
@@ -491,13 +506,15 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           return false;
         }
         await target.client.updateMailbox(jmapId, { name }, target.accountId);
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName: mailbox.name });
         if (loginClient(targetLoginId) !== targetClient) return true;
+        const renamedAccountId = mailbox.accountId ?? targetClient.getAccountId();
         set((s) => ({
           // It can be the active login by now.
           ...(targetLoginId === useAuthStore.getState().activeAccountId ? { mailboxes: s.mailboxes.map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)) } : {}),
           accountMailboxes: {
-            ...dropSourceMailboxSnapshots(s.accountMailboxes, targetLoginId),
+            ...dropSourceMailboxSnapshots(s.accountMailboxes, targetLoginId, renamedAccountId),
             ...(s.accountMailboxes[targetLoginId]
               ? { [targetLoginId]: s.accountMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)) }
               : {}),
@@ -543,6 +560,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           return false;
         }
         await target.client.updateMailbox(target.mailboxId, { name }, target.accountId);
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName });
         // The server succeeded even if an account switch made its view stale.
         // The epoch also rejects A -> B -> A, without rejecting folder navigation.
@@ -550,7 +568,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (viewingId) {
           set((state) => ({
             accountMailboxes: {
-              ...dropSourceMailboxSnapshots(state.accountMailboxes, viewingId),
+              ...dropSourceMailboxSnapshots(state.accountMailboxes, viewingId, ownerAccountId),
               [viewingId]: (state.accountMailboxes[viewingId] ?? []).map(mb =>
                 mb.id === mailboxId ? { ...mb, name } : mb
               ),
@@ -561,7 +579,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
             mailboxes: state.mailboxes.map(mb =>
               mb.id === mailboxId ? { ...mb, name } : mb
             ),
-            accountMailboxes: dropSourceMailboxSnapshots(state.accountMailboxes, useAuthStore.getState().activeAccountId),
+            accountMailboxes: dropSourceMailboxSnapshots(state.accountMailboxes, useAuthStore.getState().activeAccountId, ownerAccountId),
           }));
         }
       } catch (error) {
@@ -591,7 +609,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         } else {
           await target.client.deleteMailbox(target.mailboxId, target.accountId);
         }
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxDelete.emit({ mailboxId, name: deletedName });
+        const deletedAccountId = target.ownerAccountId ?? target.client.getAccountId();
         const wasOpen = get().selectedMailbox === mailboxId && get().viewingAccountId === viewingId;
         // The open folder's message and rows go with it. A tag's list isn't the folder's behind it.
         const folderGone = wasOpen && !get().selectedKeyword;
@@ -599,7 +619,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (viewingId) {
           const updatedList = (get().accountMailboxes[viewingId] ?? []).filter(mb => mb.id !== mailboxId);
           const patch: Partial<EmailStore> = {
-            accountMailboxes: { ...dropSourceMailboxSnapshots(get().accountMailboxes, viewingId), [viewingId]: updatedList },
+            accountMailboxes: { ...dropSourceMailboxSnapshots(get().accountMailboxes, viewingId, deletedAccountId), [viewingId]: updatedList },
             ...left,
           };
           if (wasOpen) {
@@ -611,7 +631,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
           const updates: Partial<EmailStore> = {
             mailboxes: newMailboxes,
-            accountMailboxes: dropSourceMailboxSnapshots(get().accountMailboxes, useAuthStore.getState().activeAccountId),
+            accountMailboxes: dropSourceMailboxSnapshots(get().accountMailboxes, useAuthStore.getState().activeAccountId, deletedAccountId),
             ...left,
           };
           if (wasOpen) {

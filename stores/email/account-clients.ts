@@ -95,7 +95,10 @@ export async function loadAccountMailboxes(
     // they always went, the shared ones beside them.
     const own = withShared ? mailboxes.filter((m) => !m.isShared) : mailboxes.slice();
     setEmailState((state) => ({
-      accountMailboxes: { ...dropSourceMailboxSnapshots(state.accountMailboxes, accountId), [accountId]: own },
+      accountMailboxes: {
+        ...dropSourceMailboxSnapshots(state.accountMailboxes, accountId, withShared ? undefined : client.getAccountId()),
+        [accountId]: own,
+      },
       ...(withShared
         ? { accountSharedMailboxes: {
             ...state.accountSharedMailboxes,

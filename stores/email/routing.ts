@@ -316,12 +316,20 @@ export function accountFolders(
     : !mailbox.isShared && accountId === ownAccountId));
 }
 
-/** Drops stale unified per-account snapshots (`login|account`) when `login`'s folder list refreshes. */
+/** Drops stale unified per-account snapshots (`login|account`) when `login`'s folders refresh or change. */
 export function dropSourceMailboxSnapshots(
   accountMailboxes: Record<string, Mailbox[]>,
   login: string | null | undefined,
+  accountId?: string,
 ): Record<string, Mailbox[]> {
   if (!login) return accountMailboxes;
+  if (accountId) {
+    const key = sourceMailboxesKey(login, accountId);
+    if (!(key in accountMailboxes)) return accountMailboxes;
+    const next = { ...accountMailboxes };
+    delete next[key];
+    return next;
+  }
   const prefix = `${login}|`;
   if (!Object.keys(accountMailboxes).some((key) => key.startsWith(prefix))) return accountMailboxes;
   return Object.fromEntries(Object.entries(accountMailboxes).filter(([key]) => !key.startsWith(prefix)));
