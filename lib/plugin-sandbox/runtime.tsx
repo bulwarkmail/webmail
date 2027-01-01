@@ -1280,6 +1280,14 @@ function buildCoreApi(manifest: PluginManifest) {
       openPage: (pageId: string, path?: string) =>
         callApi('ui.openPage', [pageId, path]) as Promise<boolean>,
       /**
+       * Closes this plugin's own page tab (set with setPages) in the Tabs
+       * layout. Does nothing and resolves when the page is not open or the
+       * Tabs layout is not active. Rejects for any page this plugin did not
+       * register. Needs `ui:app-page`.
+       */
+      closePage: (pageId: string) =>
+        callApi('ui.closePage', [pageId]) as Promise<void>,
+      /**
        * Moves this tab to a view of the calendar: 'month', 'week', 'day',
        * 'agenda' (needs ui:calendar-action or calendar:read) or 'tasks', the
        * task view (needs ui:tasks or tasks:read), which a plugin offering the
