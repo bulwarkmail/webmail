@@ -15,7 +15,7 @@ import { isPartialTaskUpdateError } from "@/lib/jmap/calendars";
 import { executeTaskScopeAction, isRecurringTask, type PendingTaskScopeAction } from "@/lib/calendar-task-scope";
 import { debug } from "@/lib/debug";
 import type { RecurrenceEditScope } from "@/components/calendar/recurrence-scope-dialog";
-import { asListedTask } from "@/lib/calendar-tasks";
+import { asListedTask, taskSeriesId } from "@/lib/calendar-tasks";
 import type { useCalendarShell } from "@/components/calendar/use-calendar-shell";
 import type { useCalendarData } from "@/components/calendar/use-calendar-data";
 import type { useCalendarEditors, useCalendarOpenEditors } from "@/components/calendar/use-calendar-editors";
@@ -140,7 +140,7 @@ export function useCalendarTaskActions(
 
   const handleMoveTask = useCallback((task: CalendarTask, calendarId: string) => {
     if (!client) return;
-    taskStore.updateTask(client, task.id, { calendarIds: { [calendarId]: true } }).catch((error: unknown) => {
+    taskStore.updateTask(client, taskSeriesId(task), { calendarIds: { [calendarId]: true } }).catch((error: unknown) => {
       toast.error(describeError(error, t("notifications.task_update_error")));
     });
   }, [client, taskStore, describeError, t]);

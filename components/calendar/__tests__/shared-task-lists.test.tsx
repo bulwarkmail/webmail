@@ -14,7 +14,7 @@ import { JMAPClient } from '@/lib/jmap/client';
 import * as webdav from '@/lib/webdav/calendar-collection';
 import { TaskModal } from '../task-modal';
 import { CalendarSidebarPanel } from '../calendar-sidebar-panel';
-import { TaskListView, defaultTaskList, taskListsOf } from '../task-list-view';
+import { TaskListView, defaultTaskList, taskListsOf, useTaskMenu } from '../task-list-view';
 import { useAccountStore } from '@/stores/account-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -614,5 +614,39 @@ describe('TaskContextMenu Move to list with shared accounts', () => {
     fireEvent.click(screen.getByTestId('task-menu-move'));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Work (team@example.org)' }));
     expect(onMoveTask).toHaveBeenCalledWith(task, 'f:b');
+  });
+
+  it('passes the master series task when moving a recurring occurrence chip from the grid', () => {
+    const own = makeCal({ id: 'b', name: 'Work', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const shared = makeCal({ id: 'f:b', originalId: 'b', name: 'Team', isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const series = makeTask('series-1', 'b', { title: 'Weekly review', recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }] as never });
+    const occurrence = makeTask('series-1:2026-11-10', 'b', {
+      title: 'Weekly review',
+      seriesId: 'series-1',
+      recurrenceId: '2026-11-10',
+      recurrenceRules: series.recurrenceRules,
+    });
+    const onMoveTask = vi.fn();
+
+    function GridChipHarness() {
+      const { task: menuFor, menu } = useTaskMenu([series], {
+        onSelectTask: vi.fn(),
+        onToggleComplete: vi.fn(),
+        moveLists: [own, shared],
+        onMoveTask,
+      });
+      return (
+        <>
+          <div {...menuFor(occurrence)}>Grid chip</div>
+          {menu}
+        </>
+      );
+    }
+
+    render(<GridChipHarness />);
+    fireEvent.contextMenu(screen.getByText('Grid chip'));
+    fireEvent.click(screen.getByTestId('task-menu-move'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Team' }));
+    expect(onMoveTask).toHaveBeenCalledWith(series, 'f:b');
   });
 });

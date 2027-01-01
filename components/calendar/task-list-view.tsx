@@ -8,7 +8,7 @@ import {
   isDisplayToday,
   isDisplayTomorrow,
 } from "@/lib/timezone";
-import { filterTasksForList, taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { filterTasksForList, taskDueDisplayDate, taskSeriesId } from "@/lib/calendar-tasks";
 import { isComposingKey } from "@/lib/composing-key";
 import { Check, Flag, GripVertical, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
@@ -71,7 +71,7 @@ export function useTaskMenu(
   const menu = useContextMenu<CalendarTask>();
   const task = useMenuTarget(menu);
   const shown = menu.contextMenu.data;
-  const raw = shown ? (tasks.find((x) => x.id === shown.id) ?? shown) : null;
+  const raw = shown ? (tasks.find((x) => x.id === taskSeriesId(shown)) ?? shown) : null;
   const order = shown ? orderFor?.(shown) ?? null : null;
   return {
     task,
