@@ -922,7 +922,8 @@ describe('a change that comes late', () => {
     addOwnTag(CLIENTS);
     await settled();
     const sealed = localStorage.getItem(OWN_TAGS_KEY)!;
-    // The page goes on without it, and the tag was made and deleted elsewhere.
+    // The page goes on without it, and the tag was made and deleted elsewhere. Some time passes: what is read then is newer.
+    await new Promise((resolve) => { setTimeout(resolve, 2); });
     localStorage.removeItem(OWN_TAGS_KEY);
     resetSharedTags();
     anna.offline = false;
