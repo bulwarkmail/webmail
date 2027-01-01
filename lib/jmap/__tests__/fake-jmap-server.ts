@@ -123,7 +123,7 @@ function objectOf(type: string, id: string): Record<string, unknown> {
     case 'Identity':
       return { id, name: 'Me', email: 'me@example.test', mayDelete: true };
     case 'EmailSubmission':
-      return { id, emailId: 'e1', identityId: 'id-1', threadId: 't-e1', undoStatus: 'pending', sendAt: '2027-01-01T00:00:00Z',
+      return { id, emailId: 'e1', identityId: 'id-1', threadId: 't-e1', undoStatus: 'pending', sendAt: '2099-01-01T00:00:00Z',
         envelope: { mailFrom: { email: 'me@example.test' }, rcptTo: [{ email: 'ann@example.test' }] } };
     case 'SieveScript':
       return { id, name: `script-${id}`, blobId: `blob-${id}`, isActive: false };
