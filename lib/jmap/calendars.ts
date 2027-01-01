@@ -34,7 +34,7 @@ import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
 import { filterForServer } from "./word-starts";
 import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isExpansionFilterError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
 import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, TASK_MARK_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, isTaskObject, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
-import { markServerRefusal, moveCalendarObjectAcrossAccounts } from "./calendar-move";
+import { markServerRefusal } from "./calendar-move-error";
 import type { IJMAPClient } from "./client-interface";
 import { isAbort } from "@/lib/error-message";
 
@@ -2183,12 +2183,43 @@ export class CalendarSteps {
       fetchBlob: this.c.api.fetchBlob ? (...args: Parameters<IJMAPClient['fetchBlob']>) => this.c.api.fetchBlob(...args) : undefined,
       uploadBlob: this.c.api.uploadBlob ? (...args: Parameters<IJMAPClient['uploadBlob']>) => this.c.api.uploadBlob(...args) : undefined,
       isOfflineOnly: () => Boolean(this.c.offlineOnly),
+      getServerUrl: () => this.c.serverUrl,
+      getAccountId: () => this.c.api.getAccountId(),
     } as unknown as IJMAPClient;
 
+    const { moveCalendarObjectAcrossAccounts } = await import("./calendar-move");
+    const fetchCalendarDefaults = async (accountId: string, calendarId: string) => {
+      try {
+        const res = await sendBatch(this.c.transport, [
+          call("Calendar/get", {
+            accountId,
+            ids: [calendarId],
+            properties: ["id", "defaultAlertsWithTime", "defaultAlertsWithoutTime"],
+          }, "0"),
+        ], this.c.calendarUsing(), { networkOnly: true });
+        const list = resultOf(answerAt(res, 0), "Calendar/get")?.list as Array<{
+          defaultAlertsWithTime?: Calendar["defaultAlertsWithTime"];
+          defaultAlertsWithoutTime?: Calendar["defaultAlertsWithoutTime"];
+        }> | undefined;
+        return list?.[0] ?? null;
+      } catch {
+        return null;
+      }
+    };
     const result = await moveCalendarObjectAcrossAccounts(
       { client: stepClient, accountId: source.accountId, id: source.id },
       { client: stepClient, accountId: destAccountId, calendarId: destCalId },
-      { kind: "task", patch: patch as Record<string, unknown> },
+      {
+        kind: "task",
+        patch: patch as Record<string, unknown>,
+        resolveCalendarDefaults: async (sourceCalId) => {
+          const [sourceCalendar, destCalendar] = await Promise.all([
+            sourceCalId ? fetchCalendarDefaults(source.accountId, sourceCalId) : Promise.resolve(null),
+            fetchCalendarDefaults(destAccountId, destCalId),
+          ]);
+          return { sourceCalendar, destCalendar };
+        },
+      },
     );
     return destAccountId === this.c.api.getCalendarsAccountId()
       ? result.createdId

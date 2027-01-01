@@ -9,7 +9,8 @@ import { taskToView } from '@/lib/plugin-projection';
 import { applyPatchObject, patchedProperties } from '@/lib/jmap/patch-object';
 import { buildCrossAccountIdPrefix, loginKeys, resolveAccountClient, splitLoginId } from '@/lib/cross-account-ids';
 import { scopedId, splitScopedId } from '@/lib/jmap/scoped-ids';
-import { moveCalendarObjectAcrossAccounts } from '@/lib/jmap/calendar-move';
+import { CalendarMoveError } from '@/lib/jmap/calendar-move-error';
+import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
 import type { CalendarAccountClient } from './calendar/types';
 import { findTaskOverride, nextOpenOccurrence, occurrenceRecurrenceId, overridePatch, taskSeriesId } from '@/lib/calendar-tasks';
 import { isPartialTaskUpdateError, markPartialTaskUpdateError } from '@/lib/jmap/calendars';
@@ -314,13 +315,17 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     // plugins read the patch as whole properties.
     const patch = patchedProperties(before ?? { id }, updates);
     if (!(await taskHooks.onBeforeTaskUpdate.intercept({ taskId: id, patch }))) return false;
+    const startEpoch = currentStoreEpoch();
+    const startAuthClient = useAuthStore.getState().client;
+    const isSameSession = () => currentStoreEpoch() === startEpoch && useAuthStore.getState().client === startAuthClient;
+
     const source = splitLoginId(id);
     let newId: string;
     if (source.localAccountId) {
       const dest = updates.calendarIds ? stripCalendarIds(updates.calendarIds) : null;
       const sourceClient = resolveAccountClient(client, source.localAccountId);
       if (dest?.localAccountId && dest.localAccountId !== source.localAccountId) {
-        // Into a list of another login: use the safe 5-step cross-account move
+        // Into a list of another login: use the safe cross-account move
         // (fresh read, uid pre-check, attachment transfer, verification, rollback).
         const destClient = resolveAccountClient(client, dest.localAccountId);
         const srcScoped = splitScopedId(source.raw);
@@ -331,26 +336,78 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
         const dstScoped = splitScopedId(destCalKey);
         const dstAccountId = dstScoped?.accountId ?? destClient.getCalendarsAccountId();
         const dstRawCalId = dstScoped?.id ?? destCalKey;
-        const result = await moveCalendarObjectAcrossAccounts(
-          { client: sourceClient, accountId: srcAccountId, id: srcRawId },
-          { client: destClient, accountId: dstAccountId, calendarId: dstRawCalId },
-          { kind: 'task', patch: { ...updates, calendarIds: { [dstRawCalId]: true } } as Record<string, unknown> },
-        );
-        const scopedCreatedId = dstAccountId === destClient.getCalendarsAccountId()
-          ? result.createdId
-          : scopedId(dstAccountId, result.createdId);
-        newId = `${buildCrossAccountIdPrefix(dest.localAccountId)}${scopedCreatedId}`;
+        const { assertMoveClientsOnline, moveCalendarObjectAcrossAccounts } = await import('@/lib/jmap/calendar-move');
+        assertMoveClientsOnline([sourceClient, destClient], 'task');
+        let sourceCalendar: { defaultAlertsWithTime?: CalendarTask['alerts']; defaultAlertsWithoutTime?: CalendarTask['alerts'] } | null = null;
+        let destCalendar: { defaultAlertsWithTime?: CalendarTask['alerts']; defaultAlertsWithoutTime?: CalendarTask['alerts'] } | null = null;
+        try {
+          const { useCalendarStore } = await import('@/stores/calendar-store');
+          const cals = useCalendarStore.getState().calendars;
+          const srcCalId = before?.calendarIds ? Object.entries(before.calendarIds).find(([, v]) => v)?.[0] : undefined;
+          const dstFullCalId = Object.entries(updates.calendarIds ?? {}).find(([, v]) => v)?.[0];
+          sourceCalendar = srcCalId ? cals.find((c) => c.id === srcCalId) ?? null : null;
+          destCalendar = dstFullCalId ? cals.find((c) => c.id === dstFullCalId) ?? null : null;
+        } catch {
+          // Calendar store unavailable in isolated task tests.
+        }
+        try {
+          const result = await moveCalendarObjectAcrossAccounts(
+            { client: sourceClient, accountId: srcAccountId, id: srcRawId },
+            { client: destClient, accountId: dstAccountId, calendarId: dstRawCalId },
+            {
+              kind: 'task',
+              patch: { ...updates, calendarIds: { [dstRawCalId]: true } } as Record<string, unknown>,
+              sourceCalendar,
+              destCalendar,
+            },
+          );
+          if (result.recoveredByUid) {
+            notifyOfflineCalendarChanged(sourceClient, srcAccountId);
+            notifyOfflineCalendarChanged(destClient, dstAccountId);
+          }
+          const scopedCreatedId = dstAccountId === destClient.getCalendarsAccountId()
+            ? result.createdId
+            : scopedId(dstAccountId, result.createdId);
+          newId = `${buildCrossAccountIdPrefix(dest.localAccountId)}${scopedCreatedId}`;
+        } catch (error) {
+          if (
+            error instanceof CalendarMoveError
+            && (error.code === 'both_exist' || error.code === 'create_uncertain' || error.code === 'delete_uncertain')
+          ) {
+            notifyOfflineCalendarChanged(sourceClient, srcAccountId);
+            notifyOfflineCalendarChanged(destClient, dstAccountId);
+            if (isSameSession()) {
+              void get().fetchTasks(client).catch(() => {});
+            }
+          }
+          throw error;
+        }
       } else {
         const raw = await sourceClient.updateCalendarTask(source.raw, dest ? { ...updates, calendarIds: dest.calendarIds } : updates);
         newId = !raw || raw === source.raw ? id : `${buildCrossAccountIdPrefix(source.localAccountId)}${raw}`;
       }
     } else {
-      newId = await client.updateCalendarTask(id, updates);
+      try {
+        newId = await client.updateCalendarTask(id, updates);
+      } catch (error) {
+        if (
+          error instanceof CalendarMoveError
+          && (error.code === 'both_exist' || error.code === 'create_uncertain' || error.code === 'delete_uncertain')
+        ) {
+          notifyOfflineCalendarChanged(client);
+          if (isSameSession()) {
+            void get().fetchTasks(client).catch(() => {});
+          }
+        }
+        throw error;
+      }
     }
+    if (!isSameSession()) return true;
     if (newId && newId !== id) {
       // Moved into a calendar of another account: the server recreated it
       // under a new id, so reload rather than patch the old entry. (#1204)
       await get().fetchTasks(client);
+      if (!isSameSession()) return true;
       const moved = get().tasks.find(t => t.id === newId)
         ?? ({ ...applyPatchObject(before ?? {}, updates), id: newId } as CalendarTask);
       void taskHooks.onTaskUpdate.emit(taskToView(moved));

@@ -1263,6 +1263,122 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
     expect(serverA.allEvents('acct-shared')).toHaveLength(0);
   });
+
+  it('never rolls back a destination copy found by UID when a concurrent move already finished removing the original', async () => {
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-race-2', title: 'Concurrent', links: undefined });
+
+    // Move 1 gets a 504 before reaching serverB; while Move 1 pauses, Move 2 completes the whole move (src=0, dst=1).
+    serverB.rawResponseOnCreate = () => {
+      const copy = buildMovedPayload(serverA.accounts.get('acct-a')!.get('ev-1')!, 'cal-b', { kind: 'event' });
+      serverB.seed('acct-b', { ...copy, id: 'dst-from-move-2' });
+      serverA.accounts.get('acct-a')!.delete('ev-1');
+      serverA.bumpState('acct-a');
+      return new Response('<html>504</html>', { status: 504, headers: { 'Content-Type': 'text/html' } });
+    };
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    );
+
+    expect(result.recoveredByUid).toBe(true);
+    expect(result.createdId).toBe('dst-from-move-2');
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+  });
+
+  it('throws delete_uncertain without rolling back a UID-recovered copy when source changed or cannot be read', async () => {
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-race-chg', title: 'Original', links: undefined });
+
+    serverB.rawResponseOnCreate = () => {
+      const copy = buildMovedPayload(serverA.accounts.get('acct-a')!.get('ev-1')!, 'cal-b', { kind: 'event' });
+      serverB.seed('acct-b', { ...copy, id: 'dst-other-tab' });
+      serverA.accounts.get('acct-a')!.get('ev-1')!.title = 'Edited Elsewhere';
+      serverA.bumpState('acct-a');
+      return new Response('<html>504</html>', { status: 504, headers: { 'Content-Type': 'text/html' } });
+    };
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'delete_uncertain' });
+
+    expect(serverA.accounts.get('acct-a')!.get('ev-1')?.title).toBe('Edited Elsewhere');
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+  });
+
+  it('moves an event with useDefaultAlerts between calendars with different defaults without verification mismatch', async () => {
+    const srcDefaults = { da1: { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M', relativeTo: 'start' } } } as unknown as Calendar['defaultAlertsWithTime'];
+    const dstDefaults = { da2: { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT30M', relativeTo: 'start' } } } as unknown as Calendar['defaultAlertsWithTime'];
+    serverA.seed('acct-a', {
+      id: 'ev-def-1', '@type': 'Event', uid: 'uid-def-1', title: 'Standup',
+      start: '2026-11-10T09:00:00', duration: 'PT30M', timeZone: 'Europe/Berlin',
+      calendarIds: { 'cal-a': true }, useDefaultAlerts: true, alerts: srcDefaults,
+    });
+    serverB.mutateOnCreate = (obj) => {
+      if (obj.useDefaultAlerts) obj.alerts = structuredClone(dstDefaults);
+    };
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-def-1' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      {
+        kind: 'event',
+        sourceCalendar: { defaultAlertsWithTime: srcDefaults },
+        destCalendar: { defaultAlertsWithTime: dstDefaults },
+      },
+    );
+
+    expect(result.createdObject.useDefaultAlerts).toBe(true);
+    expect(Object.keys((result.createdObject.alerts as Record<string, unknown>) ?? {})).toEqual(['da2']);
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    const setCall = serverB.calls.find((c) => c.method === 'CalendarEvent/set');
+    const sent = ((setCall?.args.create as Record<string, Record<string, unknown>>)['new-event']);
+    expect(sent.useDefaultAlerts).toBe(true);
+    expect(sent.alerts).toBeUndefined();
+  });
+
+  it('materializes source default alerts once (without doubling) when moving into a calendar with no defaults', async () => {
+    const srcDefaults = { da1: { '@type': 'Alert', action: 'display', trigger: { '@type': 'OffsetTrigger', offset: '-PT15M', relativeTo: 'start' } } } as unknown as Calendar['defaultAlertsWithTime'];
+    serverA.seed('acct-a', {
+      id: 'ev-def-2', '@type': 'Event', uid: 'uid-def-2', title: 'Standup',
+      start: '2026-11-10T09:00:00', duration: 'PT30M', timeZone: 'Europe/Berlin',
+      calendarIds: { 'cal-a': true }, useDefaultAlerts: true, alerts: srcDefaults,
+    });
+
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'ev-def-2' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      {
+        kind: 'event',
+        sourceCalendar: { defaultAlertsWithTime: srcDefaults },
+        destCalendar: { defaultAlertsWithTime: null },
+      },
+    );
+
+    expect(result.createdObject.useDefaultAlerts).toBe(false);
+    expect(Object.keys((result.createdObject.alerts as Record<string, unknown>) ?? {})).toHaveLength(1);
+    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+  });
+
+  it('refuses to move a task that relies on a custom VTIMEZONE rule', async () => {
+    serverA.seed('acct-a', {
+      id: 'task-tz', '@type': 'Task', uid: 'uid-task-tz', title: 'Zone task',
+      due: '2026-11-10T10:00:00', timeZone: 'Custom/Mars',
+      calendarIds: { 'cal-a': true },
+    });
+
+    await expect(moveCalendarObjectAcrossAccounts(
+      { client: clientA, accountId: 'acct-a', id: 'task-tz' },
+      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
+      { kind: 'task' },
+    )).rejects.toMatchObject({ code: 'custom_timezone', kind: 'task' });
+
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
+    expect(serverB.allEvents('acct-b')).toHaveLength(0);
+  });
 });
 
 describe('compareMovedCalendarObject', () => {
@@ -1308,12 +1424,47 @@ describe('compareMovedCalendarObject', () => {
       'event',
     )).toContain('alerts');
 
-    // Server dropping an extra custom alert alongside useDefaultAlerts: true is caught.
+    // When expected has useDefaultAlerts: true, destination supplies its own defaults so alerts are not compared.
     expect(compareMovedCalendarObject(
-      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: true, alerts: { a1: { action: 'display', trigger: { offset: '-PT30M' } } } },
       { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: true },
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: true, alerts: { da2: { action: 'display', trigger: { offset: '-PT30M' } } } },
       'event',
-    )).toContain('alerts');
+    )).toEqual([]);
+
+    // Dropping useDefaultAlerts: true itself is caught.
+    expect(compareMovedCalendarObject(
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: true },
+      { '@type': 'Event', uid: 'u', title: 'A', calendarIds: { c: true }, useDefaultAlerts: false },
+      'event',
+    )).toContain('useDefaultAlerts');
+
+    // Task override fields (due, progress, percentComplete) inside recurrenceOverrides are compared.
+    const taskWithOverrides: Record<string, unknown> = {
+      '@type': 'Task',
+      uid: 'u-task-ov',
+      title: 'Weekly report',
+      start: '2026-11-10T09:00:00',
+      due: '2026-11-10T17:00:00',
+      calendarIds: { c: true },
+      recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }],
+      recurrenceOverrides: {
+        '2026-11-17T09:00:00': {
+          due: '2026-11-17T18:00:00',
+          progress: 'completed',
+          percentComplete: 100,
+        },
+      },
+    };
+    expect(compareMovedCalendarObject(taskWithOverrides, structuredClone(taskWithOverrides), 'task')).toEqual([]);
+    const alteredProgress = structuredClone(taskWithOverrides);
+    ((alteredProgress.recurrenceOverrides as Record<string, Record<string, unknown>>)['2026-11-17T09:00:00']).progress = 'needs-action';
+    expect(compareMovedCalendarObject(taskWithOverrides, alteredProgress, 'task')).toContain('recurrenceOverrides');
+    const alteredDue = structuredClone(taskWithOverrides);
+    ((alteredDue.recurrenceOverrides as Record<string, Record<string, unknown>>)['2026-11-17T09:00:00']).due = '2026-11-18T18:00:00';
+    expect(compareMovedCalendarObject(taskWithOverrides, alteredDue, 'task')).toContain('recurrenceOverrides');
+    const alteredPct = structuredClone(taskWithOverrides);
+    ((alteredPct.recurrenceOverrides as Record<string, Record<string, unknown>>)['2026-11-17T09:00:00']).percentComplete = 50;
+    expect(compareMovedCalendarObject(taskWithOverrides, alteredPct, 'task')).toContain('recurrenceOverrides');
 
     const missingRelated = structuredClone(expected);
     delete (missingRelated as Record<string, unknown>).relatedTo;

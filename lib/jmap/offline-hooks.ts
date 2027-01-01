@@ -26,6 +26,20 @@ export function getOfflineHooks(): OfflineHooks | null {
   return (globalThis as HookGlobal)[KEY] ?? null;
 }
 
+/**
+ * Tells the kept offline copy (when offline mode is running) that a calendar
+ * account's events may have changed on the server without `hooks.record` seeing
+ * a `/set` response (for example after a UID-recovered or uncertain cross-account move).
+ */
+export function notifyOfflineCalendarChanged(client: OfflineClientRef, jmapAccountId?: string): void {
+  try {
+    const jmap = jmapAccountId || client.getAccountId();
+    getOfflineHooks()?.stateChange?.(client, { changed: { [jmap]: { CalendarEvent: String(Date.now()) } } });
+  } catch {
+    // Ignore when offline mode isn't attached or client is a minimal test double.
+  }
+}
+
 /** What the hooks need to know about the client asking. */
 export type OfflineClientRef = InterceptedClient;
 

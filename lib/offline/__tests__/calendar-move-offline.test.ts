@@ -11,7 +11,8 @@ import { CAL, FakeCalendarJmap } from '@/lib/store/__tests__/helpers/fake-calend
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { JMAP_ACCOUNT } from '@/lib/store/__tests__/helpers/fake-jmap';
 import { moveCalendarObjectAcrossAccounts } from '@/lib/jmap/calendar-move';
-import { noteCalendarAccountChanged, startOfflineMode, wipeEverything } from '../offline-mode';
+import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
+import { startOfflineMode, wipeEverything } from '../offline-mode';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled } from '../state';
 
@@ -154,6 +155,7 @@ describe('cross-account event move with real offline hooks', () => {
       // 2. Back online: move succeeds and the kept copy gets BOTH changes (removed from source, added in shared).
       probeOk = true;
       apiFails = false;
+      useOfflineStore.setState({ downServers: [] });
       const moved = await moveCalendarObjectAcrossAccounts(
         { client, accountId: JMAP_ACCOUNT, id: 'e1' },
         { client, accountId: SHARED_ACCOUNT, calendarId: 'cal-shared' },
@@ -189,8 +191,8 @@ describe('cross-account event move with real offline hooks', () => {
       );
       expect(moved.recoveredByUid).toBe(true);
       // Caller notifies offline store for both accounts on UID recovery (as events.ts does).
-      noteCalendarAccountChanged(client, JMAP_ACCOUNT);
-      noteCalendarAccountChanged(client, SHARED_ACCOUNT);
+      notifyOfflineCalendarChanged(client, JMAP_ACCOUNT);
+      notifyOfflineCalendarChanged(client, SHARED_ACCOUNT);
 
       await vi.waitFor(() => {
         const rows = db.all<{ jmap: string; id: string }>('SELECT jmap, id FROM calendar_event WHERE hidden = 0');

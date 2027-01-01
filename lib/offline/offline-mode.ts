@@ -451,18 +451,6 @@ const hooks: OfflineHooks = {
     const account = accountForClient(client);
     if (!offlineActive(account) || !account) return;
     for (const [name, result, callId] of response.methodResponses) {
-      if (name === 'CalendarEvent/set' && result && typeof result === 'object') {
-        const hasChanges = (result.created && Object.keys(result.created as object).length > 0)
-          || (result.updated && Object.keys(result.updated as object).length > 0)
-          || (Array.isArray(result.destroyed) && result.destroyed.length > 0);
-        if (hasChanges) {
-          const args = methodCalls.find(([n, , id]) => id === callId && n === name)?.[1];
-          const jmap = (result.accountId as string) || (args?.accountId as string) || client.getAccountId();
-          const state = typeof result.newState === 'string' && result.newState ? result.newState : String(Date.now());
-          void getStore().noteStateChange(account, { [jmap]: { CalendarEvent: state } }).catch(() => {});
-        }
-        continue;
-      }
       if (name !== 'Email/get' || !Array.isArray(result?.list)) continue;
       // Past the organisation's cap a message isn't kept, however it got opened.
       const cap = devicesForAccount(account).offlineMaxDays;
@@ -2250,20 +2238,4 @@ export async function offlineSessionFor(account: string, options: { withFolders?
 
 export function markStartedOffline(): void {
   useOfflineStore.setState({ startedOffline: true });
-}
-
-/**
- * Tells the kept offline copy that a calendar account's events may have
- * changed on the server (for example after a UID-recovered cross-account move
- * whose `/set` response dropped, or after an unclear move outcome).
- */
-export function noteCalendarAccountChanged(client: IJMAPClient, jmapAccountId?: string): void {
-  try {
-    const account = accountForClient(client);
-    if (!offlineActive(account) || !account) return;
-    const jmap = jmapAccountId || client.getAccountId();
-    void getStore().noteStateChange(account, { [jmap]: { CalendarEvent: String(Date.now()) } }).catch(() => {});
-  } catch {
-    // Ignore when offline mode isn't attached or client is a minimal test double.
-  }
 }

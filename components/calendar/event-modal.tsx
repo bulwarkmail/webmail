@@ -46,6 +46,10 @@ export const MOVE_DISMISS_LOCK_MAX_MS = 30_000;
 export interface EventSaveOptions {
   /** Whether any field besides `calendarId` changed in this save (edit-first-then-move). */
   hasOtherChanges?: boolean;
+  /** Recurring master resolved during preflight so removing recurrence does not lose it. */
+  preflightMaster?: CalendarEvent;
+  /** True once saveEvent already ran the full server preflight check for this move. */
+  preflightChecked?: boolean;
 }
 
 interface EventModalProps {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useLayoutEffect } from "react";
 import { format } from "date-fns";
 import { useCalendarStore } from "@/stores/calendar-store";
 import { toast, useToastStore } from "@/stores/toast-store";
@@ -10,8 +10,7 @@ import { movedEvent, whenAfterMove, type EventEditorState } from "@/lib/recurren
 import { deleteOccurrence, saveOccurrenceEdit } from "@/lib/recurrence-scope-edit";
 import { getClientByLocalAccountId } from "@/stores/client-registry";
 import { isInOtherAccount } from "@/stores/calendar/routing";
-import { assertEventMovableAcrossAccounts, CalendarMoveError } from "@/lib/jmap/calendar-move";
-import { useOfflineStore } from "@/lib/offline/state";
+import { CalendarMoveError } from "@/lib/jmap/calendar-move-error";
 import type { EventSaveOptions } from "@/components/calendar/event-modal";
 import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useAuthStore } from "@/stores/auth-store";
@@ -45,12 +44,28 @@ export function useCalendarSave(
   { t, describeError, tOffline, client }: ReturnType<typeof useCalendarShell>,
   { events, createEvent, updateEvent, moveEventToAccount, deleteEvent }: ReturnType<typeof useCalendarData>,
   { rememberEventCalendar, userEmailsFor, resolveContactName }: ReturnType<typeof useCalendarIdentity>,
-  { setShowEventModal, confirmAction, editEvent, setEditEvent,
+  { showEventModal, setShowEventModal, confirmAction, editEvent, setEditEvent,
     setJustSaved }: ReturnType<typeof useCalendarEditors>,
   { jumpTo }: ReturnType<typeof useCalendarWindow>,
   { refetchCurrentRange }: ReturnType<typeof useCalendarRefresh>,
 ) {
   const say = useTellingReason();
+  // Track each open editor instance so a slow move that finishes after the user
+  // closed its editor (and possibly opened another event) closes only its own editor.
+  const editorOpen = showEventModal ?? true;
+  const editorInstanceRef = useRef(0);
+  const editorStateRef = useRef<{ open: boolean; eventId: string | null }>({
+    open: editorOpen,
+    eventId: editEvent?.id ?? null,
+  });
+  useLayoutEffect(() => {
+    const prev = editorStateRef.current;
+    const nextEventId = editEvent?.id ?? null;
+    if (prev.open !== editorOpen || prev.eventId !== nextEventId) {
+      editorInstanceRef.current += 1;
+      editorStateRef.current = { open: editorOpen, eventId: nextEventId };
+    }
+  }, [editorOpen, editEvent?.id]);
   const findMasterEvent = useCallback(async (occurrence: CalendarEvent): Promise<CalendarEvent | null> => {
     if ((occurrence.recurrenceRules?.length ?? 0) > 0 && !occurrence.recurrenceId) {
       return occurrence;
@@ -217,6 +232,11 @@ export function useCalendarSave(
     const startEpoch = currentStoreEpoch();
     const startAuthClient = useAuthStore.getState().client;
     const isSameSession = () => currentStoreEpoch() === startEpoch && useAuthStore.getState().client === startAuthClient;
+    const startedEditorInstance = editorInstanceRef.current;
+    const isOwnEditorStillOpen = () =>
+      isSameSession()
+      && editorStateRef.current.open
+      && editorInstanceRef.current === startedEditorInstance;
 
     const save = async (sendSchedulingMessages: boolean | undefined): Promise<void> => {
       try {
@@ -232,24 +252,28 @@ export function useCalendarSave(
             const sourceCalendarId = getPrimaryCalendarId(editEvent);
             const userEmails = userEmailsFor(editEvent);
 
-            // Check move eligibility and connectivity before saving any edit
-            // so a refused move never leaves a half-saved change.
-            const offline = useOfflineStore.getState();
-            if (
-              (typeof navigator !== "undefined" && navigator.onLine === false)
-              || offline.browserOffline
-              || offline.startedOffline
-            ) {
-              throw new CalendarMoveError("offline");
+            // Check every move precondition against the fresh server copy
+            // (and resolve the recurring master) BEFORE saving any edit so a
+            // refused move never leaves a half-saved change and removing
+            // recurrence does not lose the master id.
+            let targetEvent: CalendarEvent;
+            if (saveOptions?.preflightChecked && saveOptions.preflightMaster) {
+              targetEvent = saveOptions.preflightMaster;
+            } else {
+              const { preflightCrossAccountEventMove } = await import("@/lib/jmap/calendar-move");
+              const preflight = await preflightCrossAccountEventMove({
+                client,
+                event: editEvent,
+                destCalendarId,
+                calendars: allCalendars,
+                isSubscriptionCalendar,
+                userEmails,
+                updates: data,
+                scope: recurring ? "all" : undefined,
+                findMasterEvent,
+              });
+              targetEvent = preflight.targetEvent;
             }
-            assertEventMovableAcrossAccounts(editEvent, {
-              calendars: allCalendars,
-              isSubscriptionCalendar,
-              userEmails,
-              destCalendarId,
-              updates: data,
-              scope: recurring ? "all" : undefined,
-            });
 
             // Determine whether anything besides the calendar changed.
             const hasOtherChanges = saveOptions?.hasOtherChanges ?? hasNonCalendarUpdates(editEvent, data);
@@ -273,23 +297,13 @@ export function useCalendarSave(
                 if (!editOk) return;
               }
               editSaved = true;
-            }
-
-            let targetEvent = editEvent;
-            if (recurring) {
-              const master = await findMasterEvent(editEvent);
-              if (!master) {
-                if (editSaved && isSameSession()) {
-                  setShowEventModal(false);
-                  setEditEvent(null);
-                  toast.error(t("notifications.event_saved_move_failed", {
-                    reason: describeError(new CalendarMoveError("occurrence"), t("notifications.event_move_error")),
-                  }));
-                  return;
-                }
-                throw new CalendarMoveError("occurrence");
-              }
-              targetEvent = master;
+              // Reflect saved fields (e.g. privacy changed from private to public)
+              // on the local target passed to moveEventToAccount.
+              targetEvent = {
+                ...targetEvent,
+                ...(data.privacy !== undefined ? { privacy: data.privacy } : {}),
+                ...(data.title !== undefined ? { title: data.title } : {}),
+              };
             }
 
             let moved: CalendarEvent | null;
@@ -301,8 +315,10 @@ export function useCalendarSave(
             } catch (moveError) {
               if (!isSameSession()) return;
               if (editSaved) {
-                setShowEventModal(false);
-                setEditEvent(null);
+                if (isOwnEditorStillOpen()) {
+                  setShowEventModal(false);
+                  setEditEvent(null);
+                }
                 const reason = describeError(moveError, t("notifications.event_move_error"));
                 if (
                   moveError instanceof CalendarMoveError
@@ -320,8 +336,10 @@ export function useCalendarSave(
             // null: a plugin stopped the move and said why.
             if (!moved) {
               if (editSaved && isSameSession()) {
-                setShowEventModal(false);
-                setEditEvent(null);
+                if (isOwnEditorStillOpen()) {
+                  setShowEventModal(false);
+                  setEditEvent(null);
+                }
                 toast.success(t("notifications.event_updated"));
               }
               return;
@@ -330,12 +348,14 @@ export function useCalendarSave(
             // After a login switch or sign-out, leave the new account's UI alone.
             if (!isSameSession()) return;
 
-            if (data.start) {
-              focusCalendarOnEvent({ start: data.start, showWithoutTime: data.showWithoutTime ?? editEvent.showWithoutTime });
+            if (isOwnEditorStillOpen()) {
+              if (data.start) {
+                focusCalendarOnEvent({ start: data.start, showWithoutTime: data.showWithoutTime ?? editEvent.showWithoutTime });
+              }
+              setShowEventModal(false);
+              setEditEvent(null);
             }
-            setShowEventModal(false);
-            setEditEvent(null);
-            // Undo takes back the move only and can be retried after a failure.
+            // Undo takes back the move only and offers Retry only when retrying can succeed.
             let undoInFlight = false;
             let undoDone = false;
             const runUndo = () => {
@@ -353,12 +373,12 @@ export function useCalendarSave(
               }).catch((error: unknown) => {
                 undoInFlight = false;
                 if (isSameSession()) {
-                  toast.error(describeError(error, t("notifications.event_move_error")), {
-                    action: {
-                      label: t("status.retry"),
-                      onClick: runUndo,
-                    },
-                  });
+                  toast.error(
+                    describeError(error, t("notifications.event_move_error")),
+                    isRetryableUndoError(error)
+                      ? { action: { label: t("status.retry"), onClick: runUndo } }
+                      : undefined,
+                  );
                 }
               });
             };
@@ -439,6 +459,25 @@ export function useCalendarSave(
   ]);
 
   return { changeSeries, orWithoutTelling, revealAt, handleSaveEvent };
+}
+
+/** Whether retrying an Undo move after `error` can safely succeed. */
+function isRetryableUndoError(error: unknown): boolean {
+  if (error instanceof CalendarMoveError) {
+    return (
+      error.code === "offline"
+      || error.code === "changed_elsewhere"
+      || error.code === "delete_refused"
+      || error.code === "verification_failed"
+    );
+  }
+  if (error && typeof error === "object") {
+    const status = (error as { httpStatus?: unknown }).httpStatus;
+    if (typeof status === "number" && status >= 400 && status < 500) return false;
+    const name = (error as { name?: string }).name;
+    if (name === "CredentialsRefusedError" || name === "AccountUnavailableError") return false;
+  }
+  return true;
 }
 
 /** Whether `data` modifies any field of `event` besides its calendar assignment. */

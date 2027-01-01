@@ -6,7 +6,7 @@ import { participantLimitOf } from "@/lib/calendar-participants";
 import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
 import { useTellingReason } from "@/hooks/use-telling-reason";
 import { OtherAccountCalendarError } from "@/stores/calendar/routing";
-import { CalendarMoveError } from "@/lib/jmap/calendar-move";
+import { CalendarMoveError } from "@/lib/jmap/calendar-move-error";
 
 /**
  * The message for a failed calendar change: why the server refused it when

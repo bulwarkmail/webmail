@@ -4,10 +4,9 @@ import { debug } from '@/lib/debug';
 import { endInstant } from '@/lib/calendar-zoned-time';
 import { eventStartInstant } from '@/lib/calendar-event-time';
 import { sanitizeOutgoingCalendarEventData, normalizeCalendarEventLike } from '@/lib/calendar-event-normalization';
-import { assertEventMovableAcrossAccounts, CalendarMoveError, moveCalendarObjectAcrossAccounts } from '@/lib/jmap/calendar-move';
+import { CalendarMoveError } from '@/lib/jmap/calendar-move-error';
 import { isServerRecurrenceInstance } from '@/lib/recurrence-instances';
-import { serverKey, useOfflineStore } from '@/lib/offline/state';
-import { noteCalendarAccountChanged } from '@/lib/offline/offline-mode';
+import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
 import { currentStoreEpoch } from '@/lib/store-epoch';
 import { useAuthStore } from '@/stores/auth-store';
 import { notifyCalendarMoved } from '@/stores/calendar/slices/event-range';
@@ -350,8 +349,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
       let destAccountId = '';
 
       const refreshBothAccounts = async () => {
-        if (sourceClient && sourceAccountId) noteCalendarAccountChanged(sourceClient, sourceAccountId);
-        if (destClient && destAccountId) noteCalendarAccountChanged(destClient, destAccountId);
+        if (sourceClient && sourceAccountId) notifyOfflineCalendarChanged(sourceClient, sourceAccountId);
+        if (destClient && destAccountId) notifyOfflineCalendarChanged(destClient, destAccountId);
         const affected = [sourceAccountId, destAccountId].filter(Boolean);
         if (affected.length > 0) notifyCalendarMoved(affected);
         if (!isSameSession()) return;
@@ -371,6 +370,12 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
       };
 
       try {
+        const {
+          assertEventMovableAcrossAccounts,
+          assertMoveClientsOnline,
+          moveCalendarObjectAcrossAccounts,
+        } = await import('@/lib/jmap/calendar-move');
+
         assertEventMovableAcrossAccounts(event, {
           calendars: startCalendars,
           isSubscriptionCalendar,
@@ -387,22 +392,7 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         sourceClient = resolveAccountClient(client, event.localAccountId);
         destClient = resolveAccountClient(client, destCal.localAccountId);
 
-        // Refuse immediately while offline or when either server is known down.
-        const offline = useOfflineStore.getState();
-        const serverDown = (c: IJMAPClient) => {
-          const url = c.getServerUrl?.();
-          return Boolean(url && offline.downServers.includes(serverKey(url)));
-        };
-        if (
-          offline.browserOffline
-          || offline.startedOffline
-          || sourceClient.isOfflineOnly?.()
-          || destClient.isOfflineOnly?.()
-          || serverDown(sourceClient)
-          || serverDown(destClient)
-        ) {
-          throw new CalendarMoveError('offline');
-        }
+        assertMoveClientsOnline([sourceClient, destClient], 'event');
 
         const sourceStoreBaseId = baseEventStoreId(event) ?? event.id;
         const sourceParts = splitStoreId(sourceStoreBaseId);
@@ -450,8 +440,8 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
         // When a lost /set response was recovered by UID or retry, hooks.record
         // never saw the response: tell the kept offline copy for both accounts.
         if (result.recoveredByUid) {
-          noteCalendarAccountChanged(sourceClient, sourceAccountId);
-          noteCalendarAccountChanged(destClient, destAccountId);
+          notifyOfflineCalendarChanged(sourceClient, sourceAccountId);
+          notifyOfflineCalendarChanged(destClient, destAccountId);
         }
         notifyCalendarMoved([sourceAccountId, destAccountId]);
 

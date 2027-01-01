@@ -24,8 +24,8 @@ import { buildAlertsPatch } from "@/lib/calendar-event-form-alerts";
 import { blankContactKeywords } from "@/lib/contacts/keywords";
 import { shiftWallClock } from "@/lib/calendar-event-time";
 import { calendarAddressKey } from "@/lib/calendar-address";
-import { assertEventMovableAcrossAccounts, CalendarMoveError } from "@/lib/jmap/calendar-move";
-import { useOfflineStore } from "@/lib/offline/state";
+import { useAuthStore } from "@/stores/auth-store";
+import { useCalendarStore } from "@/stores/calendar-store";
 
 function virtualLocations(uri: string): CalendarEvent["virtualLocations"] {
   return {
@@ -317,33 +317,6 @@ export async function saveEvent(form: EventDraft) {
 
   const movingAcrossAccounts = form.calendar.isCrossAccountMove;
 
-  // For cross-account moves, check eligibility and connectivity before
-  // running plugins or uploading new attachments to the source account, so
-  // refused moves leave no orphaned uploads or partial edits.
-  if (movingAcrossAccounts && event) {
-    try {
-      const offline = useOfflineStore.getState();
-      if (
-        (typeof navigator !== "undefined" && navigator.onLine === false)
-        || offline.browserOffline
-        || offline.startedOffline
-      ) {
-        throw new CalendarMoveError("offline");
-      }
-      assertEventMovableAcrossAccounts(event, {
-        calendars,
-        isSubscriptionCalendar: isSubscriptionCalendar ?? (() => false),
-        userEmails: currentUserEmails,
-        destCalendarId: form.calendar.calendarId,
-        updates: data,
-        scope: series.repeats ? series.scope : undefined,
-      });
-    } catch (error) {
-      toast.error(describeError(error, t("notifications.event_move_error")));
-      return;
-    }
-  }
-
   // Plugin form-save hook: a handler may refresh form-derived values
   // (currently the virtual-location link) in the same save that sends
   // scheduling messages, so invites carry what plugins set here rather
@@ -355,6 +328,35 @@ export async function saveEvent(form: EventDraft) {
   savingRef.current = true;
   setIsSaving(true);
   try {
+    // For cross-account moves, check every condition that can refuse the move
+    // against the fresh server event (including master overrides, custom time
+    // zones, post-edit privacy, destination UID, and both accounts' connectivity)
+    // BEFORE running plugins, uploading attachments, or saving any edit.
+    let preflightMaster: CalendarEvent | undefined;
+    let preflightChecked = false;
+    if (movingAcrossAccounts && event) {
+      try {
+        const { preflightCrossAccountEventMove } = await import("@/lib/jmap/calendar-move");
+        const authClient = useAuthStore.getState().client;
+        const preflight = await preflightCrossAccountEventMove({
+          client: authClient,
+          event,
+          destCalendarId: form.calendar.calendarId,
+          calendars,
+          isSubscriptionCalendar: isSubscriptionCalendar ?? (() => false),
+          userEmails: currentUserEmails,
+          updates: data,
+          scope: series.repeats ? series.scope : undefined,
+          loadedEvents: useCalendarStore.getState().events,
+        });
+        preflightMaster = preflight.targetEvent;
+        preflightChecked = Boolean(authClient);
+      } catch (error) {
+        toast.error(describeError(error, t("notifications.event_move_error")));
+        return;
+      }
+    }
+
     // A pure cross-account move copies the event on the server unchanged:
     // skip form plugins and attachment uploads unless other fields changed.
     let effectiveOtherChanges = hasOtherChanges;
@@ -415,7 +417,9 @@ export async function saveEvent(form: EventDraft) {
       shouldSendScheduling,
       editor,
       series.repeats ? series.scope : undefined,
-      movingAcrossAccounts ? { hasOtherChanges: effectiveOtherChanges } : undefined,
+      movingAcrossAccounts
+        ? { hasOtherChanges: effectiveOtherChanges, preflightMaster, preflightChecked }
+        : undefined,
     );
   } finally {
     savingRef.current = false;

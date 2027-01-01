@@ -19,7 +19,7 @@
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
-import type { Calendar, CalendarEvent, CalendarEventAlert, CalendarLink, CalendarRecurrenceRule } from '@/lib/jmap/types';
+import type { Calendar, CalendarEvent, CalendarLink, CalendarRecurrenceRule } from '@/lib/jmap/types';
 import { cleanRecurrenceRules, completeBareTaskDates, isTaskObject } from '@/lib/jmap/calendar-wire';
 import { applyPatchObject } from '@/lib/jmap/patch-object';
 import { isStandInId } from '@/lib/jmap/stand-in-ids';
@@ -43,89 +43,54 @@ import { sameRecurrenceRules } from '@/lib/recurrence-rule';
 import { BIRTHDAY_CALENDAR_ID } from '@/lib/birthday-calendar';
 import { stableJson } from '@/lib/stable-json';
 import { generateUUID } from '@/lib/uuid';
+import { serverKey, useOfflineStore } from '@/lib/offline/state';
+import { resolveAccountClient } from '@/lib/cross-account-ids';
+import { baseEventStoreId, isServerRecurrenceInstance, storeIdBeside } from '@/lib/recurrence-instances';
+import { splitStoreId } from '@/stores/calendar/routing';
+import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
+import {
+  CalendarMoveError,
+  isServerRefusal,
+  markServerRefusal,
+  type CalendarMoveErrorCode,
+  type CalendarMoveErrorDetails,
+} from './calendar-move-error';
 
-export type CalendarMoveErrorCode =
-  | 'guests'
-  | 'invitation'
-  | 'occurrence'
-  | 'readonly'
-  | 'subscription'
-  | 'birthday'
-  | 'offline'
-  | 'already_exists'
-  | 'attachment_failed'
-  | 'verification_failed'
-  | 'delete_refused'
-  | 'both_exist'
-  | 'create_uncertain'
-  | 'delete_uncertain'
-  | 'not_found'
-  | 'changed_elsewhere'
-  | 'custom_timezone'
-  | 'private_in_shared';
+export {
+  CalendarMoveError,
+  isServerRefusal,
+  markServerRefusal,
+  type CalendarMoveErrorCode,
+  type CalendarMoveErrorDetails,
+};
 
-export interface CalendarMoveErrorDetails {
-  kind?: 'event' | 'task';
-  attachmentName?: string;
-  missing?: string[];
-  cause?: unknown;
-}
-
-export class CalendarMoveError extends Error {
-  readonly code: CalendarMoveErrorCode;
-  readonly kind: 'event' | 'task';
-  readonly attachmentName?: string;
-  readonly missing?: string[];
-
-  constructor(code: CalendarMoveErrorCode, details: CalendarMoveErrorDetails = {}) {
-    super(defaultErrorMessage(code, details));
-    this.name = 'CalendarMoveError';
-    this.code = code;
-    this.kind = details.kind ?? 'event';
-    this.attachmentName = details.attachmentName;
-    this.missing = details.missing;
-    if (details.cause !== undefined) this.cause = details.cause;
+/**
+ * Throws `CalendarMoveError('offline')` when the browser is offline, the app
+ * started offline, or any client involved in the move is offline-only or points
+ * at a server currently recorded in `downServers`.
+ */
+export function assertMoveClientsOnline(
+  clients: ReadonlyArray<IJMAPClient | null | undefined>,
+  kind: 'event' | 'task' = 'event',
+): void {
+  const offline = useOfflineStore.getState();
+  if (
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+    || offline.browserOffline
+    || offline.startedOffline
+  ) {
+    throw new CalendarMoveError('offline', { kind });
   }
-}
-
-function defaultErrorMessage(code: CalendarMoveErrorCode, details: CalendarMoveErrorDetails): string {
-  const what = details.kind === 'task' ? 'task' : 'event';
-  switch (code) {
-    case 'guests': return 'Events with guests cannot be moved to another account';
-    case 'invitation': return 'Invitations cannot be moved to another account';
-    case 'occurrence': return 'Only the whole series can be moved to another account';
-    case 'readonly': return `Cannot move ${what} because the calendar is read-only`;
-    case 'subscription': return 'Events in a subscribed calendar cannot be moved';
-    case 'birthday': return 'Birthday events cannot be moved';
-    case 'offline': return `Moving a ${what} to another account requires a connection`;
-    case 'already_exists': return `The other account already has a ${what} with this UID`;
-    case 'attachment_failed': return details.attachmentName
-      ? `Could not copy attachment "${details.attachmentName}" to the other account`
-      : 'Could not copy an attachment to the other account';
-    case 'verification_failed': return `Moved ${what} did not match the original (${(details.missing ?? []).join(', ') || 'data missing'})`;
-    case 'delete_refused': return `Could not remove the original ${what}; the move was cancelled`;
-    case 'both_exist': return `The ${what} was copied to the other calendar, but the original could not be removed; it now exists in both calendars`;
-    case 'create_uncertain': return `Could not confirm whether the ${what} arrived in the other calendar; the original was not touched`;
-    case 'delete_uncertain': return `The ${what} is in the new calendar, and may still be in the old one`;
-    case 'not_found': return `This ${what} no longer exists on the server`;
-    case 'changed_elsewhere': return `This ${what} was just changed elsewhere; the move was cancelled`;
-    case 'custom_timezone': return 'Events with a custom time zone cannot be moved to another account';
-    case 'private_in_shared': return 'This shared calendar does not allow private events';
+  for (const c of clients) {
+    if (!c) continue;
+    if (c.isOfflineOnly?.()) {
+      throw new CalendarMoveError('offline', { kind });
+    }
+    const url = c.getServerUrl?.();
+    if (url && offline.downServers.includes(serverKey(url))) {
+      throw new CalendarMoveError('offline', { kind });
+    }
   }
-}
-
-/** Marker on errors thrown when the server explicitly refused a JMAP write (method error or notCreated/notDestroyed). */
-const SERVER_REFUSED = Symbol('calendarMoveServerRefused');
-
-export function markServerRefusal<E extends Error>(error: E): E {
-  (error as unknown as Record<symbol, boolean>)[SERVER_REFUSED] = true;
-  return error;
-}
-
-export function isServerRefusal(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-  if ((error as Record<symbol, boolean>)[SERVER_REFUSED] === true) return true;
-  return Boolean(jmapErrorType(error));
 }
 
 /**
@@ -478,6 +443,191 @@ export function assertEventMovableAcrossAccounts(
   if (hasCustomTimeZone(event)) {
     throw new CalendarMoveError('custom_timezone');
   }
+  const effectivePrivacy = ctx.updates?.privacy !== undefined ? ctx.updates.privacy : event.privacy;
+  if (
+    (effectivePrivacy === 'private' || effectivePrivacy === 'secret')
+    && (destCal.isShared === true || destCal.myRights?.mayUpdatePrivate === false)
+  ) {
+    throw new CalendarMoveError('private_in_shared');
+  }
+}
+
+export interface PreflightCrossAccountEventMoveParams {
+  client?: IJMAPClient | null;
+  event: CalendarEvent;
+  destCalendarId: string;
+  calendars: Calendar[];
+  isSubscriptionCalendar: (calendarId: string) => boolean;
+  userEmails: string[];
+  updates?: Partial<CalendarEvent>;
+  scope?: 'this' | 'this_and_future' | 'all';
+  /** Loaded store events (used to resolve client-expanded occurrence masters when `findMasterEvent` is omitted). */
+  loadedEvents?: CalendarEvent[];
+  /** Master resolver for recurring occurrences. */
+  findMasterEvent?: (occurrence: CalendarEvent) => Promise<CalendarEvent | null>;
+}
+
+/**
+ * Checks every condition that can refuse a cross-account event move BEFORE
+ * uploading attachments or saving any edit in the source account: connectivity
+ * of both accounts, local rights/scope/guests/timezone/privacy, fresh server
+ * copy of the whole event (master for recurring series) including overrides
+ * and custom time zones, post-edit privacy against the destination calendar,
+ * and destination UID collision.
+ */
+export async function preflightCrossAccountEventMove(
+  params: PreflightCrossAccountEventMoveParams,
+): Promise<{ targetEvent: CalendarEvent }> {
+  const {
+    client,
+    event,
+    destCalendarId,
+    calendars,
+    isSubscriptionCalendar,
+    userEmails,
+    updates,
+    scope,
+    loadedEvents,
+    findMasterEvent,
+  } = params;
+
+  const destCal = calendars.find((c) => c.id === destCalendarId);
+  const sourceClient = client ? resolveAccountClient(client, event.localAccountId) : null;
+  const destClient = client ? resolveAccountClient(client, destCal?.localAccountId) : null;
+
+  assertMoveClientsOnline([sourceClient, destClient], 'event');
+  assertEventMovableAcrossAccounts(event, {
+    calendars,
+    isSubscriptionCalendar,
+    userEmails,
+    destCalendarId,
+    updates,
+    scope,
+  });
+  if (!destCal) throw new CalendarMoveError('readonly');
+
+  const isRecurring = (event.recurrenceRules?.length ?? 0) > 0 || event.recurrenceId != null;
+  let targetEvent = event;
+  if (isRecurring) {
+    if (findMasterEvent) {
+      const master = await findMasterEvent(event);
+      if (!master) throw new CalendarMoveError('occurrence');
+      targetEvent = master;
+    } else if (event.recurrenceId != null) {
+      let master: CalendarEvent | null = null;
+      if (isServerRecurrenceInstance(event) && event.baseEventId && sourceClient?.getCalendarEvent) {
+        const fetched = await sourceClient.getCalendarEvent(event.baseEventId, event.accountId);
+        if (fetched) {
+          master = {
+            ...fetched,
+            id: baseEventStoreId(event) ?? fetched.id,
+            originalId: fetched.id,
+            originalCalendarIds: fetched.calendarIds,
+            calendarIds: event.calendarIds,
+            accountId: event.accountId,
+            accountName: event.accountName,
+            localAccountId: event.localAccountId,
+            isShared: event.isShared,
+          };
+        }
+      } else {
+        const fromLoaded = loadedEvents?.find((e) =>
+          e.uid === event.uid && !e.recurrenceId && (e.recurrenceRules?.length ?? 0) > 0
+          && e.localAccountId === event.localAccountId && e.accountId === event.accountId,
+        );
+        if (fromLoaded) {
+          master = fromLoaded;
+        } else if (sourceClient?.queryCalendarEvents && event.uid) {
+          const results = await sourceClient.queryCalendarEvents(
+            { uid: event.uid },
+            undefined,
+            undefined,
+            event.localAccountId ? event.accountId : undefined,
+          );
+          const found = results.find((e) => !e.recurrenceId && (e.recurrenceRules?.length ?? 0) > 0);
+          if (found) {
+            const id = event.localAccountId ? storeIdBeside(event, found.id) : found.id;
+            if (id) {
+              master = event.localAccountId
+                ? {
+                    ...found,
+                    id,
+                    originalId: found.id,
+                    originalCalendarIds: found.calendarIds,
+                    calendarIds: event.calendarIds,
+                    accountId: event.accountId,
+                    accountName: event.accountName,
+                    localAccountId: event.localAccountId,
+                    isShared: event.isShared,
+                  }
+                : found;
+            }
+          }
+        }
+      }
+      if (!master) throw new CalendarMoveError('occurrence');
+      targetEvent = master;
+    }
+  }
+
+  const sourceStoreBaseId = baseEventStoreId(targetEvent) ?? targetEvent.id;
+  const sourceParts = splitStoreId(sourceStoreBaseId);
+  const sourceRawId = isServerRecurrenceInstance(targetEvent) && targetEvent.baseEventId
+    ? targetEvent.baseEventId
+    : (targetEvent.originalId && !targetEvent.recurrenceId ? targetEvent.originalId : sourceParts.rawId);
+  const sourceAccountId = targetEvent.accountId || sourceParts.accountId || sourceClient?.getCalendarsAccountId?.() || '';
+
+  const destParts = splitStoreId(destCal.id);
+  const destAccountId = destCal.accountId || destParts.accountId || destClient?.getCalendarsAccountId?.() || '';
+
+  if (isStandInId(sourceRawId)) {
+    throw new CalendarMoveError('offline');
+  }
+
+  let freshUid = targetEvent.uid;
+  if (sourceClient && typeof sourceClient.getCalendarObjectFull === 'function' && sourceAccountId) {
+    let step1: { object: Record<string, unknown>; state: string } | null;
+    try {
+      step1 = await sourceClient.getCalendarObjectFull(sourceRawId, sourceAccountId);
+    } catch (error) {
+      if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
+      throw error;
+    }
+    if (!step1) throw new CalendarMoveError('not_found');
+    const fresh = step1.object;
+    if (fresh.recurrenceId != null) throw new CalendarMoveError('occurrence');
+    if (isReceivedInvitation(fresh, userEmails)) throw new CalendarMoveError('invitation');
+    if (hasEventGuests(fresh)) throw new CalendarMoveError('guests');
+    if (updates?.participants && hasEventGuests({ ...fresh, participants: updates.participants })) {
+      throw new CalendarMoveError('guests');
+    }
+    if (hasCustomTimeZone(fresh)) throw new CalendarMoveError('custom_timezone');
+    const effectivePrivacy = updates?.privacy !== undefined ? updates.privacy : (fresh.privacy as string | undefined);
+    if (
+      (effectivePrivacy === 'private' || effectivePrivacy === 'secret')
+      && (destCal.isShared === true || destCal.myRights?.mayUpdatePrivate === false)
+    ) {
+      throw new CalendarMoveError('private_in_shared');
+    }
+    if (typeof fresh.uid === 'string' && fresh.uid) {
+      freshUid = fresh.uid;
+    }
+  }
+
+  if (destClient && typeof destClient.findCalendarObjectIdsByUid === 'function' && destAccountId && freshUid) {
+    let existingInDest: string[];
+    try {
+      existingInDest = await destClient.findCalendarObjectIdsByUid(freshUid, destAccountId);
+    } catch (error) {
+      if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { cause: error });
+      throw error;
+    }
+    if (existingInDest.length > 0) {
+      throw new CalendarMoveError('already_exists');
+    }
+  }
+
+  return { targetEvent };
 }
 
 // ─── Blob attachment collection & rewrite (including JSON Pointer overrides) ─
@@ -706,7 +856,7 @@ async function findFailingCopyBlob(
 
 // ─── Payload builder ────────────────────────────────────────────────────────
 
-export type CalendarAlertDefaults = Pick<Calendar, 'defaultAlertsWithTime' | 'defaultAlertsWithoutTime'>;
+export type CalendarAlertDefaults = Partial<Pick<Calendar, 'defaultAlertsWithTime' | 'defaultAlertsWithoutTime'>>;
 
 /**
  * Strips server-set fields, applies an optional task patch, materializes
@@ -756,24 +906,20 @@ export function buildMovedPayload(
 
   patched.calendarIds = { [destCalendarId]: true };
 
-  // An event using its calendar's default reminders keeps doing so
-  // when the new calendar has defaults; when the new calendar has none, it
-  // carries the old calendar's defaults over as its own explicit reminders.
-  if (patched.useDefaultAlerts === true && options.destCalendar) {
+  // An event using its calendar's default reminders keeps `useDefaultAlerts: true`
+  // with no explicit reminders when the new calendar has defaults; when the new
+  // calendar has none, it carries the old calendar's defaults as its own reminders.
+  if (patched.useDefaultAlerts === true) {
     const allDay = Boolean(patched.showWithoutTime);
-    const destDefaults = getCalendarDefaultAlerts(options.destCalendar as Calendar, allDay);
+    const destDefaults = options.destCalendar
+      ? getCalendarDefaultAlerts(options.destCalendar as Calendar, allDay)
+      : undefined;
     const sourceDefaults = getCalendarDefaultAlerts(options.sourceCalendar as Calendar | null | undefined, allDay);
-    if (!destDefaults && sourceDefaults) {
+    if (options.destCalendar && !destDefaults && sourceDefaults) {
       patched.useDefaultAlerts = false;
-      const existingAlerts = (patched.alerts && typeof patched.alerts === 'object')
-        ? structuredClone(patched.alerts as Record<string, CalendarEventAlert>)
-        : {};
-      const mergedAlerts: Record<string, CalendarEventAlert> = { ...existingAlerts };
-      for (const [aid, alert] of Object.entries(sourceDefaults)) {
-        const key = mergedAlerts[aid] ? `src-${aid}` : aid;
-        mergedAlerts[key] = structuredClone(alert);
-      }
-      patched.alerts = mergedAlerts;
+      patched.alerts = structuredClone(sourceDefaults);
+    } else {
+      delete patched.alerts;
     }
   }
 
@@ -1069,7 +1215,10 @@ function compareOverrideEntry(expOv: Record<string, unknown>, actOv: Record<stri
     return false;
   }
   if (expOv.useDefaultAlerts !== undefined && Boolean(expOv.useDefaultAlerts) !== Boolean(actOv.useDefaultAlerts)) return false;
-  if (expOv.alerts !== undefined && stableJson(normalizeAlerts(expOv.alerts)) !== stableJson(normalizeAlerts(actOv.alerts))) return false;
+  if (expOv.alerts !== undefined && !expOv.useDefaultAlerts && stableJson(normalizeAlerts(expOv.alerts)) !== stableJson(normalizeAlerts(actOv.alerts))) return false;
+  if (expOv.due !== undefined && normDateTime(expOv.due) !== normDateTime(actOv.due)) return false;
+  if (expOv.progress !== undefined && normalizeTaskProgress(expOv.progress) !== normalizeTaskProgress(actOv.progress)) return false;
+  if (expOv.percentComplete !== undefined && Number(expOv.percentComplete) !== Number(actOv.percentComplete)) return false;
 
   const expLinks = extractOverrideLinksObject(expOv);
   if (Object.keys(expLinks).length > 0) {
@@ -1175,17 +1324,11 @@ export function compareMovedCalendarObject(
     missing.push('virtualLocations');
   }
 
-  // Alerts: when not using calendar defaults, custom alerts (including none) must match;
-  // when using calendar defaults, `useDefaultAlerts` and any explicit extra alerts must survive.
+  // Alerts: when using the destination calendar's default reminders, only the
+  // flag is checked (the destination supplies its own defaults); otherwise
+  // explicit reminders (including materialized old defaults) must match.
   if (expected.useDefaultAlerts) {
     if (!actual.useDefaultAlerts) missing.push('useDefaultAlerts');
-    const expAlerts = normalizeAlerts(expected.alerts);
-    if (expAlerts.length > 0) {
-      const actAlerts = normalizeAlerts(actual.alerts);
-      if (stableJson(expAlerts) !== stableJson(actAlerts)) {
-        missing.push('alerts');
-      }
-    }
   } else {
     const expAlerts = normalizeAlerts(expected.alerts);
     const actAlerts = normalizeAlerts(actual.alerts);
@@ -1289,6 +1432,11 @@ export interface MoveCalendarObjectOptions {
   sourceCalendar?: CalendarAlertDefaults | null;
   /** Destination calendar default alerts. */
   destCalendar?: CalendarAlertDefaults | null;
+  /** Lazy lookup of source & destination calendar defaults, called only when `fresh.useDefaultAlerts === true` and `destCalendar` was not provided. */
+  resolveCalendarDefaults?: (sourceCalendarId: string | null) => Promise<{
+    sourceCalendar?: CalendarAlertDefaults | null;
+    destCalendar?: CalendarAlertDefaults | null;
+  }>;
   /** Pause schedule (ms) when retrying create UID lookup after a lost answer. */
   createRecoveryDelaysMs?: readonly number[];
   /** Pause schedule (ms) when repeating destroy after a lost answer. */
@@ -1397,16 +1545,12 @@ export async function moveCalendarObjectAcrossAccounts(
   const maxStateMismatch = options.maxStateMismatchRetries ?? DEFAULT_MAX_STATE_MISMATCH_RETRIES;
 
   // Never queue cross-account moves offline.
-  if (
-    (typeof navigator !== 'undefined' && navigator.onLine === false)
-    || source.client.isOfflineOnly?.()
-    || dest.client.isOfflineOnly?.()
-    || isStandInId(source.id)
-  ) {
+  assertMoveClientsOnline([source.client, dest.client], kind);
+  if (isStandInId(source.id)) {
     throw new CalendarMoveError('offline', { kind });
   }
 
-  for (let restartAttempt = 0; restartAttempt <= 1; restartAttempt++) {
+  attemptLoop: for (let restartAttempt = 0; restartAttempt <= 1; restartAttempt++) {
     // Step 1: Read the complete object fresh from the source server with its state.
     let step1: { object: Record<string, unknown>; state: string } | null;
     try {
@@ -1421,7 +1565,10 @@ export async function moveCalendarObjectAcrossAccounts(
     const fresh = step1.object;
     const step1Fingerprint = sourceContentFingerprint(fresh);
 
-    // Re-check eligibility against the fresh server copy for events.
+    // Re-check eligibility against the fresh server copy.
+    if (hasCustomTimeZone(fresh)) {
+      throw new CalendarMoveError('custom_timezone', { kind });
+    }
     if (kind === 'event') {
       if (fresh.recurrenceId != null) {
         throw new CalendarMoveError('occurrence', { kind });
@@ -1435,16 +1582,26 @@ export async function moveCalendarObjectAcrossAccounts(
       if (options.patch?.participants && hasEventGuests({ ...fresh, participants: options.patch.participants })) {
         throw new CalendarMoveError('guests', { kind });
       }
-      if (hasCustomTimeZone(fresh)) {
-        throw new CalendarMoveError('custom_timezone', { kind });
+    }
+
+    let sourceCalendar = options.sourceCalendar;
+    let destCalendar = options.destCalendar;
+    if (fresh.useDefaultAlerts === true && !destCalendar && options.resolveCalendarDefaults) {
+      const freshCalIds = fresh.calendarIds && typeof fresh.calendarIds === 'object'
+        ? Object.entries(fresh.calendarIds as Record<string, unknown>).find(([, v]) => v === true)?.[0] ?? null
+        : null;
+      const resolved = await options.resolveCalendarDefaults(freshCalIds).catch(() => null);
+      if (resolved) {
+        sourceCalendar = sourceCalendar ?? resolved.sourceCalendar ?? null;
+        destCalendar = resolved.destCalendar ?? null;
       }
     }
 
     const basePayload = buildMovedPayload(fresh, dest.calendarId, {
       kind,
       patch: options.patch,
-      sourceCalendar: options.sourceCalendar,
-      destCalendar: options.destCalendar,
+      sourceCalendar,
+      destCalendar,
     });
     const uid = basePayload.uid as string;
 
@@ -1492,7 +1649,8 @@ export async function moveCalendarObjectAcrossAccounts(
       }
       // Unanswered create (timeout, broken line, 5xx, or non-JMAP response):
       // ask by uid and destination calendar with pauses, accepting only an
-      // object equal to what we sent. Never delete anything not proven ours.
+      // object equal to what we sent. A copy found by uid could belong to
+      // another browser's concurrent move, so it is never rolled back.
       const recovered = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, createDelays);
       if (!recovered) {
         throw new CalendarMoveError('create_uncertain', { kind, cause: error });
@@ -1501,6 +1659,9 @@ export async function moveCalendarObjectAcrossAccounts(
       readBack = recovered.object;
       recoveredByUid = true;
     }
+
+    // Only a copy whose id our own create answered is provably ours to roll back.
+    const ownedByThisCreate = !recoveredByUid;
 
     // Step 3: Read back our newly created copy in full and compare before touching the original.
     // (When recovered by UID above, `readBack` was already read and verified equal.)
@@ -1532,10 +1693,9 @@ export async function moveCalendarObjectAcrossAccounts(
 
     // Step 4: Re-read original in full with its state right before
     // destroying, guard destroy with `ifInState`, restart once if changed
-    // elsewhere, and never roll back the copy once a destroy goes out without a
-    // clear answer.
+    // elsewhere (only when the destination copy is ours), and never roll back
+    // a copy found by uid or after a destroy went out without a clear answer.
     let latestState = step1.state;
-    let shouldRestart = false;
     let destroySentWithoutClearAnswer = false;
     let stateMismatchCount = 0;
     let noAnswerAttempt = 0;
@@ -1552,30 +1712,43 @@ export async function moveCalendarObjectAcrossAccounts(
     try {
       preDestroyCheck = await rereadAndCheckSource();
     } catch (error) {
-      // No destroy has gone out yet, so rollback is completely safe.
+      if (!ownedByThisCreate) {
+        throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
+      }
+      // No destroy has gone out yet and the copy is ours, so rollback is safe.
       const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
       if (!rolledBack) throw new CalendarMoveError('both_exist', { kind, cause: error });
       if (isOfflineOrUnreachable(error)) throw new CalendarMoveError('offline', { kind, cause: error });
       throw new CalendarMoveError('delete_refused', { kind, cause: error });
     }
 
+    const finishMove = (wasRecovered: boolean): MoveCalendarObjectResult => {
+      notifyOfflineCalendarChanged(source.client, source.accountId);
+      notifyOfflineCalendarChanged(dest.client, dest.accountId);
+      return { createdId, createdObject: readBack!, recoveredByUid: wasRecovered };
+    };
+
     if (preDestroyCheck === 'gone') {
+      if (!ownedByThisCreate) {
+        // The copy is in the destination calendar and the original is gone.
+        return finishMove(true);
+      }
       const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
       if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
       throw new CalendarMoveError('not_found', { kind });
     }
 
     if (preDestroyCheck === 'changed') {
+      if (!ownedByThisCreate) {
+        throw new CalendarMoveError('delete_uncertain', { kind });
+      }
       const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
       if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
       if (restartAttempt === 0) {
-        shouldRestart = true;
-      } else {
-        throw new CalendarMoveError('changed_elsewhere', { kind });
+        continue attemptLoop;
       }
+      throw new CalendarMoveError('changed_elsewhere', { kind });
     }
-
-    if (shouldRestart) continue;
 
     // Execute destroy with `ifInState` and bounded retries on `stateMismatch` and lost answers.
     while (true) {
@@ -1585,13 +1758,13 @@ export async function moveCalendarObjectAcrossAccounts(
           source.accountId,
           latestState ? { ifInState: latestState } : undefined,
         );
-        return { createdId, createdObject: readBack, recoveredByUid };
+        return finishMove(recoveredByUid);
       } catch (error) {
         const errType = jmapErrorType(error);
 
         // "not found" is the answer wanted: original is gone.
         if (errType === 'notFound') {
-          return { createdId, createdObject: readBack, recoveredByUid };
+          return finishMove(recoveredByUid);
         }
 
         // `stateMismatch`: another write in the account advanced state; check whether THIS object changed or is already gone.
@@ -1601,8 +1774,7 @@ export async function moveCalendarObjectAcrossAccounts(
           try {
             status = await rereadAndCheckSource();
           } catch (readErr) {
-            if (destroySentWithoutClearAnswer) {
-              // Never roll back once a destroy went out without a clear answer.
+            if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
               throw new CalendarMoveError('delete_uncertain', { kind, cause: readErr });
             }
             const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
@@ -1610,9 +1782,8 @@ export async function moveCalendarObjectAcrossAccounts(
           }
 
           if (status === 'gone') {
-            // Either our earlier timed-out destroy landed, or it was deleted; if we had sent a destroy, move succeeded.
-            if (destroySentWithoutClearAnswer) {
-              return { createdId, createdObject: readBack, recoveredByUid: true };
+            if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
+              return finishMove(true);
             }
             const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
             if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
@@ -1620,14 +1791,13 @@ export async function moveCalendarObjectAcrossAccounts(
           }
 
           if (status === 'changed') {
-            if (destroySentWithoutClearAnswer) {
+            if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
               throw new CalendarMoveError('delete_uncertain', { kind });
             }
             const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
             if (!rolledBack) throw new CalendarMoveError('both_exist', { kind });
             if (restartAttempt === 0) {
-              shouldRestart = true;
-              break;
+              continue attemptLoop;
             }
             throw new CalendarMoveError('changed_elsewhere', { kind });
           }
@@ -1637,7 +1807,7 @@ export async function moveCalendarObjectAcrossAccounts(
             await sleep(STATE_MISMATCH_PAUSE_MS);
             continue;
           }
-          if (destroySentWithoutClearAnswer) {
+          if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
             throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
           }
           const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
@@ -1645,9 +1815,9 @@ export async function moveCalendarObjectAcrossAccounts(
         }
 
         // Clear refusal (JMAP method/set error, HTTP 4xx, RequestNotSentError, OfflineUnavailableError):
-        // roll back only if no earlier destroy went out without a clear answer.
+        // roll back only if the copy is ours and no earlier destroy went out without a clear answer.
         if (isDefiniteNonWrite(error)) {
-          if (destroySentWithoutClearAnswer) {
+          if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
             throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
           }
           const rolledBack = await rollbackDestination(dest, createdId, uid, destroyDelays);
@@ -1666,8 +1836,6 @@ export async function moveCalendarObjectAcrossAccounts(
         throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
       }
     }
-
-    if (shouldRestart) continue;
   }
 
   throw new CalendarMoveError('changed_elsewhere', { kind });

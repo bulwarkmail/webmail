@@ -303,12 +303,21 @@ export function useEventCalendar(
   );
   // Whether the selected calendar belongs to another JMAP account or login than the event.
   const isCrossAccountMove = useMemo(
-    () => !!event && isInOtherAccount(event, { [calendarId]: true }, calendars, accountClientsActiveId),
-    [event, calendarId, calendars, accountClientsActiveId],
+    () => !!event && calendarId !== eventPrimaryCalendarId
+      && isInOtherAccount(event, { [calendarId]: true }, calendars, accountClientsActiveId),
+    [event, calendarId, eventPrimaryCalendarId, calendars, accountClientsActiveId],
   );
   // Only the calendar's owner sets an event's privacy (Stalwart answers a
   // sharee's change with forbidden), so a shared calendar offers no field.
-  const privacyEditable = calendars.find((c) => c.id === calendarId)?.isShared !== true;
+  // When moving across accounts, edits save in the source calendar first, so
+  // keep privacy editable when the source calendar allows it (letting the user
+  // change a private event to public before moving it to a shared calendar).
+  const sourceCalendar = eventPrimaryCalendarId
+    ? calendars.find((c) => c.id === eventPrimaryCalendarId)
+    : undefined;
+  const privacyEditable = isCrossAccountMove
+    ? sourceCalendar?.isShared !== true
+    : calendars.find((c) => c.id === calendarId)?.isShared !== true;
 
   return {
     calendarId, setCalendarId, selectableCalendars, privacyEditable, isCrossAccountMove,
@@ -319,7 +328,7 @@ export function useEventAlerts(
   { event, calendars }: ReturnType<typeof editorProps>,
   { seed }: ReturnType<typeof useEventDisplay>,
   { allDay }: ReturnType<typeof useEventFields>,
-  { calendarId }: ReturnType<typeof useEventCalendar>,
+  { calendarId, isCrossAccountMove }: ReturnType<typeof useEventCalendar>,
 ) {
   // A new event starts on the calendar's default alerts.
   const [useDefaultAlerts, setUseDefaultAlerts] = useState(() => (seed ? seed.useDefaultAlerts === true : true));
@@ -338,19 +347,24 @@ export function useEventAlerts(
   // What defaults mode stands for. Stalwart copies the calendar's defaults
   // into an event only when it is created, so an existing event that stays
   // in its calendar and keeps its all-day state shows the copy it stored;
-  // otherwise the selected calendar's current defaults apply.
+  // otherwise the selected calendar's current defaults apply. During a
+  // cross-account move, edits save in the source calendar first, so defaults
+  // stay tied to the calendar the event is in rather than the destination.
+  const alertCalendarId = isCrossAccountMove && event
+    ? (getPrimaryCalendarId(event) || calendarId)
+    : calendarId;
   const defaultAlerts = useMemo(() => {
     if (
       !refreshDefaults &&
       event?.useDefaultAlerts &&
       event.alerts && Object.keys(event.alerts).length > 0 &&
-      getPrimaryCalendarId(event) === calendarId &&
+      getPrimaryCalendarId(event) === alertCalendarId &&
       !!event.showWithoutTime === allDay
     ) {
       return event.alerts;
     }
-    return getCalendarDefaultAlerts(calendars.find((c) => c.id === calendarId), allDay);
-  }, [refreshDefaults, event, calendars, calendarId, allDay]);
+    return getCalendarDefaultAlerts(calendars.find((c) => c.id === alertCalendarId), allDay);
+  }, [refreshDefaults, event, calendars, alertCalendarId, allDay]);
 
   const customizeAlerts = useCallback(() => {
     const { rows, preserved } = alertsToRows(defaultAlerts);
