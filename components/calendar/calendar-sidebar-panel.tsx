@@ -497,7 +497,7 @@ export function CalendarSidebarPanel({
     const canRename = !!client && !isBirthday && !cal.isShared;
     // A calendar shared with the user can be shared on when they hold the share right, like mail folders (#1939).
     const canShare = onShareCalendar && cal.myRights?.mayShare === true;
-    const canSetDefault = !!client && !isBirthday && writableCollection(cal) && !calendarDefaults.isDefault(cal);
+    const canSetDefault = !!client && !isBirthday && takesEvents(cal, calendars) && writableCollection(cal) && !calendarDefaults.isDefault(cal);
     const canChangeColor = !!onColorChange;
     const hasColorOverride = !!cal.isShared && !!sharedCalendarColors[sharedCalendarColorKey(cal)];
     const canResetColor = !!onResetColor && hasColorOverride;

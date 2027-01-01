@@ -227,6 +227,14 @@ describe('calm Tasks sidebar with shared lists', () => {
     );
     expect(within(section).getByText('team@example.org')).toBeInTheDocument();
     expect(within(section).getAllByTestId('task-list-item')).toHaveLength(2);
+
+    // A VTODO-only task list (even when non-empty and writable) must not offer "Set as default".
+    useTaskStore.setState({ tasks: [makeTask('a:t1', 'a:t', { isShared: true, accountId: 'a' })] } as never);
+    rerender(
+      <CalendarSidebarPanel calendars={[own, teamEmpty, aliceTodoEmpty]} selectedCalendarIds={[]} onToggleVisibility={vi.fn()} client={client} />,
+    );
+    fireEvent.contextMenu(within(section).getByText('Alice Todos'));
+    expect(screen.queryByText('set_as_default')).toBeNull();
   });
 });
 
