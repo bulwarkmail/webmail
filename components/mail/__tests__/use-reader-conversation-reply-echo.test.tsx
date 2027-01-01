@@ -109,7 +109,7 @@ describe('reloadMvConversation resilience, ordering, and body preservation', () 
     useEmailStore.setState({ selectedEmail: msgB, mailboxes: [{ id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc-a' }] } as never);
 
     const source = { client, clientAccountId: 'login-a', accountId: undefined };
-    let state: { emails: Email[]; source: typeof source; threadId: string } | null = {
+    let state: ReaderConversationInput['mvConversationResult'] = {
       emails: [loadedA, msgB], source, threadId: 't1',
     };
     const { result } = renderHook(() => useReaderConversation({
