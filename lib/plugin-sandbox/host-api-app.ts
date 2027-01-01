@@ -135,7 +135,7 @@ export const SHARED_SETTINGS = [
   'disableThreading', 'showPreview', 'listColumns', 'emailsPerPage', 'showVerificationCodes', 'showAttachmentChips', 'showTagChips',
   'groupListByDate',
   'markAsReadDelay', 'markReadOnReply', 'externalContentPolicy', 'mailAttachmentAction', 'emailAlwaysLightMode', 'returnToListAfterAction', 'messageDoubleClick', 'plainTextFont',
-  'deleteAction', 'archiveMode', 'permanentlyDeleteJunk', 'confirmBulkDelete',
+  'deleteAction', 'emptyFolderAction', 'archiveMode', 'permanentlyDeleteJunk', 'confirmBulkDelete',
   'sendDelaySeconds', 'sendConfirmation', 'defaultReplyMode', 'plainTextMode', 'signaturePosition', 'signatureSeparatorEnabled',
   'signatureNewMailEnabled', 'signatureReplyForwardEnabled',
   'requestReadReceiptDefault', 'requestDsnDefault', 'readReceiptResponse', 'autoSelectReplyIdentity', 'archiveAfterReply',
