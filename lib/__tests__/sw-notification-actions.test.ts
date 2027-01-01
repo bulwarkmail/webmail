@@ -604,6 +604,15 @@ describe('what the worker keeps per login', () => {
   }
 
   function setup(caches = new FakeCaches()) {
+    void caches.open(PUSH_CACHE).then((cache) => cache.put(
+      `${ORIGIN}/__push-state/relay-registrations`,
+      new Response(JSON.stringify({
+        entries: {
+          alice: { relay: 'https://relay.example', subscriptionId: 'd-alice', accountLabel: 'alice', perLogin: true },
+          bob: { relay: 'https://relay.example', subscriptionId: 'd-bob', accountLabel: 'bob', perLogin: true },
+        },
+      })),
+    ));
     const fetchMock = vi.fn(async (input: unknown, _init?: RequestInit) => {
       const login = new URL(String(input), ORIGIN).searchParams.get('login') === 'bob' ? 'fp-bob' : 'fp-alice';
       return new Response(JSON.stringify(preview(login)), { status: 200 });

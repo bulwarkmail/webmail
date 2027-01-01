@@ -20,6 +20,8 @@ import { mapFor } from '@/lib/map-for';
 
 export interface NewMail {
   client: IJMAPClient;
+  /** The login id captured when the message arrived, so a replaced client still names its login. */
+  loginId?: string | null;
   /** The JMAP account the message is in. */
   accountId: string;
   email: Email;
@@ -65,6 +67,17 @@ export interface NewMailWatch {
 
 export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWatch {
   const baselines = new WeakMap<IJMAPClient, Map<string, string>>();
+  const clientTags = new WeakMap<IJMAPClient, number>();
+  let nextClientTag = 1;
+  const scopeOf = (client: IJMAPClient, login: string | null, accountId: string) => {
+    if (login) return `${login}|${accountId}`;
+    let tag = clientTags.get(client);
+    if (!tag) {
+      tag = nextClientTag++;
+      clientTags.set(client, tag);
+    }
+    return `client:${tag}|${accountId}`;
+  };
   const seen: string[] = [];
   let queue: Promise<void> = Promise.resolve();
   let stopped = false;
@@ -78,18 +91,19 @@ export function startNewMailWatch(onMail: (mail: NewMail[]) => void): NewMailWat
   };
 
   const report = async (client: IJMAPClient, login: string | null, accountId: string, ids: readonly string[]) => {
-    const fresh = ids.filter((id) => !seen.includes(`${accountId}/${id}`));
+    const scope = scopeOf(client, login, accountId);
+    const fresh = ids.filter((id) => !seen.includes(`${scope}/${id}`));
     if (fresh.length === 0 || stopped) return;
     const [emails, mailboxes] = await Promise.all([client.getSomeEmails(fresh, accountId), client.getAllMailboxes()]);
     // Only what came back counts as told. With the store on, a push can overtake it: the
     // device doesn't have the message yet, and its created event has to be able to tell it.
-    for (const email of emails) seen.push(`${accountId}/${email.id}`);
+    for (const email of emails) seen.push(`${scope}/${email.id}`);
     seen.splice(0, Math.max(0, seen.length - SEEN_LIMIT));
     const own = client.getAccountId();
     const filter = alertFilterFor(login);
     const mail = emails
       .filter((email) => notifyingMailbox(email, accountId, own, mailboxes, filter))
-      .map((email) => ({ client, accountId, email }));
+      .map((email) => ({ client, loginId: login, accountId, email }));
     if (mail.length > 0 && !stopped) onMail(mail);
   };
 

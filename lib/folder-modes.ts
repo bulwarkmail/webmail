@@ -40,3 +40,12 @@ export function noteOpenedFolder(loginId: string, mailboxId: string): string[] {
   writeStoredRecord(RECENT_KEY, { opened });
   return opened;
 }
+
+/** Drops one login's entries from the recent-folders list when that login leaves. */
+export function forgetRecentFolders(loginId: string): void {
+  const prefix = `${loginId}\n`;
+  const current = readRecentFolders();
+  const kept = current.filter((key) => !key.startsWith(prefix));
+  if (kept.length === current.length) return;
+  writeStoredRecord(RECENT_KEY, kept.length > 0 ? { opened: kept } : {});
+}

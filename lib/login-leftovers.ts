@@ -1,5 +1,7 @@
 import { FAVORITES_BY_LOGIN_KEY, MIGRATED_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, forgetFileLists } from '@/lib/files-login-lists';
+import { forgetRecentFolders } from '@/lib/folder-modes';
 import { forgetMailSnapshot, forgetStoreOwners, readEnabled } from '@/lib/offline/state';
+import { forgetDismissedAnnouncement } from '@/lib/org-announcement';
 import { forgetMailViewShape } from '@/lib/boot-skeleton/hints';
 import { forgetMailTracesOf } from '@/lib/mail-traces';
 import { OWN_TAGS_KEY, forgetOwnTags } from '@/lib/own-tags-storage';
@@ -18,6 +20,11 @@ export function forgetLoginLeftovers(accountId: string): void {
   forgetFileLists(accountId);
   forgetTrashOrigins(accountId);
   forgetNotificationFilter(accountId);
+  forgetRecentFolders(accountId);
+  forgetDismissedAnnouncement(accountId);
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(`bulwark-team-seen:${accountId}`);
+  } catch { /* storage blocked */ }
   forgetMailTracesOf(accountId);
   forgetMailViewShape();
   // As long as its mail is still on the device, the next sign-in under this address is compared with it.

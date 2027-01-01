@@ -228,6 +228,10 @@ type CookieStore = Awaited<ReturnType<typeof cookies>>;
  * worker's generic notification (#1509). Renewed here then, once, when
  * `mayRenew` says this is the login the push is for.
  */
+// Keep session probes inside the service worker's 10 s PREVIEW_DEADLINE_MS so
+// one unreachable server cannot stall another login's preview or hang a 409.
+const PREVIEW_PROBE_TIMEOUT_MS = 7_000;
+
 async function openSession(
   cookieStore: CookieStore,
   slot: number,
@@ -237,9 +241,11 @@ async function openSession(
   forwarded: Record<string, string>,
   basePath: string | undefined,
   mayRenew: boolean,
+  signal?: AbortSignal,
 ): Promise<{ res: Response; authHeader: string }> {
   const get = (authHeader: string) => fetchJmapServer(`${serverUrl}/.well-known/jmap`, {
     headers: { Authorization: authHeader, ...forwarded },
+    ...(signal ? { signal } : {}),
   }, trusted);
   const res = await get(ctx.authHeader);
   if (res.status !== 401 || !mayRenew) return { res, authHeader: ctx.authHeader };
@@ -257,74 +263,138 @@ async function openSession(
 // Inbox, nor the message that just arrived there.
 //
 // Ids repeat across servers (and a group account is listed by each member), so
-// the account id alone can leave several logins. On one server, the push's label
-// names the login that registered it and settles it. Not across servers: logins
-// with the same account id share one relay record in this browser (lib/web-push.ts
-// keys it by account id), so the label is only whoever registered last. Whatever
-// doesn't fit answers 'ambiguous' rather than guess: a wrong guess previews another
-// login's mail and opens it there.
-async function resolveTargetForAccount(request: Request, accountId: string, login: string | null, forwarded: Record<string, string>, basePath: string | undefined): Promise<ResolvedTarget | 'ambiguous' | null> {
+// the account id alone can leave several logins. When the browser keeps one
+// relay record per login (`perLogin`), the push's label names the login that
+// registered it and settles it across servers too unless two logins share that
+// label. Older browsers without per-login records share one relay record per
+// bare account id across servers, so any multi-server match stays 'ambiguous':
+// a wrong guess would preview another login's mail and open it there.
+type ProbeOutcome =
+  | { kind: 'match'; target: ResolvedTarget; own: boolean }
+  | { kind: 'miss'; serverUrl: string; slot: number }
+  | { kind: 'unknown'; serverUrl: string; slot: number };
+
+async function resolveTargetForAccount(
+  request: Request,
+  accountId: string,
+  login: string | null,
+  perLogin: boolean,
+  forwarded: Record<string, string>,
+  basePath: string | undefined,
+): Promise<ResolvedTarget | 'ambiguous' | null> {
   const cookieStore = await cookies();
   const contexts: { slot: number; ctx: StalwartAuthContext }[] = [];
   for (let slot = 0; slot < MAX_ACCOUNT_SLOTS; slot++) {
     const ctx = await readPushAuthContext(cookieStore, slot, request);
     if (ctx) contexts.push({ slot, ctx });
   }
+  const name = login?.toLowerCase() ?? null;
+  const matchesLogin = (ctx: Pick<StalwartAuthContext, 'username' | 'accountName'>) => (
+    !!name && (ctx.username.toLowerCase() === name || ctx.accountName?.toLowerCase() === name)
+  );
+  const serverOf = (ctx: Pick<StalwartAuthContext, 'serverUrl'>) => ctx.serverUrl.replace(/\/+$/, '');
+  const namedContexts = name ? contexts.filter(({ ctx }) => matchesLogin(ctx)) : [];
+
+  // Two signed-in slots share the exact login label: never guess between them
+  // and never probe or spend refresh tokens for either slot.
+  if (name && namedContexts.length > 1) return 'ambiguous';
+
+  // Ask only the servers that could actually own this push:
+  // - perLogin + login: only the single matching login (unrelated down servers
+  //   cannot stall it).
+  // - single server + one matching login: only that login.
+  // - multi-server without perLogin, or no login label: every signed-in slot
+  //   must be checked so an unreachable server counts as possible (409).
+  let probeContexts = contexts;
+  if (perLogin && name) {
+    if (namedContexts.length === 0) return null;
+    probeContexts = namedContexts;
+  } else if (name && namedContexts.length === 1) {
+    const servers = new Set(contexts.map(({ ctx }) => serverOf(ctx)));
+    if (servers.size <= 1) probeContexts = namedContexts;
+  }
+
   // Renewing writes a slot's rotated tokens into this answer. Every expired
   // login at once could outgrow a proxy's header buffer, and an answer lost
   // after the providers rotated leaves the browser with spent refresh tokens.
   // So only the login the push names, or the only one there is (#1509).
-  const named = login?.toLowerCase();
-  const mayRenew = (ctx: StalwartAuthContext) => (named
-    ? ctx.username.toLowerCase() === named || ctx.accountName?.toLowerCase() === named
-    : contexts.length === 1);
-  const probes: Promise<{ target: ResolvedTarget; own: boolean } | null>[] = [];
-  for (const { slot, ctx } of contexts) {
-    const serverUrl = ctx.serverUrl.replace(/\/+$/, '');
+  const mayRenew = (ctx: StalwartAuthContext) => (name ? matchesLogin(ctx) : contexts.length === 1);
+  const probes: Promise<ProbeOutcome>[] = [];
+  for (const { slot, ctx } of probeContexts) {
+    const serverUrl = serverOf(ctx);
     probes.push(
-      (async () => {
+      (async (): Promise<ProbeOutcome> => {
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<ProbeOutcome>((resolve) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            resolve({ kind: 'unknown', serverUrl, slot });
+          }, PREVIEW_PROBE_TIMEOUT_MS);
+        });
+        const work = (async (): Promise<ProbeOutcome> => {
+          try {
+            const trusted = await isTrustedJmapServerUrl(serverUrl);
+            const { res, authHeader } = await openSession(
+              cookieStore, slot, ctx, serverUrl, trusted, forwarded, basePath, mayRenew(ctx), controller.signal,
+            );
+            if (!res.ok) return { kind: 'unknown', serverUrl, slot };
+            const session = (await readJsonCapped(res, sessionDocumentMaxBytes(trusted))) as {
+              apiUrl?: string;
+              primaryAccounts?: Record<string, string>;
+              accounts?: Record<string, unknown>;
+            };
+            const mailAccountId = session.primaryAccounts?.['urn:ietf:params:jmap:mail'];
+            // On the host this process reaches, not the server's public one (#627).
+            const apiUrl = rebaseApiUrl(session, serverUrl);
+            if (!apiUrl || !mailAccountId) return { kind: 'unknown', serverUrl, slot };
+            // Shared and group mailboxes are never the primary mail account -
+            // they only appear in session.accounts. Accept those too, or the
+            // SW falls back to a generic "New mail" notification for them. (#839)
+            const isSharedAccount =
+              accountId !== mailAccountId &&
+              Object.prototype.hasOwnProperty.call(session.accounts ?? {}, accountId);
+            if (mailAccountId !== accountId && !isSharedAccount) return { kind: 'miss', serverUrl, slot };
+            return {
+              kind: 'match',
+              target: { authHeader, apiUrl, accountId, trusted, slot, serverUrl, username: ctx.username, accountName: ctx.accountName, principalId: mailAccountId },
+              own: mailAccountId === accountId,
+            };
+          } catch {
+            return { kind: 'unknown', serverUrl, slot };
+          }
+        })();
         try {
-          const trusted = await isTrustedJmapServerUrl(serverUrl);
-          const { res, authHeader } = await openSession(cookieStore, slot, ctx, serverUrl, trusted, forwarded, basePath, mayRenew(ctx));
-          if (!res.ok) return null;
-          const session = (await readJsonCapped(res, sessionDocumentMaxBytes(trusted))) as {
-            apiUrl?: string;
-            primaryAccounts?: Record<string, string>;
-            accounts?: Record<string, unknown>;
-          };
-          const mailAccountId = session.primaryAccounts?.['urn:ietf:params:jmap:mail'];
-          // On the host this process reaches, not the server's public one (#627).
-          const apiUrl = rebaseApiUrl(session, serverUrl);
-          if (!apiUrl || !mailAccountId) return null;
-          // Shared and group mailboxes are never the primary mail account -
-          // they only appear in session.accounts. Accept those too, or the
-          // SW falls back to a generic "New mail" notification for them. (#839)
-          const isSharedAccount =
-            accountId !== mailAccountId &&
-            Object.prototype.hasOwnProperty.call(session.accounts ?? {}, accountId);
-          if (mailAccountId !== accountId && !isSharedAccount) return null;
-          return {
-            target: { authHeader, apiUrl, accountId, trusted, slot, serverUrl, username: ctx.username, accountName: ctx.accountName, principalId: mailAccountId },
-            own: mailAccountId === accountId,
-          };
-        } catch {
-          return null;
+          return await Promise.race([work, timeout]);
+        } finally {
+          if (timer !== undefined) clearTimeout(timer);
         }
       })(),
     );
   }
-  const results = (await Promise.all(probes)).filter((r) => r !== null);
-  if (login && results.length > 0) {
-    const name = login.toLowerCase();
-    const named = results.filter((r) => r.target.username.toLowerCase() === name || r.target.accountName?.toLowerCase() === name);
-    const servers = new Set(results.map((r) => r.target.serverUrl));
-    if (named.length !== 1 || servers.size > 1) return 'ambiguous';
-    return named[0].target;
+  const outcomes = await Promise.all(probes);
+  const matches = outcomes.filter((o): o is Extract<ProbeOutcome, { kind: 'match' }> => o.kind === 'match');
+  const unknowns = outcomes.filter((o): o is Extract<ProbeOutcome, { kind: 'unknown' }> => o.kind === 'unknown');
+
+  if (perLogin && name) {
+    return matches.length === 1 ? matches[0].target : null;
   }
-  const owners = results.filter((r) => r.own);
+  if (matches.length === 0) return null;
+  if (name) {
+    const namedMatches = matches.filter((m) => matchesLogin(m.target));
+    if (namedMatches.length !== 1) return 'ambiguous';
+    const winner = namedMatches[0];
+    const otherServerMatch = matches.some((m) => m.target.serverUrl !== winner.target.serverUrl);
+    const otherServerUnknown = unknowns.some((u) => u.serverUrl !== winner.target.serverUrl);
+    if (otherServerMatch || otherServerUnknown) return 'ambiguous';
+    return winner.target;
+  }
+  if (unknowns.length > 0) return 'ambiguous';
+  const owners = matches.filter((m) => m.own);
   if (owners.length === 1) return owners[0].target;
-  if (results.length === 1) return results[0].target;
-  return results.length > 1 ? 'ambiguous' : null;
+  if (owners.length > 1) return 'ambiguous';
+  if (matches.length === 1) return matches[0].target;
+  return 'ambiguous';
 }
 
 async function resolveDefaultTarget(creds: StalwartCredentials, forwarded: Record<string, string>, basePath: string | undefined): Promise<ResolvedTarget | null> {
@@ -377,7 +447,8 @@ export async function GET(request: NextRequest) {
 
     let target: ResolvedTarget | null = null;
     if (requestedAccountId) {
-      const resolved = await resolveTargetForAccount(request, requestedAccountId, request.nextUrl.searchParams.get('login'), forwarded, basePath);
+      const perLogin = request.nextUrl.searchParams.get('scope') === 'login';
+      const resolved = await resolveTargetForAccount(request, requestedAccountId, request.nextUrl.searchParams.get('login'), perLogin, forwarded, basePath);
       if (!resolved) {
         return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
       }

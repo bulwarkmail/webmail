@@ -145,6 +145,11 @@ export interface LogoutOptions {
    */
   endProviderSession?: boolean;
   /**
+   * A device wipe ends browser-wide Web Push right after recording its own
+   * end-of-wipe marker, so sign-out leaves browser-level push teardown to it.
+   */
+  deferBrowserPush?: boolean;
+  /**
    * The app, not the user, ends this login, and nothing says the login itself
    * is over (an outage, an unknown refusal): local mail and the outbox stay,
    * hidden, for the next sign-in or 30 days.
