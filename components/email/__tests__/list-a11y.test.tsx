@@ -126,6 +126,29 @@ describe('message list as one widget', () => {
     }
   });
 
+  it('moves the Tab stop to a row in view after scrolling ten rows with nothing open', () => {
+    const allIds = Array.from({ length: 15 }, (_, i) => `r${i}`);
+    let scrollOffset = 0;
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const id = this.getAttribute('data-row-key');
+      if (!id) return { top: 0, bottom: 200, left: 0, right: 100, width: 100, height: 200, x: 0, y: 0, toJSON() {} } as DOMRect;
+      const idx = Number(id.slice(1));
+      const top = idx * 60 - scrollOffset;
+      return { top, bottom: top + 60, left: 0, right: 100, width: 100, height: 60, x: 0, y: top, toJSON() {} } as DOMRect;
+    });
+    try {
+      const { rerender } = render(<List ids={allIds.slice(0, 6)} />);
+      expect(option('row r0')).toHaveAttribute('tabindex', '0');
+      // Scroll down by ten rows while keeping the earlier overscan row mounted.
+      scrollOffset = 600;
+      rerender(<List ids={['r0', ...allIds.slice(8, 15)]} />);
+      expect(option('row r10')).toHaveAttribute('tabindex', '0');
+      expect(option('row r0')).toHaveAttribute('tabindex', '-1');
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it('never pulls the focus out of another part of the page', () => {
     const { rerender } = render(<List ids={['a', 'b']} initial="a" />);
     act(() => screen.getByText('outside').focus());

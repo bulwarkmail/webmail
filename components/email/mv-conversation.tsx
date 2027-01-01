@@ -34,6 +34,7 @@ import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { NotesAfter, useHasNotesAfter } from "@/components/team-mailboxes/team-conversation";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationMessageChips } from "./conversation-message-chips";
 import { ImportanceChip } from "./importance-chip";
 import { SenderCheckNotice } from "./sender-check-notice";
 import { SenderNameLine } from "./sender-name-line";
@@ -140,7 +141,7 @@ export function ConversationDate({ date, timeFormat, variant, className }: { dat
  * One message of a Mountain View conversation, folded to its sender, date and
  * snippet. Clicking it unfolds the message in place.
  */
-export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates, blobSource }: { email: Email; blobSource?: EmailBlobContext; onOpen?: (email: Email) => void; timeFormat: '12h' | '24h'; compact?: boolean; shortDates?: boolean }) {
+export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates, blobSource, showTags = true }: { email: Email; blobSource?: EmailBlobContext; onOpen?: (email: Email) => void; timeFormat: '12h' | '24h'; compact?: boolean; shortDates?: boolean; showTags?: boolean }) {
   const tSidebar = useTranslations('sidebar');
   // A plugin may show another sender than From (onSenderResolve, #633).
   const pluginSender = usePluginSender(email);
@@ -175,6 +176,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
           )}
           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
         </span>
+        <ConversationMessageChips email={email} showTags={showTags} className="mt-0.5" />
         <span dir="auto" className="block text-sm text-muted-foreground truncate text-start">{cleanMailListPreview(email.preview)}</span>
       </span>
     </button>
@@ -301,7 +303,7 @@ export function MvExpandedConversationCard({
         <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} brandExact={brandExact} />
         {/* In a narrow pane the buttons go under the sender and recipients rather than squeezing them. */}
         <span className="flex-[1_1_12rem] min-w-0">
-          <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <SenderNameLine
               className="text-sm font-semibold"
               name={sender?.name || sender?.email || ''}
@@ -317,6 +319,7 @@ export function MvExpandedConversationCard({
             <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} className="self-center" />
             <ReceivedLabelChip email={email} className="self-center" />
             <ImportanceChip email={email} className="self-center" />
+            <ConversationMessageChips email={email} className="self-center" />
             <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
           </span>
           <MessageRecipientsLine

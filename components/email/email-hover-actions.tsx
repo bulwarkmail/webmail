@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { Email } from "@/lib/jmap/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import type { HoverAction, HoverEntry } from "@/stores/settings-state";
@@ -61,6 +61,43 @@ interface EmailHoverActionsProps {
    */
   pinToFirstLine?: boolean;
   onTextLine?: boolean;
+}
+
+interface PreMeasuredHoverPlacement {
+  onLine: boolean;
+  top?: number;
+  height?: number;
+}
+
+/**
+ * One-shot strip positions read while layout is clean (on pointerover/focus,
+ * before React mounts the strip). Keyed by the element `reserveRowRoom`
+ * resolves (`[data-row-actions-line]` for inline stacked rows, `[data-menu-row]`
+ * otherwise) and consumed on mount so a later layout change never reuses an
+ * old placement.
+ */
+const preMeasuredPlacement = new WeakMap<HTMLElement, PreMeasuredHoverPlacement>();
+
+/**
+ * Measures where the hover strip belongs inside `row` while layout is still
+ * clean, so `reserveRowRoom` can write its initial `top`/`height` on mount
+ * without forcing a layout or painting a shifted first frame.
+ */
+export function prepareHoverStripPlacement(row: HTMLElement | null): void {
+  if (!row) return;
+  const area = row.querySelector<HTMLElement>("[data-row-actions-line]");
+  if (area) {
+    const line = measureLastLine(area);
+    if (line) preMeasuredPlacement.set(area, { onLine: true, top: line.top, height: line.height });
+    else preMeasuredPlacement.delete(area);
+    return;
+  }
+  const header = row.querySelector<HTMLElement>("[data-row-header]");
+  if (header) {
+    preMeasuredPlacement.set(row, { onLine: false, top: header.offsetTop + header.offsetHeight });
+  } else {
+    preMeasuredPlacement.set(row, { onLine: false });
+  }
 }
 
 const ACTION_CONFIG: Record<HoverAction, {
@@ -163,45 +200,82 @@ function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
   // only armed rows, and keep the strip below the whole header as it resizes.
   const header = onLine ? null : row.querySelector<HTMLElement>("[data-row-header]");
   let roomOn: HTMLElement | null = null;
-  const release = () => roomOn?.removeAttribute("data-hover-actions-shown");
+  const release = () => {
+    if (roomOn?.hasAttribute("data-hover-actions-shown")) roomOn.removeAttribute("data-hover-actions-shown");
+  };
   const apply = () => {
-    if (header) actions.style.top = `${header.offsetTop + header.offsetHeight}px`;
-    const room = onLine ? placeOnLastLine(actions, row) : row;
+    // Batch every layout read before any style or attribute write so a hover
+    // never triggers read-after-write reflows.
+    const headerTop = header ? header.offsetTop + header.offsetHeight : null;
+    const linePlacement = onLine ? measureLastLine(row) : null;
+    const room = onLine ? (linePlacement?.line ?? null) : row;
+    const width = actions.offsetWidth;
+    const lineRectHeight =
+      room && onLine && width > 0 && !room.hasAttribute("data-hover-actions-shown")
+        ? room.getBoundingClientRect().height
+        : null;
+
+    if (headerTop !== null) {
+      const nextTop = `${headerTop}px`;
+      if (actions.style.top !== nextTop) actions.style.top = nextTop;
+    }
+    if (linePlacement) {
+      const nextHeight = `${linePlacement.height}px`;
+      const nextTop = `${linePlacement.top}px`;
+      if (actions.style.height !== nextHeight) actions.style.height = nextHeight;
+      if (actions.style.top !== nextTop) actions.style.top = nextTop;
+    }
     if (room !== roomOn) release();
     roomOn = room;
     if (!room) return;
-    const width = actions.offsetWidth;
     if (width > 0) {
-      if (onLine && !room.hasAttribute("data-hover-actions-shown")) room.style.setProperty("--row-line-h", `${room.getBoundingClientRect().height}px`);
-      room.style.setProperty("--row-actions-w", `${width}px`);
-      room.setAttribute("data-hover-actions-shown", "");
-    } else {
+      if (lineRectHeight !== null) room.style.setProperty("--row-line-h", `${lineRectHeight}px`);
+      const nextWidth = `${width}px`;
+      if (room.style.getPropertyValue("--row-actions-w") !== nextWidth) {
+        room.style.setProperty("--row-actions-w", nextWidth);
+      }
+      if (!room.hasAttribute("data-hover-actions-shown")) room.setAttribute("data-hover-actions-shown", "");
+    } else if (room.hasAttribute("data-hover-actions-shown")) {
       room.removeAttribute("data-hover-actions-shown");
     }
   };
-  apply();
-  if (typeof ResizeObserver === "undefined") return release;
+  const pre = preMeasuredPlacement.get(row);
+  if (pre) preMeasuredPlacement.delete(row);
+
+  if (typeof ResizeObserver === "undefined") {
+    apply();
+    return release;
+  }
+  if (pre && pre.onLine === onLine) {
+    // Apply the pre-measured position straight to style without reading layout,
+    // then let ResizeObserver deliver the width measurement before paint.
+    if (pre.height !== undefined) actions.style.height = `${pre.height}px`;
+    if (pre.top !== undefined) actions.style.top = `${pre.top}px`;
+  } else {
+    // No matching pre-measured entry (e.g. layout or mode changed while armed):
+    // measure synchronously so the strip always mounts in place.
+    apply();
+  }
   // Shown and hidden by CSS (hover, keyboard focus): its size says which.
   const observer = new ResizeObserver(apply);
   observer.observe(actions);
   if (header) observer.observe(header);
-  if (onLine) observer.observe(row);
+  if (onLine || header) observer.observe(row);
   return () => {
     observer.disconnect();
     release();
   };
 }
 
-function placeOnLastLine(actions: HTMLElement, area: HTMLElement): HTMLElement | null {
+function measureLastLine(area: HTMLElement): { line: HTMLElement; height: number; top: number } | null {
   const line = [...area.querySelectorAll<HTMLElement>("[data-row-line]")].filter((el) => el.offsetHeight > 0).pop();
   if (!line) return null;
   const lastChip = line.dataset.rowLine === "chips" ? line.firstElementChild?.lastElementChild : null;
   const box = lastChip instanceof HTMLElement ? lastChip : line;
   const lineHeight = line.tagName === "P" ? parseFloat(getComputedStyle(line).lineHeight) : NaN;
-  const height = Number.isFinite(lineHeight) ? Math.min(lineHeight, box.offsetHeight) : box.offsetHeight;
-  actions.style.height = `${height}px`;
-  actions.style.top = `${box.offsetTop + box.offsetHeight - height}px`;
-  return line;
+  const boxHeight = box.offsetHeight;
+  const height = Number.isFinite(lineHeight) ? Math.min(lineHeight, boxHeight) : boxHeight;
+  return { line, height, top: box.offsetTop + boxHeight - height };
 }
 
 export function EmailHoverActions({
@@ -227,6 +301,20 @@ export function EmailHoverActions({
   const tagScope = useEmailTagScope(email);
   const configuredHoverActions = useSettingsStore((state) => state.hoverActions);
   const mountainView = useSettingsStore((state) => state.interfaceLayout === 'mountain-view');
+  const density = useSettingsStore((state) => state.density);
+  const floatingElRef = useRef<HTMLDivElement | null>(null);
+  const floatingRef = useCallback((el: HTMLDivElement | null) => {
+    floatingElRef.current = el;
+    return reserveRowRoom(el);
+  }, []);
+  const prevDensityRef = useRef(density);
+  useLayoutEffect(() => {
+    if (prevDensityRef.current === density) return;
+    prevDensityRef.current = density;
+    const el = floatingElRef.current;
+    const header = el?.closest<HTMLElement>("[data-menu-row]")?.querySelector<HTMLElement>("[data-row-header]");
+    if (el && header) el.style.top = `${header.offsetTop + header.offsetHeight}px`;
+  }, [density]);
   const archiveActionEnabled = useArchiveActionEnabled();
   const hoverActions = withoutArchiveIfOff(
     mountainView ? mountainViewHoverActions(configuredHoverActions) : configuredHoverActions,
@@ -462,7 +550,7 @@ export function EmailHoverActions({
           CORNER_CLASSES[hoverActionsCorner],
           !mountainView && hoverActionsCorner.startsWith('bottom') && "items-end",
         )}
-        ref={mountainView ? undefined : reserveRowRoom}
+        ref={mountainView ? undefined : floatingRef}
         data-floating-side={hoverActionsCorner.endsWith('left') ? 'left' : 'right'}
       >
         <div className="relative flex items-center rounded-lg shadow-md border border-border overflow-hidden bg-background">

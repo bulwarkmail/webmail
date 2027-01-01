@@ -302,11 +302,16 @@ export function sourceRowMatcher(state: EmailStore, emailId: string, login: stri
  * The folders of JMAP account `accountId` as `login` lists them. A folder
  * without an account id is one of the login's own account.
  */
-export function accountFolders(state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'>, login: string, accountId: string, ownAccountId: string | undefined): Mailbox[] {
+export function accountFolders(
+  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'> & Partial<Pick<EmailStore, 'accountSharedMailboxes'>>,
+  login: string, accountId: string, ownAccountId: string | undefined,
+): Mailbox[] {
   const cached = state.accountMailboxes[sourceMailboxesKey(login, accountId)];
   if (cached) return cached;
-  const list = login === useAuthStore.getState().activeAccountId ? state.mailboxes : state.accountMailboxes[login];
-  return (list ?? []).filter((mailbox) => (mailbox.accountId
+  const list = login === useAuthStore.getState().activeAccountId
+    ? state.mailboxes
+    : [...(state.accountMailboxes[login] ?? []), ...(state.accountSharedMailboxes?.[login] ?? [])];
+  return list.filter((mailbox) => (mailbox.accountId
     ? mailbox.accountId === accountId
     : !mailbox.isShared && accountId === ownAccountId));
 }
@@ -618,7 +623,7 @@ export function sourceMailboxesKey(clientAccountId: string, jmapAccountId: strin
  * whichever login's list was fetched last when two logins share account ids.
  */
 export function sourceMailboxes(
-  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'>,
+  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'> & Partial<Pick<EmailStore, 'accountSharedMailboxes'>>,
   clientAccountId: string,
   jmapAccountId: string,
 ): Mailbox[] {
