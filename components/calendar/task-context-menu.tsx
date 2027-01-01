@@ -1,10 +1,12 @@
 "use client";
 
+import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { addDays, format, nextMonday } from "date-fns";
 import {
   ContextMenu,
   ContextMenuCheckItem,
+  ContextMenuHeader,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuSubMenu,
@@ -20,6 +22,8 @@ import { taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { isRecurringTask } from "@/lib/calendar-task-scope";
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { disambiguateCalendarLabel, groupTaskCalendars } from "@/lib/calendar-targets";
+import { useAccountStore } from "@/stores/account-store";
 
 /** What the menu's Due date items set: a day, or no date. */
 export type TaskDueChoice = "today" | "tomorrow" | "next-week" | "none";
@@ -57,7 +61,7 @@ interface TaskContextMenuProps {
   onClose: () => void;
   menuRef: React.RefObject<HTMLDivElement | null>;
   onOpen: () => void;
-  onToggleComplete: () => void;
+  onToggleComplete?: () => void;
   onSetDue?: (choice: TaskDueChoice) => void;
   /** The lists the task can go to; the one it's in is marked. */
   lists?: Calendar[];
@@ -80,17 +84,27 @@ export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOp
   const t = useTranslations("calendar");
   const tPc = useTranslations("ux_p3_pim_pc");
   const shownName = useCollectionNames();
+  const accounts = useAccountStore((s) => s.accounts);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const done = task.progress === "completed";
   const handle = (fn: () => void) => () => {
     fn();
     onClose();
   };
   const moveTargets = lists ?? [];
+  const moveGroups = groupTaskCalendars(moveTargets, accounts, activeAccountId, t("my_calendars"));
+  const listLabel = (list: Calendar) => disambiguateCalendarLabel(
+    list,
+    moveTargets,
+    (c) => shownName.calendar(c as Calendar),
+    accounts,
+    activeAccountId,
+  );
 
   return (
     <ContextMenu ref={menuRef} isOpen={isOpen} position={position} onClose={onClose} label={task.title || t("tasks.no_title")}>
       <ContextMenuItem icon={Eye} label={tPc("task_open")} onClick={handle(onOpen)} shortcut="Enter" />
-      <ContextMenuItem icon={done ? RotateCcw : Check} label={done ? t("tasks.mark_incomplete") : t("tasks.mark_complete")} onClick={handle(onToggleComplete)} testId="task-menu-toggle" />
+      {onToggleComplete && <ContextMenuItem icon={done ? RotateCcw : Check} label={done ? t("tasks.mark_incomplete") : t("tasks.mark_complete")} onClick={handle(onToggleComplete)} testId="task-menu-toggle" />}
       {onAddSubtask && <ContextMenuItem icon={Subtask} label={t("tasks.add_subtask")} onClick={handle(onAddSubtask)} testId="task-menu-add-subtask" />}
       {onSetDue && (
         <ContextMenuSubMenu icon={CalendarDue} label={t("tasks.due_date")} testId="task-menu-due">
@@ -104,14 +118,20 @@ export function TaskContextMenu({ task, position, isOpen, onClose, menuRef, onOp
       )}
       {onMoveTo && moveTargets.length > 1 && (
         <ContextMenuSubMenu icon={FolderInput} label={tPc("move_to_list")} testId="task-menu-move">
-          {moveTargets.map((list) => (
-            <ContextMenuCheckItem
-              key={list.id}
-              kind="radio"
-              label={shownName.calendar(list)}
-              checked={!!task.calendarIds?.[list.id]}
-              onClick={handle(() => { if (!task.calendarIds?.[list.id]) onMoveTo(list.id); })}
-            />
+          {moveGroups.map((group, groupIndex) => (
+            <Fragment key={group.key}>
+              {groupIndex > 0 && <ContextMenuSeparator />}
+              {group.label !== null && <ContextMenuHeader>{group.label}</ContextMenuHeader>}
+              {group.calendars.map((list) => (
+                <ContextMenuCheckItem
+                  key={list.id}
+                  kind="radio"
+                  label={listLabel(list)}
+                  checked={!!task.calendarIds?.[list.id]}
+                  onClick={handle(() => { if (!task.calendarIds?.[list.id]) onMoveTo(list.id); })}
+                />
+              ))}
+            </Fragment>
           ))}
         </ContextMenuSubMenu>
       )}

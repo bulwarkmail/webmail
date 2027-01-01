@@ -2,6 +2,7 @@ import { addDays, differenceInCalendarDays, format, isBefore, isSameDay, parseIS
 import type { Calendar, CalendarTask } from "@/lib/jmap/types";
 import type { TaskViewFilter } from "@/stores/task-store";
 import { compareTasksByManualOrder, type TaskSortOrder } from "@/lib/task-order";
+import { takesEvents } from "@/lib/calendar-targets";
 import { dateForWall, parseWall, wallClockFieldsAsUtc, wallString } from "@/lib/calendar-zoned-time";
 import { EVENT_STEPS, generateDates } from "@/lib/recurrence-dates";
 import {
@@ -27,13 +28,17 @@ export interface TaskDateRange {
 export function filterTasksByCalendars(
   tasks: CalendarTask[],
   selectedCalendarIds: string[],
-  calendars: Pick<Calendar, "id" | "isTasksOnly">[] = [],
+  calendars: (Pick<Calendar, "id" | "isTasksOnly"> & Partial<Calendar>)[] = [],
   hiddenTaskListIds: string[] = [],
 ): CalendarTask[] {
   const visible = new Set(selectedCalendarIds);
   const hidden = new Set(hiddenTaskListIds);
+  const fullCalendars = calendars as Calendar[];
   for (const cal of calendars) {
     if (!cal.isTasksOnly) continue;
+    // Shared calendars that still take events stay in the event sidebar and
+    // follow selectedCalendarIds instead of hiddenTaskListIds.
+    if (cal.isShared && takesEvents(cal as Calendar, fullCalendars)) continue;
     if (hidden.has(cal.id)) visible.delete(cal.id);
     else visible.add(cal.id);
   }

@@ -104,6 +104,9 @@ export interface MailReaderProps {
   handleDelete: (emailToDelete?: Email | null) => Promise<void>;
   handleDeleteConversation: (members: Email[], leave: () => void, reopen?: (() => void) | undefined) => Promise<void>;
   deleteReaderConversationEmail: (email: Email, source: EmailBlobContext) => void;
+  /** Move or a tag in one conversation message's ⋮: that message alone (#2703). */
+  moveReaderConversationEmail: (email: Email, mailboxId: string, source: EmailBlobContext) => void;
+  tagReaderConversationEmail: (email: Email, tagId: string, source: EmailBlobContext) => void;
   handleMoveConversation: ((members: Email[], leave: () => void, reopen?: (() => void) | undefined) => void) | undefined;
   handleDownloadAttachment: (blobId: string, name: string, type?: string | undefined, forceDownload?: boolean | undefined, source?: EmailBlobContext | undefined, place?: DocumentPlaceEntry["options"]) => Promise<boolean>;
   handleEditAsNew: (email: Email) => Promise<void>;
@@ -119,7 +122,7 @@ export interface MailReaderProps {
   handleMobileBack: () => void;
   /** The message takes the list's place. */
   isFocusedMailLayout: boolean;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email, onUndone?: () => void) => Promise<boolean>;
   handleMvPopOut: () => void;
   handleNavigateNext: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
   handleNavigatePrev: (() => Promise<OpenEmailOutcome> | undefined) | undefined;
@@ -128,7 +131,7 @@ export interface MailReaderProps {
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
   handleSaveQuickReplyDraft: (body: string, extra?: { identityId?: string; email?: Email; login?: string }) => Promise<string | void>;
-  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email) => Promise<void>;
+  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email, onUndone?: () => void) => Promise<boolean>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
   handleToggleStar: () => Promise<void>;
   handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
@@ -180,7 +183,8 @@ export function renderMailReader(get: StoreGet, {
   activeAccountId, activeEmails, announceRescheduled, archiveActionEnabled, cancelScheduledForEdit, composeAgain, client,
   composerNode, currentMailboxName, cursorOnly, deepLinkPane, discardReplyDraft, discardingDraftIds,
   dockedReply, emptyPaneBesideList, fullscreenReading, isFocusedMailLayout, handleArchive, handleCancelScheduledSend, handleCompose, handleDelete,
-  handleDeleteConversation, deleteReaderConversationEmail, handleMoveConversation, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
+  handleDeleteConversation, deleteReaderConversationEmail, moveReaderConversationEmail, tagReaderConversationEmail,
+  handleMoveConversation, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect,
   handleForward, handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam,
   handleSpamRow, handleUndoSpamRow,
   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut, handleNavigateNext,
@@ -304,6 +308,8 @@ export function renderMailReader(get: StoreGet, {
           await handleForward(full ?? e);
         } : undefined}
         onDeleteConversationEmail={readerConversationView ? deleteReaderConversationEmail : undefined}
+        onMoveConversationEmail={readerConversationView && !readerMove.unavailable ? moveReaderConversationEmail : undefined}
+        onTagConversationEmail={readerConversationView ? tagReaderConversationEmail : undefined}
         mvInlineComposer={mvInlineReply ? <MvComposeInline onPopOut={handleMvPopOut}>{composerNode}</MvComposeInline> : undefined}
         replyComposerOpen={dockedReply}
         replyDraft={replyDraft && selectedEmail && replyDraft.emailKey === emailKeyFor(selectedEmail) && !discardingDraftIds.has(replyDraft.draft.id) ? {

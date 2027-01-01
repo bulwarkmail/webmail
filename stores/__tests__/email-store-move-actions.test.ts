@@ -9,7 +9,7 @@ import { JMAPClient } from '@/lib/jmap/client';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
 import { RequestSlots } from '@/lib/jmap/core/request-slots';
 import { type CrossAccountMoveReceipt, type EmailRestoreBatch } from '@/stores/email/types';
-import { moveFoldersFor } from '@/stores/email/routing';
+import { moveFoldersFor, sourceMailboxesKey } from '@/stores/email/routing';
 import { useAccountStore } from '@/stores/account-store';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import type { Mailbox, Email } from '@/lib/jmap/types';
@@ -1700,5 +1700,135 @@ describe('remove from folder', () => {
 
       await expect(jmap.removeEmailsFromMailbox(['e1'], 'inbox')).rejects.toThrow();
     });
+  });
+});
+
+describe('stale unified folder cache on source move', () => {
+  beforeAll(freshStores);
+
+  const folder = (id: string, name: string, extra: Partial<Mailbox> = {}): Mailbox => ({
+    id, name, sortOrder: 0, totalEmails: 0, unreadEmails: 0, totalThreads: 0, unreadThreads: 0,
+    isSubscribed: true, isShared: false, accountId: 'acc-a', ...extra,
+  } as Mailbox);
+
+  it('moves to a newly created folder after fetchMailboxes drops an older unified snapshot', async () => {
+    const inbox = folder('inbox', 'Inbox', { role: 'inbox' });
+    const archive = folder('archive', 'Archive', { role: 'archive' });
+    const projects = folder('projects', 'Projects');
+    const ownClient = {
+      getAccountId: () => 'acc-a',
+      getAllMailboxesWithState: vi.fn().mockResolvedValue({ mailboxes: [inbox, archive, projects], states: {} }),
+      moveEmail: vi.fn().mockResolvedValue(undefined),
+    } as unknown as IJMAPClient;
+    const msg = emailIn('m1', 'inbox');
+
+    useAuthStore.setState({
+      activeAccountId: 'login-a',
+      client: ownClient,
+      getClientForAccount: (id: string) => (id === 'login-a' ? ownClient : undefined),
+      getAllConnectedClients: () => new Map([['login-a', ownClient]]),
+    } as never);
+    useEmailStore.setState({
+      mailboxes: [inbox, archive],
+      accountMailboxes: {
+        // Stale snapshot left behind by an earlier Unified Inbox visit.
+        [sourceMailboxesKey('login-a', 'acc-a')]: [inbox, archive],
+      },
+      viewingAccountId: null,
+      selectedMailbox: 'inbox',
+      emails: [msg],
+      selectedEmail: msg,
+    });
+
+    await useEmailStore.getState().fetchMailboxes(ownClient);
+
+    const moved = await useEmailStore.getState().moveToMailbox(
+      ownClient, 'm1', 'projects', undefined, { clientAccountId: 'login-a', email: msg },
+    );
+
+    expect(moved).toBe(true);
+    expect(ownClient.moveEmail).toHaveBeenCalledWith('m1', 'projects', undefined);
+  });
+
+  it('keeps secondary login shared snapshots when only its own folders refresh, and invalidates unified cache on rename, delete and delta', async () => {
+    const { buildUnifiedAccountClients, invalidateUnifiedMailboxes, loadAccountMailboxes } = await import('@/stores/email/account-clients');
+    const { sourceMailboxes } = await import('@/stores/email/routing');
+    const { useAccountStore } = await import('@/stores/account-store');
+    const { useSettingsStore } = await import('@/stores/settings-store');
+    const { usePolicyStore } = await import('@/stores/policy-store');
+
+    invalidateUnifiedMailboxes();
+    const ownA = [folder('a-inbox', 'Inbox', { role: 'inbox' }), folder('mb-work', 'OldName')];
+    const ownB = [folder('b-inbox', 'Inbox', { role: 'inbox', accountId: 'acc-b' })];
+    const teamB = [folder('acc-team:t-inbox', 'Team', { role: 'inbox', originalId: 't-inbox', accountId: 'acc-team', isShared: true })];
+    let currentA = ownA;
+    const clientA = {
+      getAccountId: () => 'acc-a',
+      getServerUrl: () => 'https://a.example',
+      getUsername: () => 'a@example.org',
+      getAllMailboxes: vi.fn(async () => currentA),
+      getMailboxes: vi.fn(async () => currentA),
+      updateMailbox: vi.fn(async () => { currentA = [ownA[0], folder('mb-work', 'Renamed')]; }),
+      deleteMailbox: vi.fn(async () => { currentA = [ownA[0]]; }),
+      getMailboxChanges: vi.fn(async () => ({ oldState: 's1', newState: 's2', hasMoreChanges: false, created: [], updated: ['mb-work'], destroyed: [] })),
+      getMailboxesByIds: vi.fn(async () => [folder('mb-work', 'PushedName')]),
+      hiddenMailboxIds: () => [],
+    } as unknown as IJMAPClient;
+    const clientB = {
+      getAccountId: () => 'acc-b',
+      getServerUrl: () => 'https://b.example',
+      getUsername: () => 'b@example.org',
+      getAllMailboxes: vi.fn(async () => [...ownB, ...teamB]),
+      getMailboxes: vi.fn(async () => ownB),
+    } as unknown as IJMAPClient;
+
+    useAccountStore.setState({
+      accounts: [
+        { id: 'login-a', email: 'a@example.org', label: 'A', isConnected: true } as never,
+        { id: 'login-b', email: 'b@example.org', label: 'B', isConnected: true } as never,
+      ],
+      activeAccountId: 'login-a',
+    });
+    useAuthStore.setState({
+      activeAccountId: 'login-a',
+      client: clientA,
+      getClientForAccount: (id: string) => (id === 'login-a' ? clientA : id === 'login-b' ? clientB : undefined),
+      getAllConnectedClients: () => new Map([['login-a', clientA], ['login-b', clientB]]),
+    } as never);
+    useSettingsStore.setState({ unifiedCrossAccount: true, includeGroupInUnified: true } as never);
+    usePolicyStore.setState({ isFeatureEnabled: () => true } as never);
+    useEmailStore.setState({
+      mailboxes: ownA,
+      mailboxSyncStates: { 'acc-a': 's1' },
+      accountMailboxes: {},
+      accountSharedMailboxes: {},
+      viewingAccountId: null,
+      selectedMailbox: 'a-inbox',
+    });
+
+    await buildUnifiedAccountClients({ includeGroup: true });
+    expect(sourceMailboxes(useEmailStore.getState(), 'login-b', 'acc-team')).toHaveLength(1);
+
+    // Refreshing login-b's own folders must keep its shared-account snapshot intact.
+    await useEmailStore.getState().fetchAccountMailboxes(clientB, 'login-b');
+    await loadAccountMailboxes(clientB, 'login-b');
+    expect(sourceMailboxes(useEmailStore.getState(), 'login-b', 'acc-team')).toHaveLength(1);
+
+    // Renaming a folder drops the own snapshot and invalidates the unified cache.
+    await useEmailStore.getState().renameMailbox(clientA, 'mb-work', 'Renamed');
+    await buildUnifiedAccountClients({ includeGroup: true });
+    expect(sourceMailboxes(useEmailStore.getState(), 'login-a', 'acc-a').find((m) => m.id === 'mb-work')?.name).toBe('Renamed');
+
+    // A pushed mailbox delta also drops the own snapshot and invalidates the unified cache.
+    currentA = [ownA[0], folder('mb-work', 'PushedName')];
+    await useEmailStore.getState().applyMailboxDelta(clientA, { 'acc-a': { Mailbox: 's2' } });
+    expect(useEmailStore.getState().accountMailboxes[sourceMailboxesKey('login-a', 'acc-a')]).toBeUndefined();
+    await buildUnifiedAccountClients({ includeGroup: true });
+    expect(sourceMailboxes(useEmailStore.getState(), 'login-a', 'acc-a').find((m) => m.id === 'mb-work')?.name).toBe('PushedName');
+
+    // Deleting a folder also invalidates the unified cache so it does not reappear.
+    await useEmailStore.getState().deleteMailbox(clientA, 'mb-work');
+    await buildUnifiedAccountClients({ includeGroup: true });
+    expect(sourceMailboxes(useEmailStore.getState(), 'login-a', 'acc-a').some((m) => m.id === 'mb-work')).toBe(false);
   });
 });

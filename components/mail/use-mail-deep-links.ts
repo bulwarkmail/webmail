@@ -8,6 +8,7 @@ import { useAccountStore, waitForConnectedAccount } from "@/stores/account-store
 import { severalLogins } from "@/lib/sole-login";
 import { toast } from "@/stores/toast-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { currentStoreEpoch } from "@/lib/store-epoch";
 import { freshMailboxes } from "@/components/mail/fresh-mailboxes";
 import { isFilterEmpty } from "@/lib/jmap/search-utils";
 import { requestTabReply } from "@/lib/pwa-notify/tab-reply";
@@ -43,6 +44,8 @@ export interface MailDeepLinksInput {
   t: ReturnType<typeof useTranslations>;
   /** Declared further down the page; called once it has rendered, each as that render's. */
   later: {
+    beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<boolean>;
+    closeComposerThen?: (proceed: () => void | Promise<void>) => Promise<boolean>;
     handleLinkedFolderSelect: (mailboxId: string, activeClient?: IJMAPClient) => Promise<void>;
     loadMvConversation: (ref: Email, fallback: IJMAPClient, source?: EmailBlobContext | undefined) => Promise<Email[] | null>;
     showListOnPhone: () => void;
@@ -62,7 +65,7 @@ export function useMailDeepLinks({
 }: MailDeepLinksInput) {
   const emailStore = useEmailStoreApi();
   const isFolderTab = useIsFolderTab();
-  const { handleLinkedFolderSelect, loadMvConversation, showListOnPhone, withLoadedBodies } = later;
+  const { beforeLeaveList, closeComposerThen, handleLinkedFolderSelect, loadMvConversation, showListOnPhone, withLoadedBodies } = later;
   // The page's newest, for a link that switched logins on the way: the one of
   // the render it started in still reads through the login before.
   const openFolderRef = useRef(handleLinkedFolderSelect);
@@ -111,14 +114,19 @@ export function useMailDeepLinks({
     if (folder && !isFolderShown(folder)) void openFolderRef.current(folder, activeClient);
     selectEmail(email);
   };
+  const findLinkedFolder = (
+    link: Extract<MailDeepLink, { kind: 'folder' }>,
+    targetClient: IJMAPClient,
+    folders: Mailbox[],
+  ) => resolveFolderRef(
+    link.ref,
+    folders,
+    link.ownerAccountId === targetClient.getAccountId() ? undefined : link.ownerAccountId,
+  );
+
   const applyMailDeepLink = async (link: MailDeepLink, opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean }) => {
-    // The folder list before an account switch, if one happened: until the
-    // new mailbox's folders arrive the store still holds these (or nothing).
-    let switchedFrom: Mailbox[] | null = null;
     // One that opens in a tab of its own takes nothing from the one before.
     const opensTab = isEmbedded && link.kind === 'message' && !link.folderRef;
-    const linkSeq = opensTab ? linkSeqRef.current : ++linkSeqRef.current;
-    const isNewest = () => linkSeq === linkSeqRef.current;
     // A permalink can name the account it belongs to. Ids are only meaningful
     // within their account, so switch first - but only to a login that is
     // actually connected; we can't authenticate on someone's behalf. A push
@@ -137,6 +145,9 @@ export function useMailDeepLinks({
       toast.error(t('account_routing.link_names_no_account'));
       return;
     }
+
+    const linkSeq = opensTab ? linkSeqRef.current : ++linkSeqRef.current;
+    const isNewest = () => linkSeq === linkSeqRef.current;
     const switchesAccount = !!linkAccountId && linkAccountId !== useAuthStore.getState().activeAccountId;
     if (switchesAccount) {
       const startedOn = useAuthStore.getState().activeAccountId;
@@ -155,37 +166,85 @@ export function useMailDeepLinks({
         || useAuthStore.getState().activeAccountId !== startedOn
         || !startedIn.ownsLoading()
         || (emailStore.getState().selectedEmail?.id ?? null) !== (startedIn.stillOpen() ? startedWith : null)) return;
-      switchedFrom = emailStore.getState().mailboxes;
-      // A phone's conversation is the login's that is left.
-      showListOnPhone();
-      await switchAccount(linkAccountId);
-      // Overtaken or failed: the folders on screen are not the link's account's.
-      if (useAuthStore.getState().activeAccountId !== linkAccountId) return;
     }
 
-    const activeClient = useAuthStore.getState().client;
-    if (!activeClient) return;
-
-    if (link.kind === 'folder') {
-      const mailboxes = switchedFrom
-        ? await freshMailboxes(switchedFrom)
-        : emailStore.getState().mailboxes;
-      const mailboxId = resolveFolderRef(
-        link.ref,
-        mailboxes,
-        link.ownerAccountId === activeClient.getAccountId() ? undefined : link.ownerAccountId,
-      );
-      if (!mailboxId) {
+    const gate = !opts?.onLoad && !opensTab
+      ? (link.kind === 'folder' ? beforeLeaveList : closeComposerThen)
+      : undefined;
+    if (gate && link.kind === 'folder') {
+      const liveState = emailStore.getState();
+      const targetClient = switchesAccount
+        ? useAuthStore.getState().getClientForAccount(linkAccountId)
+        : useAuthStore.getState().client;
+      const targetFolders = switchesAccount
+        ? [...(liveState.accountMailboxes[linkAccountId] ?? []), ...(liveState.accountSharedMailboxes[linkAccountId] ?? [])]
+        : liveState.mailboxes;
+      if (targetClient && targetFolders.length > 0 && !findLinkedFolder(link, targetClient, targetFolders)) {
         toast.error(t('deep_link.folder_not_found'));
         return;
       }
-      // Reloading the page lands here with the folder the boot fetch has just
-      // loaded; selecting it again re-fetched it under the loading overlay,
-      // so the list flashed right after it appeared.
-      if (opts?.onLoad && !switchesAccount && isFolderShown(mailboxId)) return;
-      await openFolderRef.current(mailboxId, activeClient);
+    }
+
+    const run = async () => {
+      if (!mailAppMountedRef.current || !isNewest()) return;
+      // The folder list before an account switch, if one happened: until the
+      // new mailbox's folders arrive the store still holds these (or nothing).
+      let switchedFrom: Mailbox[] | null = null;
+      if (switchesAccount) {
+        if (!useAuthStore.getState().getClientForAccount(linkAccountId)) {
+          toast.error(t('deep_link.account_unavailable'));
+          return;
+        }
+        switchedFrom = emailStore.getState().mailboxes;
+        // A phone's conversation is the login's that is left.
+        showListOnPhone();
+        await switchAccount(linkAccountId);
+        // Overtaken or failed: the folders on screen are not the link's account's.
+        if (!isNewest() || useAuthStore.getState().activeAccountId !== linkAccountId) return;
+      }
+
+      const activeClient = useAuthStore.getState().client;
+      if (!activeClient) return;
+
+      if (link.kind === 'folder') {
+        const mailboxes = switchedFrom
+          ? await freshMailboxes(switchedFrom)
+          : emailStore.getState().mailboxes;
+        const mailboxId = findLinkedFolder(link, activeClient, mailboxes);
+        if (!mailboxId) {
+          toast.error(t('deep_link.folder_not_found'));
+          return;
+        }
+        // Reloading the page lands here with the folder the boot fetch has just
+        // loaded; selecting it again re-fetched it under the loading overlay,
+        // so the list flashed right after it appeared.
+        if (opts?.onLoad && !switchesAccount && isFolderShown(mailboxId)) return;
+        await openFolderRef.current(mailboxId, activeClient);
+        return;
+      }
+
+      await openLinkedItem(link, activeClient, switchedFrom, opensTab, isNewest, opts);
+    };
+
+    if (gate) {
+      const epoch = currentStoreEpoch();
+      await gate(async () => {
+        if (currentStoreEpoch() !== epoch) return;
+        await run();
+      });
       return;
     }
+    await run();
+  };
+
+  const openLinkedItem = async (
+    link: Extract<MailDeepLink, { kind: 'message' | 'thread' }>,
+    activeClient: IJMAPClient,
+    switchedFrom: Mailbox[] | null,
+    opensTab: boolean,
+    isNewest: () => boolean,
+    opts?: { onLoad?: boolean; replyText?: string; fromAddress?: boolean },
+  ) => {
 
     if (link.kind === 'message') {
       // In the Pro shell a message permalink opens as its own fullscreen

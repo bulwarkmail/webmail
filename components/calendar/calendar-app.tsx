@@ -347,7 +347,7 @@ function taskEditor(page: CalendarPage) {
   const { isMobile } = page.shell;
   const { isSubscriptionCalendar } = page.data;
   const {
-    editTask, defaultTaskDueDate, editTaskRevision, editTaskAutoFocus, newTaskParent, keepTaskDraft, restored,
+    editTask, defaultTaskDueDate, defaultTaskTitle, editTaskRevision, editTaskAutoFocus, newTaskParent, keepTaskDraft, restored,
   } = page.editors;
   const { openCreateSubtaskModal } = page.openEditors;
   const { handleSaveTask, askDeleteInTaskEditor } = page.tasks;
@@ -356,6 +356,7 @@ function taskEditor(page: CalendarPage) {
   const taskEditorProps = {
     task: editTask,
     defaultDueDate: defaultTaskDueDate,
+    defaultTitle: defaultTaskTitle,
     parentTask: newTaskParent,
     onAddSubtask: openCreateSubtaskModal,
     calendars: displayCalendars,
@@ -371,7 +372,7 @@ function taskEditor(page: CalendarPage) {
   };
   const taskEditorKey = (editTask
     ? `${editTask.id}:${editTaskRevision}`
-    : (newTaskParent ? `new-subtask:${newTaskParent.id}` : `new-task:${defaultTaskDueDate?.getTime() ?? ''}`))
+    : (newTaskParent ? `new-subtask:${newTaskParent.id}` : `new-task:${defaultTaskDueDate?.getTime() ?? ''}:${defaultTaskTitle ?? ''}`))
     + (restored?.task ? `:restored-${restored.nonce}` : "");
   return { taskEditorKey, taskEditorProps };
 }

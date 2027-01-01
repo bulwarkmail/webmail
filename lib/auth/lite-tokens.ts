@@ -6,6 +6,8 @@ import { discoveredStalwartFloor } from '@/lib/oauth/stalwart-floor';
 import { RequestTimeoutError } from '@/lib/jmap/core/errors';
 import {
   STALWART_LOOPBACK_REDIRECT_URI,
+  defaultClientFallbackReason,
+  parseOAuthClientId,
   readStalwartLoginResponse,
   stalwartClientRegistration,
   stalwartLoginBody,
@@ -940,7 +942,7 @@ export function resetLiteRegisteredClients(): void {
   registeredClients.clear();
 }
 
-async function registerLiteClient(base: string, signal?: AbortSignal): Promise<string | null> {
+async function registerLiteClient(base: string, cacheKey: string, signal?: AbortSignal): Promise<string | null> {
   try {
     const response = await fetchWithinLogin(`${base}/auth/register`, {
       method: 'POST',
@@ -949,9 +951,10 @@ async function registerLiteClient(base: string, signal?: AbortSignal): Promise<s
     }, signal);
     if (!response.ok) return null;
     const body = (await response.json().catch(() => ({}))) as { client_id?: unknown };
-    if (typeof body.client_id !== 'string' || !body.client_id) return null;
-    registeredClients.set(base, body.client_id);
-    return body.client_id;
+    const clientId = parseOAuthClientId(body.client_id);
+    if (!clientId) return null;
+    registeredClients.set(cacheKey, clientId);
+    return clientId;
   } catch (error) {
     if (endsLiteLogin(error)) throw error;
     return null;
@@ -1053,7 +1056,8 @@ export async function liteTokenLogin(params: {
 async function requestLiteTokens(params: Parameters<typeof liteTokenLogin>[0], signal: AbortSignal): Promise<LiteTokens> {
   const base = withoutTrailingSlashes(params.serverUrl);
   const explicitClientId = getLiteInjectedClientId();
-  const registered = explicitClientId ? undefined : registeredClients.get(base);
+  const redirectCacheKey = `${base}\n${params.redirectUri}`;
+  const registered = explicitClientId ? undefined : (registeredClients.get(base) ?? registeredClients.get(redirectCacheKey));
   let client: LiteLoginClient = registered
     ? { clientId: registered, redirectUri: STALWART_LOOPBACK_REDIRECT_URI }
     : { clientId: explicitClientId || LITE_CLIENT_ID, redirectUri: params.redirectUri };
@@ -1064,10 +1068,12 @@ async function requestLiteTokens(params: Parameters<typeof liteTokenLogin>[0], s
     error instanceof LiteLoginError && error.code === 'login_failed' && error.status !== 429 ? refusedLogin(base, error, signal) : Promise.reject(error)
   ));
   let login = await loginCode(client);
-  // Stalwart 1.0 checks the client before the credentials, so the first
-  // attempt costs no failed sign-in.
-  if (login.kind === 'rejected' && login.error === 'invalid_client' && !explicitClientId && !registered) {
-    const clientId = await registerLiteClient(base, signal);
+  // Stalwart checks the client and redirect URI before the credentials, so the
+  // first attempt costs no failed sign-in.
+  const fallback = !explicitClientId && !registered ? defaultClientFallbackReason(login) : null;
+  if (fallback) {
+    const cacheKey = fallback === 'unknown_client' ? base : redirectCacheKey;
+    const clientId = await registerLiteClient(base, cacheKey, signal);
     if (clientId) {
       client = { clientId, redirectUri: STALWART_LOOPBACK_REDIRECT_URI };
       login = await loginCode(client);
@@ -1081,7 +1087,11 @@ async function requestLiteTokens(params: Parameters<typeof liteTokenLogin>[0], s
     case 'invalid_credentials':
       throw new LiteLoginError('invalid_credentials', 401);
     case 'rejected':
-      return refusedLogin(base, new LiteLoginError('login_failed', 400, [login.error, login.description].filter(Boolean).join(': ')), signal);
+      return refusedLogin(
+        base,
+        new LiteLoginError('login_failed', 400, [login.error, login.description ?? login.reason].filter(Boolean).join(': ').slice(0, 500)),
+        signal,
+      );
     default:
       // An answer without its own case is no code: never the token exchange below.
       throw new LiteLoginError('login_failed', 400);

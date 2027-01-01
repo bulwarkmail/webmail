@@ -10,6 +10,7 @@ import { productName } from "@/lib/product-name";
 import { displayText } from "@/lib/bidi";
 import { MessageListTabs, useMessageListPanelProps } from "@/components/email/message-list-tabs";
 import type { ComposerDraftData } from "@/components/email/email-composer";
+import { currentStoreEpoch } from "@/lib/store-epoch";
 import { ReplyDock, type DockedMessage } from "@/components/mail/reply-dock";
 import { toUnicodeEmail } from "@/lib/idn";
 import { draftLoginIsHere, useComposerSession } from "@/components/mail/use-composer-session";
@@ -457,7 +458,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useComposerSession(isMobile, setActiveView);
   const {
     conversationThread, conversationEmails, setConversationEmails, conversationBlobSource, isLoadingConversation, patchPhoneConversation,
-    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation,
+    conversationOpenSeqRef, closePhoneConversation, showPhoneConversation, openPhoneConversation, reloadPhoneConversation,
   } = usePhoneConversation(setActiveView);
   // On a phone the reading pane covers the list, the header and the tab bar.
   // The view outlives this component, but the composer and the conversation
@@ -1144,6 +1145,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     setFullscreenReading, setLoadingEmail, setMvConversationResult, setPendingNotificationReply,
     showPhoneConversation, switchAccount, t,
     later: {
+      beforeLeaveList: (proceed) => leaveListAfterComposer(proceed),
+      closeComposerThen: (proceed) => closeComposerThen(proceed),
       handleLinkedFolderSelect: (...args) => handleLinkedFolderSelect(...args),
       loadMvConversation: (...args) => loadMvConversation(...args),
       showListOnPhone: () => showListOnPhone(),
@@ -1698,12 +1701,12 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
         { kind: 'message', id: emailId, slot, ownerAccountId: accountId, reply: true },
         { replyText: text ?? '' },
       );
-      // A live composer's text goes through its own "Save or discard?" first.
+      // In Pro, a message notification opens in its own tab without touching this tab's composer.
       const requestClose = composerRequestCloseRef.current;
-      if (composerOpenRef.current && requestClose) requestClose(open);
+      if (!isEmbedded && composerOpenRef.current && requestClose) requestClose(open, { waitForSend: true });
       else open();
     });
-  }, [isFolderTab, composerRequestCloseRef, applyMailDeepLinkRef]);
+  }, [isEmbedded, isFolderTab, composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // The desktop app's tray, jump list and toasts, like any other permalink. A live
   // composer's text goes through its own "Save or discard?" first.
@@ -1711,11 +1714,15 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     if (isFolderTab) return;
     return setMailLinkOpener((link, options) => {
       const open = () => void applyMailDeepLinkRef.current(link, options);
+      const opensTab = isEmbedded && link.kind === 'message' && !link.folderRef;
       const requestClose = composerRequestCloseRef.current;
-      if (link.kind === 'message' && link.reply && composerOpenRef.current && requestClose) requestClose(open);
-      else open();
+      if (link.kind === 'message' && link.reply && !opensTab && composerOpenRef.current && requestClose) {
+        requestClose(open, { waitForSend: true });
+      } else {
+        open();
+      }
     });
-  }, [isFolderTab, composerRequestCloseRef, applyMailDeepLinkRef]);
+  }, [isEmbedded, isFolderTab, composerRequestCloseRef, applyMailDeepLinkRef]);
 
   // A plugin opening a message (api.ui.openEmail), as a click on a search
   // result entry naming one does: handleEmailSelect, set once it is defined.
@@ -1804,20 +1811,63 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     }
   }, [activeAccountId, viewingAccountId, setViewingAccount]);
 
+  // Under Mountain View on desktop the composer floats over the list in a
+  // docked window instead of taking the reading pane. A reply, and a reply
+  // draft resumed on its message (#1937), opens in the conversation.
+  const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
+    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
+    && Boolean(selectedEmail && !cursorOnly);
+  const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
+
+  // Closes a non-floating composer through its own close (keeping the draft,
+  // asking when saving fails) before running `proceed`. Resolves true once
+  // `proceed` ran, or false when the composer stayed open or a newer click
+  // took its place. Mountain View's floating window stays open across
+  // navigation (#1229); with `keepInline`, an inline reply there also stays
+  // open so folder navigation moves it into the floating window.
+  const closeComposerThen = (
+    proceed: () => void | Promise<void>,
+    opts?: { keepInline?: boolean },
+  ): Promise<boolean> => {
+    const staysOpen = floatingComposer || (opts?.keepInline && mvInlineReply);
+    if (!showComposerRef.current || staysOpen) {
+      return Promise.resolve(proceed()).then(() => true);
+    }
+    const requestClose = composerRequestCloseRef.current;
+    if (!requestClose) {
+      clearComposer();
+      return Promise.resolve(proceed()).then(() => true);
+    }
+    return new Promise<boolean>((resolve, reject) => {
+      requestClose(
+        () => {
+          Promise.resolve(proceed()).then(() => resolve(true), reject);
+        },
+        {
+          waitForSend: true,
+          onAbort: () => resolve(false),
+        },
+      );
+    });
+  };
+  const leaveListAfterComposer = (proceed: () => void | Promise<void>) =>
+    closeComposerThen(proceed, { keepInline: true });
+
   const { handleMailboxSelect, handleLinkedFolderSelect, handleAccountMailboxSelect, handleLoginSharedMailboxSelect, handleTagSelect, showListOnPhone } = useMailboxNavigation({
     client, isMobile, setSidebarOpen, setActiveView, closePhoneConversation, selectedMailbox, isUnifiedView, searchQuery, searchFilters,
-    delayedSendSupported, buildPopulatedUnifiedAccounts,
+    delayedSendSupported, buildPopulatedUnifiedAccounts, beforeLeaveList: leaveListAfterComposer,
   });
 
   const {
     handleMarkFolderRead, handleMarkFolderTreeRead, handleMarkAllFoldersRead, handleEmptyFolder,
     handleEmptyUnifiedMailbox, handleCreateSubfolder, handleCreateFolder, folderNaming,
-    handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder, toActiveLogin,
+    handleRenameFolder, handleMoveFolder, handleShareFolderFromContextMenu, handleDeleteFolder,
     handleImportEmailFromContextMenu, handleRefreshMailboxes,
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
   } = useFolderActions({
     client, mailboxes: viewMailboxes, selectedMailbox, ask, buildPopulatedUnifiedAccounts, showListOnPhone,
     openFolder: (mailboxId) => (isEmbedded && !isUnifiedMailboxId(mailboxId) ? handleAccountMailboxSelect(null, mailboxId) : handleMailboxSelect(mailboxId)),
+    beforeLeaveList: leaveListAfterComposer,
   });
 
   const handleLogout = logout;
@@ -1835,7 +1885,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useMailSearch({
     client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
     searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
-    buildPopulatedUnifiedAccounts, ask,
+    buildPopulatedUnifiedAccounts, ask, beforeLeaveList: leaveListAfterComposer,
   });
   // Save and Update. Not in the unified view, whose results span several logins.
   const saveSearchButtons = isUnifiedView ? null : (
@@ -1854,7 +1904,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   } = useMailAttachments({ client, selectedEmail });
 
   const {
-    mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
+    mvConversation, loadMvConversation, reloadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
     withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   } = useReaderConversation({
     client, conversationDraftsRef, cursorOnly, draftsChangedRef, markAsRead, mvConversationLoadRef, mvConversationResult,
@@ -1871,14 +1921,6 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     phoneConversationOpen: isMobile && !!conversationThread, readerConversationView, replyDraft, replyDraftLookedRef, replyDraftScan, selectedEmail, setReplyDraft, setReplyDraftScan,
     showComposer, tComposeUx, viewTrashIds,
   });
-
-  // Under Mountain View on desktop the composer floats over the list in a
-  // docked window instead of taking the reading pane. A reply, and a reply
-  // draft resumed on its message (#1937), opens in the conversation.
-  const mvInlineReply = mvShell && showComposer && !isEmbedded && !mvReplyPoppedOut
-    && ((pendingDraft?.mode ?? composerMode) !== 'compose' || resumedReplySession === composerSessionId)
-    && Boolean(selectedEmail && !cursorOnly);
-  const floatingComposer = mvShell && showComposer && !isEmbedded && !mvInlineReply;
 
   const previewInArea = usePreviewInArea(!!previewAttachment, !isMobile || isPaneScoped);
   const previewPlace = JSON.stringify([
@@ -1908,18 +1950,9 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     onDeleteSavedSearch: deleteSavedSearch,
     onMailboxSelect: leavingPreview(handleMailboxSelect),
     onTagSelect: leavingPreview(handleTagSelect),
-    onMarkFolderRead: (mailboxId: string) => {
-      toActiveLogin(mailboxId);
-      return handleMarkFolderRead(mailboxId);
-    },
-    onMarkFolderTreeRead: (mailboxId: string) => {
-      toActiveLogin(mailboxId);
-      return handleMarkFolderTreeRead(mailboxId);
-    },
-    onMarkAllFoldersRead: (at?: string) => {
-      toActiveLogin();
-      return handleMarkAllFoldersRead(at);
-    },
+    onMarkFolderRead: (mailboxId: string) => handleMarkFolderRead(mailboxId, { ofActiveLogin: true }),
+    onMarkFolderTreeRead: (mailboxId: string) => handleMarkFolderTreeRead(mailboxId),
+    onMarkAllFoldersRead: (at?: string) => handleMarkAllFoldersRead(at, { ofActiveLogin: true }),
     onEmptyFolder: (mailboxId: string) => handleEmptyFolder(mailboxId, true),
     onEmptyUnifiedMailbox: handleEmptyUnifiedMailbox,
     onCreateSubfolder: handleCreateSubfolder,
@@ -2102,28 +2135,20 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     if (fetchClient) prefetchEmailContent(fetchClient, email.id, accountId);
   };
 
-  const handleEmailSelect = async (
+  const openSelectedEmail = async (
     email: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>,
     opts?: { cursor?: boolean; source?: boolean },
   ): Promise<OpenEmailOutcome> => {
-    if (!client || !email) return new Error('the mail page is not ready');
-    // A row of the folder open before, still there while this one loads.
-    if (hasOldRows(emailStore.getState()) && emailStore.getState().emails.some((row) => row === email)) return new Error('the list is still loading');
-    setCursorOnly(false);
+    const activeClient = useAuthStore.getState().client ?? client;
+    if (!activeClient || !email) return new Error('the mail page is not ready');
+    setCursorOnly(!!opts?.cursor);
     setOpenFailure(null);
     if (!opts?.cursor) closePhoneConversation();
 
-    // If composing, close the composer the way its X does: it keeps the
-    // draft and says so. Mountain View's compose window stays open while
-    // other mail is read, as Gmail's does. (#1229)
-    if (showComposer && !floatingComposer) {
-      const requestClose = composerRequestCloseRef.current;
-      if (requestClose) requestClose();
-      else setShowComposer(false);
-    }
-
     // The list-level email, for metadata (accountId, scheduled flags, etc.).
-    const listEmail = listEmailFor(usableEmails, email);
+    const liveState = emailStore.getState();
+    const liveEmails = hasOldRows(liveState) ? [] : (liveState.isScheduledView ? liveState.scheduledEmails : liveState.emails);
+    const listEmail = listEmailFor(liveEmails, email);
 
     // Opened for its source, it shows that first and is not read by it.
     const sourceKey = opts?.source ? actionKeyFor((listEmail ?? email) as Email) : null;
@@ -2173,7 +2198,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     // Over a message on screen nothing is painted ahead: that one stays, and is the one every
     // action is on, until this one is in. The row is marked at once.
     const readerOnScreen = !cursorOnly && !selectionTakesReader && (!isMobile || activeView === "viewer")
-      && !(showComposer && composerHost === "pane");
+      && !(showComposerRef.current && composerHost === "pane");
     const held = readerOnScreen && !opts?.cursor && !!previousEmail?.bodyValues && !!listEmail && 'receivedAt' in listEmail;
     if (held) {
       holdForOpenEmail(listEmail as Email);
@@ -2196,7 +2221,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
 
     // Fetch the full content
     try {
-      const source = resolveEmailBlobContext(emailStore.getState, listEmail ?? null, client);
+      const source = resolveEmailBlobContext(emailStore.getState, listEmail ?? null, activeClient);
       const { client: fetchClient, accountId } = source;
       if (!fetchClient) {
         console.warn('[mail-app] No connected client for email source');
@@ -2212,7 +2237,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       const conversationPrefetch = readerConversationView && listEmail?.id && listEmail.threadId
         ? (!isMobile && emailStore.getState().threadEmailCounts.get(threadKeyFor(listEmail as Email)) === 1
           ? Promise.resolve(null)
-          : loadMvConversation(listEmail as Email, client))
+          : loadMvConversation(listEmail as Email, activeClient))
         : null;
       // The request a mouse press on the row already started, if any.
       const fullEmail = await requestEmailContent(fetchClient, email.id, accountId);
@@ -2264,6 +2289,23 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     }
   };
 
+  const handleEmailSelect = async (
+    email: { id: string } & Partial<Pick<Email, 'sourceClientAccountId' | 'sourceAccountId'>>,
+    opts?: { cursor?: boolean; source?: boolean },
+  ): Promise<OpenEmailOutcome> => {
+    if (!(useAuthStore.getState().client ?? client) || !email) return new Error('the mail page is not ready');
+    // A row of the folder open before, still there while this one loads.
+    if (hasOldRows(emailStore.getState()) && emailStore.getState().emails.some((row) => row === email)) return new Error('the list is still loading');
+    const epoch = currentStoreEpoch();
+    let outcome: OpenEmailOutcome = new Error('another folder was opened');
+    const closed = await closeComposerThen(async () => {
+      if (currentStoreEpoch() !== epoch) return;
+      outcome = await openSelectedEmail(email, opts);
+    });
+    if (!closed) return new Error('composer stayed open');
+    return outcome;
+  };
+
   // "View source" from the list or a key. The open message only turns to its source.
   const showSource = (email: Email) => {
     const open = emailStore.getState().selectedEmail;
@@ -2298,6 +2340,54 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     });
   };
 
+  // Move or a tag in one message's ⋮ (#2703): the same action as the list's
+  // menu for this one message, then reload the conversation from the server.
+  // Moving the open message switches to its neighbour like Delete (#2124).
+  const moveReaderConversationEmail = (target: Email, mailboxId: string, source: EmailBlobContext) => {
+    const conversation = mvConversation ?? [];
+    const at = conversation.findIndex((e) => e.id === target.id);
+    const isOpen = selectedEmail?.id === target.id;
+    const neighbour = isOpen ? (conversation[at + 1] ?? conversation[at - 1]) : undefined;
+    if (isOpen && !neighbour) {
+      void handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target);
+      return;
+    }
+    const otherIds = new Set(conversation.filter((e) => e.id !== target.id).map((e) => e.id));
+    void (async () => {
+      const reload = () => reloadMvConversation(target.threadId, source);
+      const onUndone = () => {
+        void reload().then((fresh) => {
+          if (!isOpen) return;
+          const open = emailStore.getState().selectedEmail;
+          if (open?.threadId !== target.threadId) return;
+          const openSource = resolveEmailBlobContext(emailStore.getState, open, client);
+          if (openSource.client !== source.client || openSource.accountId !== source.accountId) return;
+          const restored = fresh?.find((e) => e.id === target.id)
+            ?? fresh?.find((e) => !otherIds.has(e.id) && e.receivedAt === target.receivedAt)
+            ?? fresh?.find((e) => !otherIds.has(e.id));
+          if (restored) void handleEmailSelect(restored);
+        });
+      };
+      if (neighbour) {
+        const switched = await handleEmailSelect(neighbour);
+        if (switched instanceof Error && (switched.message === 'composer stayed open' || switched.message === 'another folder was opened')) return;
+      }
+      const moved = await handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target, onUndone);
+      if (moved) {
+        void reload();
+      } else if (neighbour) {
+        const open = emailStore.getState().selectedEmail;
+        if (open?.id === neighbour.id && open.threadId === target.threadId) void handleEmailSelect(target);
+      }
+    })();
+  };
+  const tagReaderConversationEmail = (target: Email, tagId: string, source: EmailBlobContext) => {
+    const reload = () => void reloadMvConversation(target.threadId, source);
+    void handleSetTag(target.id, tagId, actionKeyFor(target), undefined, target, reload).then((tagged) => {
+      if (tagged) reload();
+    });
+  };
+
   // The message goes, and no row is left marked: it was deleted, moved or filed away.
   const closeMessage = () => {
     if (conversationThread) closePhoneConversation();
@@ -2321,16 +2411,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   };
 
   const handleMobileBack = () => {
-    if (showComposerRef.current && !floatingComposer) {
-      const requestClose = composerRequestCloseRef.current;
-      if (requestClose) requestClose(leaveToList);
-      else {
-        clearComposer();
-        leaveToList();
-      }
-      return;
-    }
-    leaveToList();
+    void closeComposerThen(leaveToList);
   };
 
   // A double click opened the message elsewhere: the list its first click covered is back.
@@ -2621,7 +2702,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
               loadMoreScheduledEmails, markReadWithUndo: markReadRow, mvShell, openEmailInWindow, openInTabRef, paneConversationView,
               proPaneId, reportDraftOpenFailure, reportEditAsNewFailure, searchFilters,
               searchMailboxId, searchQuery, selectEmail, selectedEmail: picked, selectedMailbox, selectionPaneHost,
-              setCursorOnly, setRescheduleTarget, t, toastUpdateFailure,
+              setRescheduleTarget, t, toastUpdateFailure,
               toggleStarWithUndo: toggleStarRow, viewMailboxes, viewingAccountId, windowDoubleClick,
               onRetry: () => reloadCurrentList(), onOpenedElsewhere: uncoverList, showSource,
             })}
@@ -2716,7 +2797,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                 handleDiscardDraft, handleDownloadConversationAttachment, handleEditDraft, handleForward,
                 handleForwardAsAttachment, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox,
                 handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag, handleTogglePinned, handleUndoSpam,
-                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo,
+                isLoadingConversation, isUnifiedView, mailboxes: viewMailboxes, markAsRead, markReadWithUndo, reloadPhoneConversation,
                 reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx, toastUpdateFailure,
                 toggleStarWithUndo, unifiedRole,
               })
@@ -2727,7 +2808,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
                   cancelScheduledForEdit, client, composeAgain, composerNode, currentMailboxName, cursorOnly, deepLinkPane,
                   discardReplyDraft, discardingDraftIds, dockedReply, emptyPaneBesideList: emptyPaneBesideList || selectionListedBelow, fullscreenReading, isFocusedMailLayout,
                   handleArchive, handleCancelScheduledSend, handleCompose, handleDelete, handleDeleteConversation, handleMoveConversation,
-                  deleteReaderConversationEmail, handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
+                  deleteReaderConversationEmail, moveReaderConversationEmail, tagReaderConversationEmail,
+                  handleDownloadAttachment, handleEditAsNew, handleEditDraft, handleEmailSelect, handleForward,
                   handleForwardAsAttachment, handleLoadConversationEmail, handleMarkAsSpam, handleSpamRow, handleUndoSpamRow,
                   handleMarkConversationEmailRead, handleMobileBack, handleMoveToMailbox, handleMvPopOut,
                   handleNavigateNext, handleNavigatePrev, handleQuickReply, handleReply, handleReplyAll, handleReplyWithAttachments,

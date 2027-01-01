@@ -5657,6 +5657,7 @@
       "task_updated": "Zadanie zaktualizowano",
       "task_save_error": "Nie udało się zapisać zadania",
       "task_update_error": "Nie udało się zaktualizować zadania",
+      "task_own_only": "Na tej liście możesz zmieniać tylko własne zadania",
       "calendar_created": "Kalendarz utworzono",
       "calendar_deleted": "Kalendarz usunięto",
       "event_move_error": "Nie udało się przenieść wydarzenia",
@@ -6022,6 +6023,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
+    "task_list_placeholder": "Wybierz listę",
+    "task_list_unavailable": "Nie możesz już dodawać zadań do tej listy",
     "task_list_not_in_calendar": "{name} (lista zadań, niewidoczna w kalendarzu)",
     "copy_to_account": "Kopiuj do {address}",
     "copied_to_account": "Skopiowano do {address}",

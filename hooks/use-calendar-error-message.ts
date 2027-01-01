@@ -7,15 +7,21 @@ import { SchedulingDeniedError } from "@/lib/jmap/scheduling-error";
 import { useTellingReason } from "@/hooks/use-telling-reason";
 import { OtherAccountCalendarError } from "@/stores/calendar/routing";
 import { CalendarMoveError } from "@/lib/jmap/calendar-move-error";
+import { jmapErrorType } from "@/lib/jmap/core/errors";
+
+export interface CalendarErrorOptions {
+  /** The task lives in a shared list with mayWriteOwn only (no mayWriteAll). */
+  ownOnlyList?: boolean;
+}
 
 /**
  * The message for a failed calendar change: why the server refused it when
  * that is something the user can act on, `fallback` otherwise.
  */
-export function useCalendarErrorMessage(): (error: unknown, fallback: string) => string {
+export function useCalendarErrorMessage(): (error: unknown, fallback: string, options?: CalendarErrorOptions) => string {
   const t = useTranslations("calendar.notifications");
   const say = useTellingReason();
-  return useCallback((error: unknown, fallback: string) => {
+  return useCallback((error: unknown, fallback: string, options?: CalendarErrorOptions) => {
     // The others can't be told: why, after what didn't work.
     if (error instanceof SchedulingDeniedError) {
       const what = fallback.replace(/[.。]\s*$/, "");
@@ -57,6 +63,7 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
       }
     }
     if (error instanceof OtherAccountCalendarError) return t("event_move_other_account");
+    if (options?.ownOnlyList && jmapErrorType(error) === "forbidden") return t("task_own_only");
     const max = participantLimitOf(error);
     return max === null ? fallback : t("participant_limit", { max });
   }, [t, say]);

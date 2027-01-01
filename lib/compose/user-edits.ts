@@ -33,7 +33,7 @@ function composerPopup(root: HTMLElement, popup: Element): boolean {
  * Not for another composer's menus: in the Pro view one tab picking a
  * suggestion is no edit in another tab that is sending.
  */
-export function watchUserEdits(root: HTMLElement | null, onEdit: () => void): () => void {
+export function watchUserEdits(root: HTMLElement | null, onEdit: (event: Event) => void): () => void {
   if (typeof document === 'undefined') return () => {};
   const listener = (event: Event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -41,11 +41,11 @@ export function watchUserEdits(root: HTMLElement | null, onEdit: () => void): ()
     if (event.type === 'change' && (target instanceof HTMLTextAreaElement
       || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'file'].includes(target.type)))) return;
     if (root?.contains(target)) {
-      onEdit();
+      onEdit(event);
       return;
     }
     const popup = target.closest(POPUP);
-    if (popup && (!root || composerPopup(root, popup))) onEdit();
+    if (popup && (!root || composerPopup(root, popup))) onEdit(event);
   };
   for (const type of USER_EDIT_EVENTS) document.addEventListener(type, listener, true);
   return () => {

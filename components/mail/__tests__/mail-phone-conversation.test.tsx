@@ -42,3 +42,29 @@ describe('undo of a discarded draft', () => {
     expect(page.emails).toEqual([b1]);
   });
 });
+
+describe('per-message Move and Tag on phone (#2703)', () => {
+  it('returns to the list when moving the sole non-draft message and reloads otherwise', async () => {
+    const handleMobileBack = vi.fn();
+    const reloadPhoneConversation = vi.fn(async () => {});
+    const handleMoveToMailbox = vi.fn(async () => true);
+    const inbox = { id: 'inbox', name: 'Inbox', role: 'inbox', accountId: 'acc' };
+    const archive = { id: 'archive', name: 'Archive', role: 'archive', accountId: 'acc' };
+    const state = { mailboxes: [inbox, archive], accountMailboxes: {}, viewingAccountId: null };
+    const sole = { id: 'm1', threadId: 't1', mailboxIds: { inbox: true }, keywords: { $seen: true } } as unknown as Email;
+    const dr = { id: 'd1', threadId: 't1', mailboxIds: { drafts: true }, keywords: { $draft: true } } as unknown as Email;
+
+    const el = renderPhoneConversation((() => state) as never, {
+      activeEmails: [sole], conversationBlobSource: { client: { getAccountId: () => 'acc' } },
+      conversationEmails: [sole, dr], conversationOpenSeqRef: { current: 1 },
+      conversationThread: { threadId: 't1', threadKey: 't1', latestEmail: sole, emails: [sole, dr] },
+      handleMobileBack, handleMoveToMailbox, handleSetTag: vi.fn(async () => true),
+      reloadPhoneConversation, mailboxes: [inbox, archive], selectedMailbox: 'inbox',
+      tComposeUx: (k: string) => k, setConversationEmails: vi.fn(),
+    } as unknown as PhoneConversationProps) as ReactElement<{ onMoveMessage?: (e: Email, mb: string) => void }>;
+
+    el.props.onMoveMessage!(sole, 'archive');
+    await vi.waitFor(() => expect(handleMobileBack).toHaveBeenCalledTimes(1));
+    expect(reloadPhoneConversation).not.toHaveBeenCalled();
+  });
+});

@@ -8,7 +8,7 @@ import {
   isDisplayToday,
   isDisplayTomorrow,
 } from "@/lib/timezone";
-import { filterTasksForList, taskDueDisplayDate } from "@/lib/calendar-tasks";
+import { filterTasksForList, taskDueDisplayDate, taskSeriesId } from "@/lib/calendar-tasks";
 import { isComposingKey } from "@/lib/composing-key";
 import { Check, Flag, GripVertical, Plus, X, ListCheck, CalendarDue } from "@/components/icons";
 import { cn } from "@/lib/cn";
@@ -23,6 +23,10 @@ import { useBrowserOnline } from "@/hooks/use-browser-online";
 import { useDisplayDateFormatter } from "@/hooks/use-display-date-formatter";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
+import { defaultTaskList, disambiguateCalendarLabel } from "@/lib/calendar-targets";
+export { defaultTaskList };
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import { parseTaskDue } from "@/lib/task-due-parser";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -58,19 +62,22 @@ export interface TaskMenuActions {
   onMoveTask?: (task: CalendarTask, calendarId: string) => void;
   /** Right-click "Add subtask…" (#1048). */
   onAddSubtask?: (parent: CalendarTask) => void;
+  /** Tasks in read-only calendars only offer Open in their context menu. */
+  isReadOnly?: (task: CalendarTask) => boolean;
 }
 
 /** A task's menu for whatever shows tasks: spread `task(shown)` on each and draw `menu` once. `tasks` are the stored ones. */
 export function useTaskMenu(
   tasks: CalendarTask[],
-  { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask }: TaskMenuActions,
+  { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask, isReadOnly }: TaskMenuActions,
   orderFor?: (task: CalendarTask) => TaskMenuOrderControl | null,
 ) {
   const menu = useContextMenu<CalendarTask>();
   const task = useMenuTarget(menu);
   const shown = menu.contextMenu.data;
-  const raw = shown ? (tasks.find((x) => x.id === shown.id) ?? shown) : null;
-  const order = shown ? orderFor?.(shown) ?? null : null;
+  const raw = shown ? (tasks.find((x) => x.id === taskSeriesId(shown)) ?? shown) : null;
+  const readOnly = shown ? Boolean(isReadOnly?.(raw ?? shown)) : false;
+  const order = shown && !readOnly ? orderFor?.(shown) ?? null : null;
   return {
     task,
     menu: shown && raw && (
@@ -81,16 +88,16 @@ export function useTaskMenu(
         onClose={menu.closeContextMenu}
         menuRef={menu.menuRef}
         onOpen={() => onSelectTask(shown)}
-        onToggleComplete={() => onToggleComplete(shown)}
-        onSetDue={onSetDue ? (choice) => onSetDue(shown, choice) : undefined}
-        lists={moveLists}
-        onMoveTo={onMoveTask ? (calendarId) => onMoveTask(raw, calendarId) : undefined}
-        onAddSubtask={onAddSubtask && (!moveLists || moveLists.some((list) => raw.calendarIds?.[list.id])) ? () => onAddSubtask(raw) : undefined}
+        onToggleComplete={readOnly ? undefined : () => onToggleComplete(shown)}
+        onSetDue={!readOnly && onSetDue ? (choice) => onSetDue(shown, choice) : undefined}
+        lists={readOnly ? undefined : moveLists}
+        onMoveTo={!readOnly && onMoveTask ? (calendarId) => onMoveTask(raw, calendarId) : undefined}
+        onAddSubtask={!readOnly && onAddSubtask && (!moveLists || moveLists.some((list) => raw.calendarIds?.[list.id])) ? () => onAddSubtask(raw) : undefined}
         onMoveUp={order?.onMoveUp}
         onMoveDown={order?.onMoveDown}
         canMoveUp={order?.canMoveUp}
         canMoveDown={order?.canMoveDown}
-        onDelete={onDeleteTask ? () => onDeleteTask(shown) : undefined}
+        onDelete={!readOnly && onDeleteTask ? () => onDeleteTask(shown) : undefined}
       />
     ),
   };
@@ -114,26 +121,14 @@ interface TaskListViewProps extends TaskMenuActions {
 const DEPTH_INDENT = ["ps-4", "ps-10", "ps-16", "ps-[5.5rem]", "ps-28"];
 
 /**
- * Where a new task goes (pim-8): the first task-only list, else the default
- * calendar, else the first one. `calendars` are the ones the user may write.
- * The user's own calendars of the active login come first: a colleague's
- * shared list or another login's is never picked over them.
- */
-export function defaultTaskList(calendars: Calendar[], activeAccountId?: string | null): Calendar | undefined {
-  const pick = (list: Calendar[]) => list.find((c) => c.isTasksOnly) ?? list.find((c) => c.isDefault) ?? list[0];
-  // With several accounts every calendar names its login: the one on screen counts as the user's own (pim-p2-4).
-  const own = (c: Calendar) => !c.isShared && (!c.localAccountId || (!!activeAccountId && c.localAccountId === activeAccountId));
-  return pick(calendars.filter(own)) ?? pick(calendars);
-}
-
-/**
- * The task lists the tasks view offers (pim-1): every task-only calendar,
- * every calendar that holds a task and every calendar made to take tasks
- * (still empty, #1595), in the calendars' order.
+ * The task lists the tasks view shows in the sidebar: own task-only lists,
+ * own calendars made to take tasks, and any calendar (own or shared) that
+ * already holds a task, in the calendars' order. Empty shared calendars stay
+ * out of the sidebar and are offered in the task form's List field instead.
  */
 export function taskListsOf(calendars: Calendar[], tasks: CalendarTask[]): Calendar[] {
   const holding = new Set(tasks.flatMap((task) => Object.keys(task.calendarIds ?? {})));
-  return calendars.filter((c) => c.isTasksOnly || c.takesTasks || holding.has(c.id));
+  return calendars.filter((c) => (c.isShared ? holding.has(c.id) : (c.isTasksOnly || c.takesTasks || holding.has(c.id))));
 }
 
 /**
@@ -283,6 +278,7 @@ export function TaskListView({
   moveLists,
   onMoveTask,
   onAddSubtask,
+  isReadOnly: isReadOnlyProp,
   asking,
   onReorderTasks,
   isSubscriptionCalendar,
@@ -299,6 +295,16 @@ export function TaskListView({
   const serverUrl = useAuthStore((s) => s.serverUrl);
   const accountClients = useTaskStore((s) => s.accountClients);
   const savedAccounts = useAccountStore((s) => s.accounts);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
+  const calendarLabelById = useMemo(
+    () => new Map(
+      calendars.map((cal) => [
+        cal.id,
+        disambiguateCalendarLabel(cal, calendars, (c) => shownName.calendar(c as Calendar), savedAccounts, activeAccountId),
+      ]),
+    ),
+    [calendars, shownName, savedAccounts, activeAccountId],
+  );
   const browserOffline = useOfflineStore((s) => s.browserOffline);
   const startedOffline = useOfflineStore((s) => s.startedOffline);
   const downServers = useOfflineStore((s) => s.downServers);
@@ -467,9 +473,13 @@ export function TaskListView({
     };
   }, [canReorderTask, rowInfo, groups, moveTaskTo]);
 
+  const isRowReadOnly = useCallback((task: CalendarTask): boolean => (
+    Boolean(isReadOnlyProp?.(task)) || isTaskReadOnly(task, calendarsById, isSubscriptionCalendar, getDuplicateCalendar)
+  ), [isReadOnlyProp, calendarsById, isSubscriptionCalendar]);
+
   const { task: menuTarget, menu: rowMenu } = useTaskMenu(
     tasks,
-    { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask },
+    { onSelectTask, onToggleComplete, onDeleteTask, onSetDue, moveLists, onMoveTask, onAddSubtask, isReadOnly: isRowReadOnly },
     orderControlFor,
   );
 
@@ -704,7 +714,7 @@ export function TaskListView({
       moveTaskTo(task.id, nextIndex, true);
       return;
     }
-    if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask) return;
+    if (e.key !== "Delete" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onDeleteTask || isRowReadOnly(task)) return;
     e.preventDefault();
     e.stopPropagation();
     onDeleteTask(task);
@@ -751,12 +761,14 @@ export function TaskListView({
                 className="w-2 h-2 rounded-full flex-shrink-0"
                 style={{ backgroundColor: paint(section.calendar.color || "#3b82f6") }}
               />
-              <span className="truncate">{shownName.calendar(section.calendar)}</span>
+              <span className="truncate">{calendarLabelById.get(section.calendar.id) ?? shownName.calendar(section.calendar)}</span>
             </div>
           )}
           <div className="divide-y divide-border">
             {section.rows.map(({ task, depth, parent }) => {
-              const cal = calendars.find(c => task.calendarIds[c.id]);
+              const primaryId = primaryTaskCalendarId(task);
+              const cal = calendarsById.get(primaryId) ?? getDuplicateCalendar(primaryId);
+              const readOnly = isRowReadOnly(task);
               const question = asking?.taskId === task.id ? asking.question : null;
               const isCompleted = task.progress === "completed";
               const priorityIcon = getTaskPriorityIcon(task.priority);
@@ -786,18 +798,32 @@ export function TaskListView({
                     )}
                   >
                     {/* Checkbox */}
-                    <button
-                      onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
-                      className={cn(
-                        "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
-                        isCompleted
-                          ? "bg-success border-success text-success-foreground"
-                          : "border-muted-foreground/40 hover:border-primary"
-                      )}
-                      aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
-                    >
-                      {isCompleted && <Check className="h-3 w-3" />}
-                    </button>
+                    {readOnly ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center",
+                          isCompleted
+                            ? "bg-success border-success text-success-foreground"
+                            : "border-muted-foreground/30",
+                        )}
+                      >
+                        {isCompleted && <Check className="h-3 w-3" />}
+                      </span>
+                    ) : (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onToggleComplete(task); }}
+                        className={cn(
+                          "mt-0.5 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
+                          isCompleted
+                            ? "bg-success border-success text-success-foreground"
+                            : "border-muted-foreground/40 hover:border-primary"
+                        )}
+                        aria-label={isCompleted ? t("tasks.mark_incomplete") : t("tasks.mark_complete")}
+                      >
+                        {isCompleted && <Check className="h-3 w-3" />}
+                      </button>
+                    )}
 
                     {/* Content: a button, so Tab reaches the task and Enter opens it. */}
                     <button
@@ -827,7 +853,7 @@ export function TaskListView({
                         {cal && !showHeaders && (
                           <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: paint(cal.color || "#3b82f6") }} />
-                            {shownName.calendar(cal)}
+                            {calendarLabelById.get(cal.id) ?? shownName.calendar(cal)}
                           </span>
                         )}
                       </span>

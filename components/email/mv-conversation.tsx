@@ -4,6 +4,7 @@ import { useConversationDrag } from "@/hooks/use-email-file-drag";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { Email, ContactCard } from "@/lib/jmap/types";
 import { ConversationMessageMenu, useConversationMessageSource } from "./conversation-message-menu";
+import type { Mailbox } from "@/lib/jmap/types";
 import { EmailSourceView } from "./email-source-view";
 import { useSourceView } from "@/hooks/use-source-view";
 import { CONVERSATION_MESSAGE_ATTR, printConversationMessage, printLabels } from "./conversation-print";
@@ -34,6 +35,7 @@ import { readability } from "@/lib/plugin-sandbox/assistant/b.projection";
 import { ExternalSenderChip } from "./external-sender-chip";
 import { NotesAfter, useHasNotesAfter } from "@/components/team-mailboxes/team-conversation";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationMessageChips } from "./conversation-message-chips";
 import { ImportanceChip } from "./importance-chip";
 import { SenderCheckNotice } from "./sender-check-notice";
 import { SenderNameLine } from "./sender-name-line";
@@ -140,7 +142,7 @@ export function ConversationDate({ date, timeFormat, variant, className }: { dat
  * One message of a Mountain View conversation, folded to its sender, date and
  * snippet. Clicking it unfolds the message in place.
  */
-export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates, blobSource }: { email: Email; blobSource?: EmailBlobContext; onOpen?: (email: Email) => void; timeFormat: '12h' | '24h'; compact?: boolean; shortDates?: boolean }) {
+export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDates, blobSource, showTags = true }: { email: Email; blobSource?: EmailBlobContext; onOpen?: (email: Email) => void; timeFormat: '12h' | '24h'; compact?: boolean; shortDates?: boolean; showTags?: boolean }) {
   const tSidebar = useTranslations('sidebar');
   // A plugin may show another sender than From (onSenderResolve, #633).
   const pluginSender = usePluginSender(email);
@@ -175,6 +177,7 @@ export function MvConversationCard({ email, onOpen, timeFormat, compact, shortDa
           )}
           <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
         </span>
+        <ConversationMessageChips email={email} showTags={showTags} className="mt-0.5" />
         <span dir="auto" className="block text-sm text-muted-foreground truncate text-start">{cleanMailListPreview(email.preview)}</span>
       </span>
     </button>
@@ -203,6 +206,11 @@ export function MvExpandedConversationCard({
   onReplyAll,
   onForward,
   onDelete,
+  onMoveToMailbox,
+  onSetTag,
+  mailboxes,
+  moveHeading,
+  selectedMailbox,
   onDownloadAttachment,
   blobSource,
   compact,
@@ -228,6 +236,14 @@ export function MvExpandedConversationCard({
   onForward?: (email: Email) => void;
   /** Delete in its ⋮: this message alone (#2124). */
   onDelete?: (email: Email) => void;
+  /** Move in its ⋮: this message alone, to a folder (#2703). */
+  onMoveToMailbox?: (email: Email, mailboxId: string) => void;
+  /** Tag in its ⋮: assign or remove one tag on this message alone (#2703). */
+  onSetTag?: (email: Email, tagId: string) => void;
+  /** The folders Move offers, and the folder the conversation was opened from. */
+  mailboxes?: Mailbox[];
+  moveHeading?: string;
+  selectedMailbox?: string;
   onDownloadAttachment?: ConversationAttachmentHandler;
   blobSource?: EmailBlobContext;
 }) {
@@ -272,6 +288,10 @@ export function MvExpandedConversationCard({
     : () => { printConversationMessage(email.id, printLabels(t)); };
   const showReplies = !!(onReply || onReplyAll || onForward) && !email.keywords?.$draft && !email.isScheduled;
   const deleteThis = onDelete && !email.keywords?.$draft && !email.isScheduled ? () => onDelete(email) : undefined;
+  const moveThis = onMoveToMailbox && !email.keywords?.$draft && !email.isScheduled
+    ? (mailboxId: string) => onMoveToMailbox(email, mailboxId) : undefined;
+  const tagThis = onSetTag && !email.keywords?.$draft && !email.isScheduled
+    ? (tagId: string) => onSetTag(email, tagId) : undefined;
 
   return (
     // Focusable by a click (tabIndex -1), so Ctrl+P and File > Print know
@@ -301,7 +321,7 @@ export function MvExpandedConversationCard({
         <Avatar name={sender?.name} email={sender?.email} size="md" className="w-10 h-10 flex-shrink-0" senderWarning={senderWarning} brandDomain={brandDomain} brandExact={brandExact} />
         {/* In a narrow pane the buttons go under the sender and recipients rather than squeezing them. */}
         <span className="flex-[1_1_12rem] min-w-0">
-          <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <SenderNameLine
               className="text-sm font-semibold"
               name={sender?.name || sender?.email || ''}
@@ -317,6 +337,7 @@ export function MvExpandedConversationCard({
             <ExternalSenderChip from={email.from} accountId={email.sourceClientAccountId} className="self-center" />
             <ReceivedLabelChip email={email} className="self-center" />
             <ImportanceChip email={email} className="self-center" />
+            <ConversationMessageChips email={email} className="self-center" />
             <ConversationDate date={emailListDate(email)} timeFormat={timeFormat} variant={compact ? 'list' : shortDates ? 'short' : 'mv'} />
           </span>
           <MessageRecipientsLine
@@ -328,7 +349,7 @@ export function MvExpandedConversationCard({
             phone={compact}
           />
         </span>
-        {(showReplies || onPrint || canViewSource || deleteThis) && (
+        {(showReplies || onPrint || canViewSource || deleteThis || moveThis || tagThis) && (
           <span className="flex items-center gap-1 ms-auto -my-2 -me-2 flex-shrink-0" data-mv-conversation-actions="">
             {showReplies && onReply && (
               <button
@@ -363,7 +384,17 @@ export function MvExpandedConversationCard({
                 <Forward className="w-5 h-5" />
               </button>
             )}
-            <ConversationMessageMenu email={email} blobSource={blobSource} onPrint={onPrint} onDelete={deleteThis} />
+            <ConversationMessageMenu
+              email={email}
+              blobSource={blobSource}
+              onPrint={onPrint}
+              onDelete={deleteThis}
+              onMoveToMailbox={moveThis}
+              onSetTag={tagThis}
+              mailboxes={mailboxes}
+              moveHeading={moveHeading}
+              selectedMailbox={selectedMailbox}
+            />
           </span>
         )}
       </div>

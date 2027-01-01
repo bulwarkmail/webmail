@@ -5655,6 +5655,7 @@
       "task_updated": "할 일을 업데이트했습니다",
       "task_save_error": "할 일을 저장하지 못했습니다",
       "task_update_error": "할 일을 업데이트하지 못했습니다",
+      "task_own_only": "이 목록에서는 내 할 일만 변경할 수 있습니다",
       "calendar_created": "캘린더가 만들어졌어요",
       "calendar_deleted": "캘린더가 삭제되었어요",
       "event_move_error": "일정을 이동하지 못했어요",
@@ -6020,6 +6021,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "목록",
+    "task_list_placeholder": "목록 선택",
+    "task_list_unavailable": "더 이상 이 목록에 할 일을 추가할 수 없습니다",
     "task_list_not_in_calendar": "{name} (할 일 목록, 캘린더에 표시되지 않음)",
     "copy_to_account": "{address}(으)로 복사",
     "copied_to_account": "{address}(으)로 복사됨",

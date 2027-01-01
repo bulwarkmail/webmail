@@ -640,7 +640,7 @@ export interface EmailStore {
   /** How many messages were marked read; null when a plugin stopped it. */
   markMailboxAsRead: (client: IJMAPClient, mailboxId: string, change?: FolderChange) => Promise<number | null>;
   /** Every unread message in the account; null when a plugin stopped it. */
-  markAllMailboxesAsRead: (client: IJMAPClient) => Promise<number | null>;
+  markAllMailboxesAsRead: (client: IJMAPClient, change?: FolderChange) => Promise<number | null>;
 
   // Unified mailbox operations
   fetchUnifiedEmails: (accounts: UnifiedAccountClient[], role: UnifiedMailboxRole) => Promise<void>;

@@ -33,7 +33,7 @@ export interface MailDialogsProps {
   folderNaming: FolderNaming | null;
   getMailtoProtocolAccounts: () => AccountEntry[];
   getPreviewAttachmentContent: () => Promise<{ blob: Blob; contentType: string; }>;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<unknown>;
   handlePreviewAttachmentDownload: () => Promise<void>;
   isProtocolAccountSwitching: boolean;
   moveDialogEmail: Email | null;

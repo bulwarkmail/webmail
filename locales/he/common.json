@@ -5509,6 +5509,7 @@
       "task_updated": "המשימה עודכנה",
       "task_save_error": "לא ניתן היה לשמור את המשימה",
       "task_update_error": "לא ניתן היה לעדכן את המשימה",
+      "task_own_only": "באפשרותך לשנות רק את המשימות שלך ברשימה זו",
       "calendar_created": "יומן נוצר",
       "calendar_deleted": "לוח השנה נמחק",
       "event_move_error": "העברת האירוע נכשלה",
@@ -5874,6 +5875,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "רשימה",
+    "task_list_placeholder": "בחר רשימה",
+    "task_list_unavailable": "אי אפשר עוד להוסיף משימות לרשימה זו",
     "task_list_not_in_calendar": "{name} (רשימת משימות, לא מוצגת בלוח השנה)",
     "copy_to_account": "העתקה אל {address}",
     "copied_to_account": "הועתק אל {address}",

@@ -5657,6 +5657,7 @@
       "task_updated": "Taak bijgewerkt",
       "task_save_error": "Kan taak niet opslaan",
       "task_update_error": "Kan taak niet bijwerken",
+      "task_own_only": "In deze lijst kun je alleen je eigen taken wijzigen",
       "calendar_created": "Agenda aangemaakt",
       "calendar_deleted": "Agenda verwijderd",
       "event_move_error": "Evenement verplaatsen mislukt",
@@ -6022,6 +6023,8 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lijst",
+    "task_list_placeholder": "Kies een lijst",
+    "task_list_unavailable": "Je kunt geen taken meer toevoegen aan deze lijst",
     "task_list_not_in_calendar": "{name} (takenlijst, niet zichtbaar in de agenda)",
     "copy_to_account": "Kopiëren naar {address}",
     "copied_to_account": "Gekopieerd naar {address}",

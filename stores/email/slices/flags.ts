@@ -223,7 +223,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
         // Get the email to check its current state and mailboxes
         const listed = context ? undefined : listedOrOpen(get(), isTarget);
-        const email = context ? source?.email ?? context.row : listed;
+        const email = context ? source?.email ?? listedOrOpen(get(), isTarget) : listed;
         if (!email && !context) return false;
         if (listed) isTarget = messageMatcher(listed);
 
@@ -273,7 +273,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const context = source ? resolveSourceActionContext(get, source, emailId) : null;
         if (context) isTarget = context.isTarget;
         const listed = context ? undefined : listedOrOpen(get(), isTarget);
-        const email = context ? source?.email ?? context.row : listed;
+        const email = context ? source?.email ?? listedOrOpen(get(), isTarget) : listed;
         if (!email && !context) return false;
         if (listed) isTarget = messageMatcher(listed);
 
@@ -503,9 +503,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         return true;
       }
 
-      const previous = (context
-        ? source?.email ?? get().emails.find(isTarget)
-        : listedOrOpen(get(), isTarget))?.keywords ?? {};
+      const current = get();
+      const target = context ? context.matcherFor(current) : isTarget;
+      const previous = (listedOrOpen(current, target) ?? source?.email)?.keywords ?? {};
       const next: Record<string, boolean> = { ...previous };
       for (const key of keys) {
         if (changes[key]) next[key] = true;

@@ -51,20 +51,30 @@ export function discoveryFetch(upstream: Pick<CustomUpstream, 'trusted'> | null 
 
 /**
  * Ask an endpoint that discovery at `discoveryUrl` named. The provider's own
- * origin is as reachable as the configured address itself, and
- * `oauthAllowPrivateEndpoints` vouches for its other hosts; neither holds for
- * a server the user typed.
+ * origin is as reachable as the configured address itself, any extra origin in
+ * `trustedUrls` was also admin-configured for this server (such as its
+ * configured issuer when discovery runs on the mail server), and
+ * `oauthAllowPrivateEndpoints` vouches for its other hosts; none of these hold
+ * for a server the user typed.
  */
 export function fetchProviderEndpoint(
   endpoint: string,
   init: ProviderRequestInit,
-  provider: { discoveryUrl: string; upstream?: Pick<CustomUpstream, 'trusted'> | null },
+  provider: {
+    discoveryUrl: string;
+    upstream?: Pick<CustomUpstream, 'trusted'> | null;
+    trustedUrls?: ReadonlyArray<string | null | undefined>;
+  },
 ): Promise<Response> {
   const request = { ...init, signal: init.signal ?? AbortSignal.timeout(PROVIDER_TIMEOUT_MS) };
   const origin = httpOrigin(endpoint);
+  const trustedOrigin = origin !== null && (
+    origin === httpOrigin(provider.discoveryUrl)
+    || (provider.trustedUrls?.some((url) => Boolean(url) && origin === httpOrigin(url!)) ?? false)
+  );
   const plain = !isTyped(provider.upstream) && (
     configManager.get<boolean>('oauthAllowPrivateEndpoints', false)
-    || (origin !== null && origin === httpOrigin(provider.discoveryUrl))
+    || trustedOrigin
   );
   return plain ? fetch(endpoint, { ...request, redirect: init.redirect ?? 'error' }) : fetchPublicProvider(endpoint, request);
 }

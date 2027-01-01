@@ -6,6 +6,7 @@ import { DEFAULT_OAUTH_SCOPES, withProviderDataScopes } from '@/lib/oauth/scopes
 import { getDiscoveryValidator } from '@/lib/oauth/token-exchange';
 import { discoveryBase, signInIssuerRule } from '@/lib/oauth/sign-in-servers';
 import { loggableError } from '@/lib/oauth/answer-summary';
+import { parseOAuthClientId } from '@/lib/auth/stalwart-login-request';
 import { resolveCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
 import { discoveryFetch, fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped } from '@/lib/security/capped-body';
@@ -54,7 +55,7 @@ async function postRegistration(upstream: CustomUpstream, endpoint: string, redi
 
 async function clientIdOf(response: Response): Promise<string | null> {
   const body = await readJsonCapped<{ client_id?: unknown } | null>(response, OAUTH_ANSWER_MAX_BYTES).catch(() => null);
-  return typeof body?.client_id === 'string' && body.client_id ? body.client_id : null;
+  return parseOAuthClientId(body?.client_id);
 }
 
 async function registerClient(upstream: CustomUpstream, endpoint: string, scope: string): Promise<{ clientId: string; useScheme: boolean }> {

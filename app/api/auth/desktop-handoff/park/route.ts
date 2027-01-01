@@ -8,6 +8,7 @@ import { resolveDesktopHandoffServer } from '@/lib/auth/desktop-handoff-server';
 import { isMobileCodeChallenge } from '@/lib/auth/mobile-handoff';
 import { boundedString, reserveDesktopHandoffPark, stashHandoff } from '@/lib/auth/handoff-store';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
+import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-unavailable';
 import { reserveLoginAttempt, type BudgetAttempt } from '@/lib/auth/verify-budget';
 import { tooManyAttempts } from '@/lib/auth/too-many-attempts';
@@ -79,6 +80,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
       trusted,
       clientIp,
       registerUnknownClient: !configuredClientId,
+      registerOnRedirectMismatch: !configuredClientId && (custom || hasSessionSecret()),
       scope: configuredClientId ? getPasswordLoginScope() : undefined,
     });
 
@@ -90,6 +92,8 @@ export const POST = noStore(async function POST(request: NextRequest) {
         server_id: entry?.id ?? null,
         custom,
         password_login: true,
+        client_id: login.clientId,
+        ...(login.registered ? { client_registered: true } : {}),
         username: body.username,
         access_token: login.tokens.access_token,
         refresh_token: login.tokens.refresh_token,
