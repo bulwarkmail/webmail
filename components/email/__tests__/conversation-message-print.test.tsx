@@ -526,7 +526,7 @@ describe('moving and labelling one message of a conversation (#2703)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
     expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
     expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('ctx-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-move-to')).not.toBeInTheDocument();
     expect(screen.queryByTestId('ctx-tag')).not.toBeInTheDocument();
     unmount();
 
@@ -558,7 +558,26 @@ describe('moving and labelling one message of a conversation (#2703)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
     expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
     expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('ctx-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-move-to')).not.toBeInTheDocument();
     expect(screen.queryByTestId('ctx-tag')).not.toBeInTheDocument();
+  });
+
+  it('messageFolderRights uses some for maySetKeywords and scopes bare folder ids to the owning account', async () => {
+    const { messageFolderRights } = await import('@/lib/move-targets');
+    const full = { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true };
+    const ro = { mayReadItems: true, mayAddItems: false, mayRemoveItems: false, maySetSeen: true, maySetKeywords: false };
+    const inbox = { id: 'mb-1', name: 'Inbox', role: 'inbox', accountId: 'acc-own', myRights: full } as unknown as Mailbox;
+    const locked = { id: 'mb-ret', name: 'Retention', accountId: 'acc-own', myRights: ro } as unknown as Mailbox;
+    const client = { getAccountId: () => 'acc-own', getAccountInfo: () => ({ isReadOnly: false }) };
+
+    const dual = messageFolderRights(mail(3, 'Dual', { mailboxIds: { 'mb-1': true, 'mb-ret': true } }), [inbox, locked], 'acc-own', client, 'mb-1');
+    expect(dual.canMoveFrom).toBe(false);
+    expect(dual.canTag).toBe(true);
+
+    const roOwn = { id: 'mb-1', name: 'Locked', accountId: 'acc-own', isShared: false, myRights: ro } as unknown as Mailbox;
+    const writableTeam = { id: 'acc-team:mb-1', originalId: 'mb-1', name: 'Team', accountId: 'acc-team', isShared: true, myRights: full } as unknown as Mailbox;
+    const shared = messageFolderRights(mail(4, 'Team', { mailboxIds: { 'mb-1': true }, sourceAccountId: 'acc-team' }), [roOwn, writableTeam], 'acc-team', client, 'acc-team:mb-1');
+    expect(shared.canMoveFrom).toBe(true);
+    expect(shared.canTag).toBe(true);
   });
 });

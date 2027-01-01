@@ -61,16 +61,18 @@ export function messageFolderRights(
   client: { getAccountId?: () => string | undefined; getAccountInfo?: (accountId: string) => { isReadOnly?: boolean } | null } | null | undefined,
   selectedMailbox?: string,
 ): { canMoveFrom: boolean; canTag: boolean; currentMailboxId: string | null } {
-  const accountId = ownerAccountId ?? client?.getAccountId?.();
+  const ownAccountId = client?.getAccountId?.();
+  const accountId = ownerAccountId ?? ownAccountId;
   const readOnly = !!accountId && client?.getAccountInfo?.(accountId)?.isReadOnly === true;
-  const inFolders = mailboxes.filter((m) =>
-    emailInMailbox(email, m)
-    || (!!ownerAccountId && m.accountId === ownerAccountId && !!m.originalId && !!email.mailboxIds?.[m.originalId]),
-  );
+  const inFolders = mailboxes.filter((m) => {
+    if (accountId && (m.accountId ? m.accountId !== accountId : m.isShared || accountId !== ownAccountId)) return false;
+    return emailInMailbox(email, m)
+      || (!!ownerAccountId && m.accountId === ownerAccountId && !!m.originalId && !!email.mailboxIds?.[m.originalId]);
+  });
   const current = selectedMailbox ? mailboxes.find((m) => m.id === selectedMailbox) : undefined;
   return {
     canMoveFrom: !readOnly && inFolders.every((m) => m.myRights?.mayRemoveItems !== false),
-    canTag: !readOnly && inFolders.every((m) => m.myRights?.maySetKeywords !== false),
+    canTag: !readOnly && (inFolders.length === 0 || inFolders.some((m) => m.myRights?.maySetKeywords !== false)),
     currentMailboxId: current && inFolders.includes(current) ? selectedMailbox! : null,
   };
 }

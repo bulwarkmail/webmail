@@ -2310,25 +2310,26 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
       void handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target);
       return;
     }
+    const otherIds = new Set(conversation.filter((e) => e.id !== target.id).map((e) => e.id));
     void (async () => {
-      const reload = () => void reloadMvConversation(target.threadId, source);
+      const reload = () => reloadMvConversation(target.threadId, source);
       const onUndone = () => {
-        if (isOpen) {
+        void reload().then((fresh) => {
+          if (!isOpen) return;
           const open = emailStore.getState().selectedEmail;
-          if (open?.threadId === target.threadId) {
-            const openSource = resolveEmailBlobContext(emailStore.getState, open, client);
-            if (openSource.client === source.client && openSource.accountId === source.accountId) {
-              void handleEmailSelect(target).then(reload);
-              return;
-            }
-          }
-        }
-        reload();
+          if (open?.threadId !== target.threadId) return;
+          const openSource = resolveEmailBlobContext(emailStore.getState, open, client);
+          if (openSource.client !== source.client || openSource.accountId !== source.accountId) return;
+          const restored = fresh?.find((e) => e.id === target.id)
+            ?? fresh?.find((e) => !otherIds.has(e.id) && e.receivedAt === target.receivedAt)
+            ?? fresh?.find((e) => !otherIds.has(e.id));
+          if (restored) void handleEmailSelect(restored);
+        });
       };
       if (neighbour) await handleEmailSelect(neighbour);
       const moved = await handleMoveToMailbox(target.id, mailboxId, actionKeyFor(target), target, onUndone);
       if (moved) {
-        reload();
+        void reload();
       } else if (neighbour) {
         const open = emailStore.getState().selectedEmail;
         if (open?.id === neighbour.id && open.threadId === target.threadId) void handleEmailSelect(target);

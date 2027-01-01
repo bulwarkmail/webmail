@@ -361,4 +361,37 @@ describe('Move and Tag in a conversation message menu (#2703)', () => {
     expect(client.moveEmail).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByTestId('reader-conv')).toHaveTextContent('b0[b-arch]($label:work)|b1[b-inbox]()'));
   });
+
+  it('reopens the newly restored message id on cross-account Undo of the open message', async () => {
+    let destroyed = false;
+    let restoredInOwn = false;
+    const m1Restored = { ...m1, id: 'm1-restored' } as Email;
+    client.getThread = vi.fn(async () => ({ id: 't1', emailIds: restoredInOwn ? ['m0', 'm1-restored'] : destroyed ? ['m0'] : ['m0', 'm1'] }));
+    client.getSomeEmails = vi.fn(async (ids: string[]) => ids.map((id) => ({ m0, m1, 'm1-restored': m1Restored }[id]!)).filter(Boolean));
+    client.getEmail = vi.fn(async (id: string) => {
+      if (id === 'm1' && destroyed) return null;
+      const found = { m0, m1, 'm1-restored': m1Restored }[id];
+      return found ? { ...found, bodyValues: {} } : null;
+    });
+    client.copyEmailAcrossAccounts = vi.fn(async (_id: string, _from: string, toAccount: string) => {
+      if (toAccount === 'team') { destroyed = true; return 'copy-in-team'; }
+      restoredInOwn = true;
+      return 'm1-restored';
+    });
+
+    render(<MailApp />);
+    await waitFor(() => expect(screen.getByTestId('reader-conv')).toHaveTextContent('m0[sent]()|m1[inbox]()'));
+
+    fireEvent.click(screen.getByText('move-team m1'));
+    await waitFor(() => expect(screen.getByTestId('reader-open')).toHaveTextContent('m0:sent'));
+    await waitFor(() => expect(useToastStore.getState().toasts.at(-1)?.action).toBeTruthy());
+
+    (client.getEmail as ReturnType<typeof vi.fn>).mockClear();
+    act(() => { useToastStore.getState().toasts.at(-1)!.action!.onClick(); });
+
+    await waitFor(() => expect(screen.getByTestId('reader-open')).toHaveTextContent('m1-restored:inbox'));
+    const requested = (client.getEmail as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(requested).toContain('m1-restored');
+    expect(requested).not.toContain('m1');
+  });
 });
