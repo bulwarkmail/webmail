@@ -10,11 +10,10 @@ vi.mock('next-intl', () => ({
     values ? `${key} ${JSON.stringify(values)}` : key,
 }));
 
-// Push state is stored under the JMAP account id the server assigned: only
-// "jmap-a" has a registration here.
+// Push state is stored per login id: only "a@mail.example.com" has a registration here.
 vi.mock('@/lib/web-push', () => ({
   isWebPushSupported: () => true,
-  isWebPushEnabled: vi.fn(async (id: string) => id === 'jmap-a'),
+  isWebPushEnabled: vi.fn(async (id: string) => id === 'a@mail.example.com'),
   enableWebPushForAccounts: vi.fn(),
   disableWebPush: vi.fn(async () => undefined),
 }));
@@ -44,8 +43,8 @@ describe('AccountPushSwitches', () => {
     render(<AccountPushSwitches />);
     await waitFor(() => expect(switchFor('Alice (a@example.com)').getAttribute('aria-checked')).toBe('true'));
     expect(switchFor('Bob (b@example.com)').getAttribute('aria-checked')).toBe('false');
-    expect(webPush.isWebPushEnabled).toHaveBeenCalledWith('jmap-a');
-    expect(webPush.isWebPushEnabled).not.toHaveBeenCalledWith('a@mail.example.com');
+    expect(webPush.isWebPushEnabled).toHaveBeenCalledWith('a@mail.example.com', 'jmap-a');
+    expect(webPush.isWebPushEnabled).toHaveBeenCalledWith('b@mail.example.com', 'jmap-b');
   });
 
   it('turns push on for the one account whose switch was flipped', async () => {

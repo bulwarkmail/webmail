@@ -47,11 +47,15 @@ export function writeSettingsOwner(accountId: string | null): void {
 // own account's into the storage without this one taking them over. Undefined
 // until settings sync starts: then the storage says it.
 let shownOwner: string | null | undefined;
+const shownOwnerListeners = createListeners<[]>();
 
 export const shownSettingsOwner = (): string | null | undefined => shownOwner;
 
+export const onShownSettingsOwnerChange = shownOwnerListeners.subscribe;
+
 export function setShownSettingsOwner(accountId: string | null | undefined): void {
   shownOwner = accountId;
+  shownOwnerListeners.notify();
 }
 
 // Whether this server offers settings sync; undefined until its config is here.

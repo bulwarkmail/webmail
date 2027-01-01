@@ -48,12 +48,10 @@ export function AccountPushSwitches({ relayBaseUrl, disabled = false, onChanged 
   };
 
   const refresh = useCallback(async () => {
-    // Push state is stored under the JMAP account id the server assigned (see
-    // enableWebPush), not under the login's own id: read it back the same way.
     const entries = await Promise.all(
       useAccountStore.getState().accounts.map(async (a) => {
         const jmapAccountId = useAuthStore.getState().getClientForAccount(a.id)?.getAccountId();
-        return [a.id, jmapAccountId ? await isWebPushEnabled(jmapAccountId) : false] as const;
+        return [a.id, jmapAccountId ? await isWebPushEnabled(a.id, jmapAccountId) : false] as const;
       }),
     );
     setEnabled(Object.fromEntries(entries));
@@ -78,7 +76,7 @@ export function AccountPushSwitches({ relayBaseUrl, disabled = false, onChanged 
         const failed = outcome.failed[0];
         if (failed) setFailures((prev) => ({ ...prev, [account.id]: failureReason(failed.error) }));
       } else {
-        await disableWebPush({ client, relayBaseUrl });
+        await disableWebPush({ client, loginId: account.id, relayBaseUrl });
       }
     } catch (error) {
       setFailures((prev) => ({ ...prev, [account.id]: failureReason(error) }));

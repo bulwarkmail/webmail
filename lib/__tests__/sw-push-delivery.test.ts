@@ -27,6 +27,11 @@ describe('one push, several messages and several accounts', () => {
     const shade = new Map<string, Shown>();
     const previews: URL[] = [];
     const cacheStore = new Map<string, string>();
+    cacheStore.set('https://mail.example.com/__push-state/relay-registrations', JSON.stringify({
+      entries: {
+        me: { relay: 'https://relay.example', subscriptionId: 'd-me', accountLabel: 'me@example.org', perLogin: true },
+      },
+    }));
     if (extra.prefs) cacheStore.set('https://mail.example.com/__push-state/prefs', JSON.stringify(extra.prefs));
     if (extra.quiet) cacheStore.set('https://mail.example.com/__push-state/quiet-logins', JSON.stringify(extra.quiet));
     const self = {
@@ -83,8 +88,11 @@ describe('one push, several messages and several accounts', () => {
       const { push, shade, previews } = loadWorker((url) => ({ unreadTotal: 1, slot: 0, email: mail(`m-${url.searchParams.get('accountId')}`) }));
       await push(stateChange({ me: { EmailDelivery: 's1', Email: 's1' }, team: { EmailDelivery: 's2' } }));
       expect(previews.map((url) => url.searchParams.get('accountId'))).toEqual(['me', 'team']);
-      expect([...shade.keys()].sort()).toEqual(['bulwark-mail:me', 'bulwark-mail:team']);
-      expect(shade.get('bulwark-mail:team')?.data).toMatchObject({ accountId: 'team', emailId: 'm-team' });
+      expect([...shade.keys()].sort()).toEqual([
+        `bulwark-mail:${encodeURIComponent('me@example.org')}:me`,
+        `bulwark-mail:${encodeURIComponent('me@example.org')}:team`,
+      ]);
+      expect(shade.get(`bulwark-mail:${encodeURIComponent('me@example.org')}:team`)?.data).toMatchObject({ accountId: 'team', emailId: 'm-team' });
     });
 
     it('leaves out an account that only changed some other way', async () => {
@@ -121,10 +129,12 @@ describe('one push, several messages and several accounts', () => {
   });
 
   describe('what a notification counts', () => {
+    const ME_TAG = `bulwark-mail:${encodeURIComponent('me@example.org')}:a`;
+
     it('opens the one new message, however much older mail is unread', async () => {
       const { push, shade } = loadWorker(() => ({ unreadTotal: 40, slot: 0, login: 'fp', email: mail('e1') }));
       await push(delivery('a', 'e1'));
-      const shown = shade.get('bulwark-mail:a')!;
+      const shown = shade.get(ME_TAG)!;
       expect(shown.body).toBe('Hello');
       expect(shown.data).toMatchObject({ kind: 'email', emailId: 'e1', accountId: 'a', slot: 0, login: 'fp' });
     });
@@ -133,28 +143,28 @@ describe('one push, several messages and several accounts', () => {
       const { push, shade } = loadWorker((url) => ({ unreadTotal: 40, slot: 0, email: mail(String(url.searchParams.get('emailId')), `About ${url.searchParams.get('emailId')}`) }));
       await push(delivery('a', 'e1'));
       await push(delivery('a', 'e2'));
-      let shown = shade.get('bulwark-mail:a')!;
+      let shown = shade.get(ME_TAG)!;
       expect(shown.body).toBe('About e2\n+1 more message');
       expect(shown.data).toMatchObject({ kind: 'mail-list', accountId: 'a', slot: 0 });
       await push(delivery('a', 'e3', 'e4'));
-      shown = shade.get('bulwark-mail:a')!;
+      shown = shade.get(ME_TAG)!;
       expect(shown.body).toBe('About e4\n+3 more messages');
     });
 
     it('starts over once the notification was dismissed', async () => {
       const { push, shade } = loadWorker((url) => ({ unreadTotal: 2, slot: 0, email: mail(String(url.searchParams.get('emailId'))) }));
       await push(delivery('a', 'e1'));
-      shade.get('bulwark-mail:a')!.close();
+      shade.get(ME_TAG)!.close();
       await push(delivery('a', 'e2'));
-      expect(shade.get('bulwark-mail:a')!.data).toMatchObject({ kind: 'email', emailId: 'e2' });
+      expect(shade.get(ME_TAG)!.data).toMatchObject({ kind: 'email', emailId: 'e2' });
     });
 
     it('does not count a redelivered message twice', async () => {
       const { push, shade } = loadWorker((url) => ({ unreadTotal: 2, slot: 0, email: mail(String(url.searchParams.get('emailId'))) }));
       await push(delivery('a', 'e1'));
       await push(delivery('a', 'e1'));
-      expect(shade.get('bulwark-mail:a')!.data).toMatchObject({ kind: 'email', emailId: 'e1' });
-      expect(shade.get('bulwark-mail:a')!.options).toMatchObject({ silent: true });
+      expect(shade.get(ME_TAG)!.data).toMatchObject({ kind: 'email', emailId: 'e1' });
+      expect(shade.get(ME_TAG)!.options).toMatchObject({ silent: true });
     });
 
     it('counts on the state-change path too', async () => {
@@ -170,11 +180,11 @@ describe('one push, several messages and several accounts', () => {
     it('says how many new messages without naming any when details are hidden', async () => {
       const { push, shade } = loadWorker((url) => ({ unreadTotal: 9, slot: 0, redacted: true, email: { id: url.searchParams.get('emailId'), threadId: 't' } }));
       await push(delivery('a', 'e1'));
-      expect(shade.get('bulwark-mail:a')!.body).toBe('You have new mail');
-      expect(shade.get('bulwark-mail:a')!.data).toMatchObject({ kind: 'email', emailId: 'e1' });
+      expect(shade.get(ME_TAG)!.body).toBe('You have new mail');
+      expect(shade.get(ME_TAG)!.data).toMatchObject({ kind: 'email', emailId: 'e1' });
       await push(delivery('a', 'e2'));
-      expect(shade.get('bulwark-mail:a')!.title).toBe('New mail (me@example.org)');
-      expect(shade.get('bulwark-mail:a')!.body).toBe('2 new messages');
+      expect(shade.get(ME_TAG)!.title).toBe('New mail (me@example.org)');
+      expect(shade.get(ME_TAG)!.body).toBe('2 new messages');
     });
   });
 
@@ -333,11 +343,12 @@ describe('one push, several messages and several accounts', () => {
 
   describe('when the preview is signed out (#1509)', () => {
     const ping = { kind: 'jmap-state-change', accountLabel: 'me@example.org', accountId: 'a', changed: { a: { EmailDelivery: 's1' } } };
+    const ME_TAG = `bulwark-mail:${encodeURIComponent('me@example.org')}:a`;
 
     it('shows the generic notification without a sound for a push that names no message', async () => {
       const { push, shade } = loadWorker(() => null);
       await push(ping);
-      const shown = shade.get('bulwark-mail:a')!;
+      const shown = shade.get(ME_TAG)!;
       expect(shown.title).toBe('New mail (me@example.org)');
       expect(shown.options).toMatchObject({ silent: true, renotify: false });
     });
@@ -345,14 +356,14 @@ describe('one push, several messages and several accounts', () => {
     it('still rings when the server named the new message', async () => {
       const { push, shade } = loadWorker(() => null);
       await push(delivery('a', 'e1'));
-      expect(shade.get('bulwark-mail:a')!.options).toMatchObject({ silent: false, renotify: true });
+      expect(shade.get(ME_TAG)!.options).toMatchObject({ silent: false, renotify: true });
     });
 
     it('still rings when the preview failed some other way', async () => {
       const down = vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }));
       const { push, shade } = loadWorker(() => null, { globals: { fetch: down } });
       await push(ping);
-      expect(shade.get('bulwark-mail:a')!.options).toMatchObject({ silent: false, renotify: true });
+      expect(shade.get(ME_TAG)!.options).toMatchObject({ silent: false, renotify: true });
     });
   });
 
@@ -640,6 +651,12 @@ describe('a push for a team note', () => {
     const shown: Shown[] = [];
     const shade = new Map<string, Shown>();
     const cacheStore = new Map<string, string>();
+    cacheStore.set('https://mail.example.com/__push-state/relay-registrations', JSON.stringify({
+      entries: {
+        bob: { relay: 'https://relay.example', subscriptionId: 'd-bob', accountLabel: 'bob@example.org', perLogin: true },
+        other: { relay: 'https://relay.example', subscriptionId: 'd-other', accountLabel: 'bob@other.example', perLogin: true },
+      },
+    }));
     if (stored.labels) cacheStore.set('https://mail.example.com/__push-state/actions', JSON.stringify({ labels: stored.labels }));
     if (stored.locked) cacheStore.set('https://mail.example.com/__push-state/app-lock', JSON.stringify({ state: 'locked' }));
     let opened: string | undefined;
@@ -759,7 +776,7 @@ describe('a push for a team note', () => {
       }));
       await push(stateChange);
       expect(shade.get('mention-bob@example.org:g:n1')?.title).toBe('Mabel mentioned you in “Offer for the Mulberry project”');
-      expect(shade.get('bulwark-mail:g')?.title).toBe('Client (bob@example.org)');
+      expect(shade.get(`bulwark-mail:${encodeURIComponent('bob@example.org')}:g`)?.title).toBe('Client (bob@example.org)');
     });
   });
 
@@ -967,6 +984,13 @@ describe('the app badge with the app closed (#1516)', () => {
   function loadWorker(preview: (url: URL) => Record<string, unknown>, options: { state?: BadgeState; windows?: unknown[]; badging?: boolean } = {}) {
     const listeners = new Map<string, (event: unknown) => void>();
     const cacheStore = new Map<string, string>();
+    cacheStore.set('https://mail.example.com/__push-state/relay-registrations', JSON.stringify({
+      entries: {
+        me: { relay: 'https://relay.example', subscriptionId: 'd-me', accountLabel: 'me@example.org', perLogin: true },
+        other: { relay: 'https://relay.example', subscriptionId: 'd-other', accountLabel: 'other@example.net', perLogin: true },
+        third: { relay: 'https://relay.example', subscriptionId: 'd-third', accountLabel: 'third@example.com', perLogin: true },
+      },
+    }));
     if (options.state) cacheStore.set(BADGE_KEY, JSON.stringify(options.state));
     const setAppBadge = vi.fn(async () => {});
     const clearAppBadge = vi.fn(async () => {});

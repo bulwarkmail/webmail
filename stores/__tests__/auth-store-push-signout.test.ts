@@ -81,6 +81,21 @@ describe('signing out ends the login\'s push registration', () => {
     expect(dropAllWebPushRegistrations).toHaveBeenCalledTimes(1);
   });
 
+  it('logout falling through to full logout while another login waits drops remaining push registrations', async () => {
+    dropAllWebPushRegistrations.mockClear();
+    const client = fakeClient();
+    useAccountStore.setState({
+      accounts: [
+        { id: 'login-a', cookieSlot: 0, username: 'a', serverUrl: 'https://one.example' },
+        { id: 'login-b', cookieSlot: 1, username: 'b', serverUrl: 'https://two.example', awaitingSignIn: true },
+      ] as never,
+      activeAccountId: 'login-a',
+    });
+    useAuthStore.setState({ client, isAuthenticated: true, activeAccountId: 'login-a', isDemoMode: false });
+    await useAuthStore.getState().logout();
+    expect(dropAllWebPushRegistrations).toHaveBeenCalledTimes(1);
+  });
+
   it('not in demo mode', async () => {
     const client = fakeClient();
     useAuthStore.setState({ client, isAuthenticated: true, activeAccountId: null, isDemoMode: true });

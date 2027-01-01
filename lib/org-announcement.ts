@@ -112,6 +112,13 @@ export function dismissAnnouncement(announcement: Announcement, accountId: strin
   writeText(storageKey(accountId), announcementKey(announcement));
 }
 
+/** Removes the announcement dismissal kept for a login that is leaving this browser. */
+export function forgetDismissedAnnouncement(accountId: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(storageKey(accountId));
+  } catch { /* storage blocked */ }
+}
+
 /** Same link pattern as the plain-text reader (lib/email-text.ts plainTextToSafeHtml). */
 const URL_RE = /https?:\/\/[^\s<>"']+/g;
 /**

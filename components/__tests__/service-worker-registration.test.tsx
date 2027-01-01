@@ -80,4 +80,24 @@ describe('ServiceWorkerRegistration', () => {
     render(<ServiceWorkerRegistration />);
     expect(register).toHaveBeenCalledTimes(1);
   });
+
+  it('retries pending relay deletions at start even when nobody is signed in', async () => {
+    vi.useRealTimers();
+    const deleted: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'DELETE') deleted.push(String(input));
+      return new Response('{}', { status: 200 });
+    }));
+    localStorage.setItem('bulwark-push-pending-deletes', JSON.stringify([
+      { id: 'deadbeef01', relay: 'https://relay.example', at: Date.now() },
+    ]));
+    try {
+      render(<ServiceWorkerRegistration />);
+      await vi.waitFor(() => expect(deleted).toEqual(['https://relay.example/api/push/register/deadbeef01']), { timeout: 5000 });
+      expect(localStorage.getItem('bulwark-push-pending-deletes')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.removeItem('bulwark-push-pending-deletes');
+    }
+  });
 });

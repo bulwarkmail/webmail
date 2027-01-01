@@ -5,6 +5,7 @@ import { resolveActiveRelayUrl } from "@/lib/push-relays";
 
 export function usePushAccount() {
   const client = useAuthStore((state) => state.client);
+  const loginId = useAuthStore((state) => state.activeAccountId);
   const username = useAuthStore((state) => state.username);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const isDemoMode = useAuthStore((state) => state.isDemoMode);
@@ -24,5 +25,5 @@ export function usePushAccount() {
   // Empty when no relay may be used (third-party traffic off, no own relay).
   const relayBaseUrl = resolveActiveRelayUrl(policy, userPushRelayUrl);
 
-  return { client, username, isAuthenticated, isDemoMode, pushNotifyInboxOnly, policyReady, accountId, relayBaseUrl };
+  return { client, loginId, username, isAuthenticated, isDemoMode, pushNotifyInboxOnly, policyReady, accountId, relayBaseUrl };
 }

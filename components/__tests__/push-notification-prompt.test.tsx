@@ -98,6 +98,7 @@ vi.mock("@/lib/web-push", () => ({
   enableWebPush: mocks.enableWebPush,
   isWebPushSupported: () => mocks.supported,
   hasStoredPushSubscription: mocks.hasStoredPushSubscription,
+  isLegacyPushDismissed: () => false,
   resyncWebPush: mocks.resyncWebPush,
 }));
 
@@ -251,7 +252,7 @@ describe("PushNotificationPrompt", () => {
   it("respects a dismissal made in another browser tab", () => {
     render(<Page />);
     expect(screen.getByText("title")).toBeInTheDocument();
-    const key = "bulwark.push.onboarding.dismissed.v1.account-1";
+    const key = "bulwark.push.onboarding.dismissed.v2.alice@mail.example.com";
     localStorage.setItem(key, "1");
     act(() => window.dispatchEvent(new StorageEvent("storage", { key, newValue: "1" })));
     expect(screen.queryByText("title")).not.toBeInTheDocument();
@@ -276,6 +277,7 @@ describe("PushNotificationPrompt", () => {
     rerender(<Page />);
     expect(screen.queryByText("title")).not.toBeInTheDocument();
     mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.activeAccountId = "bob@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-2" };
     rerender(<Page />);
     expect(screen.getByText("title")).toBeInTheDocument();
@@ -289,6 +291,7 @@ describe("PushNotificationPrompt", () => {
     rerender(<Page />);
     expect(screen.queryByText("title")).not.toBeInTheDocument();
     mocks.authState.activeAccountId = "bob@mail.example.com";
+    mocks.authState.activeAccountId = "bob@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-2" };
     rerender(<Page />);
     expect(screen.getByText("title")).toBeInTheDocument();
@@ -298,6 +301,7 @@ describe("PushNotificationPrompt", () => {
     mocks.policyState.partial = true;
     const { rerender } = render(<Page />);
     expect(screen.queryByText("title")).not.toBeInTheDocument();
+    mocks.authState.activeAccountId = "bob@mail.example.com";
     mocks.authState.activeAccountId = "bob@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-2" };
     mocks.policyState.partial = false;
@@ -350,7 +354,7 @@ describe("PushNotificationPrompt", () => {
     await flushRenewal();
 
     expect(screen.getByText("title").closest("[data-push-prompt-slot]")).toBeInTheDocument();
-    expect(mocks.hasStoredPushSubscription).toHaveBeenCalledWith("account-1");
+    expect(mocks.hasStoredPushSubscription).toHaveBeenCalledWith("alice@mail.example.com", "account-1");
   });
 
   it("names the app in the title with the configured APP_NAME", async () => {
@@ -379,6 +383,7 @@ describe("PushNotificationPrompt", () => {
 
     expect(mocks.enableWebPush).toHaveBeenCalledWith({
       client: mocks.authState.client,
+      loginId: "alice@mail.example.com",
       relayBaseUrl: "https://notifications.relay.bulwarkmail.org",
       accountLabel: "alice@example.com",
       inboxOnly: false,
@@ -666,7 +671,7 @@ describe("PushNotificationPrompt", () => {
     fireEvent.click(screen.getByText("dont_remind"));
 
     expect(
-      localStorage.getItem("bulwark.push.onboarding.dismissed.v1.account-1"),
+      localStorage.getItem("bulwark.push.onboarding.dismissed.v2.alice@mail.example.com"),
     ).toBe("1");
 
     unmount();
@@ -681,6 +686,7 @@ describe("PushNotificationPrompt", () => {
     await flushRenewal();
     fireEvent.click(screen.getByText("not_now"));
 
+    mocks.authState.activeAccountId = "bob@mail.example.com";
     mocks.authState.client = { getAccountId: () => "account-2" };
     rerender(<Page />);
     await flushRenewal();

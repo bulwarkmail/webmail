@@ -44,7 +44,7 @@ function resyncTargets(
 
 // Only renewal waits for the deferred host. The page draws its own question.
 export function PushNotificationPrompt() {
-  const { client, username, isAuthenticated, isDemoMode, policyReady, accountId, relayBaseUrl } = usePushAccount();
+  const { client, loginId, username, isAuthenticated, isDemoMode, policyReady, accountId, relayBaseUrl } = usePushAccount();
   // Bumped when the background logins finish connecting: the renewal below
   // re-runs then so it reaches them too.
   const connectedAccountsRevision = useAuthStore(
@@ -70,6 +70,7 @@ export function PushNotificationPrompt() {
         // Each login's own choices, not the active one's.
         await resyncWebPush({
           client: target.client,
+          loginId: target.loginId ?? undefined,
           relayBaseUrl,
           accountLabel: target.accountLabel,
           ...pushFilterFor(target.loginId),
@@ -111,7 +112,7 @@ export function PushNotificationPrompt() {
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
-  }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, policyReady, relayBaseUrl, username]);
+  }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, loginId, policyReady, relayBaseUrl, username]);
 
   return null;
 }

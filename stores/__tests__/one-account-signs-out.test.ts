@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepFavorites, readFileLists } from '@/lib/files-login-lists';
+import { noteOpenedFolder, readRecentFolders } from '@/lib/folder-modes';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { forgetLoginLeftovers } from '@/lib/login-leftovers';
+import { DISMISSED_PREFIX } from '@/lib/org-announcement';
+import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
+import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { FakeCaches } from '@/lib/__tests__/sw-harness';
 import { requireAccountSignIn } from '../auth/account-eviction';
 import { useAccountStore } from '../account-store';
 import { emptyPartition, useAccountTemplatesStore } from '../account-templates-store';
@@ -119,6 +124,207 @@ describe('signing out of one of two accounts', () => {
     expect(JSON.parse(sessionStorage.getItem('bulwark-body-heights-v1')!)).toEqual([[STAYS, 'c/m1', 420, at]]);
     expect(localStorage.getItem('bulwark-failed-sender-icons-v1')).toBeNull();
     expect(Object.keys(JSON.parse(localStorage.getItem('bulwark-offline-owners')!))).toEqual([STAYS]);
+  });
+
+  it('takes its team-seen, recent-folders and dismissed-announcement keys and leaves the staying login intact', () => {
+    localStorage.setItem(`bulwark-team-seen:${GONE}`, JSON.stringify({ v: 1, a: {} }));
+    localStorage.setItem(`bulwark-team-seen:${STAYS}`, JSON.stringify({ v: 1, a: {} }));
+    localStorage.setItem(`${DISMISSED_PREFIX}${GONE}`, 'a1:hash');
+    localStorage.setItem(`${DISMISSED_PREFIX}${STAYS}`, 'a1:hash');
+    noteOpenedFolder(GONE, 'mb-gone');
+    noteOpenedFolder(STAYS, 'mb-stays');
+
+    useAuthStore.getState().removeAccount(GONE);
+
+    expect(localStorage.getItem(`bulwark-team-seen:${GONE}`)).toBeNull();
+    expect(localStorage.getItem(`bulwark-team-seen:${STAYS}`)).not.toBeNull();
+    expect(localStorage.getItem(`${DISMISSED_PREFIX}${GONE}`)).toBeNull();
+    expect(localStorage.getItem(`${DISMISSED_PREFIX}${STAYS}`)).toBe('a1:hash');
+    expect(readRecentFolders()).toEqual([`${STAYS}\nmb-stays`]);
+  });
+});
+
+describe('worker push cache when one of two logins signs out', () => {
+  const ORIGIN = window.location.origin;
+  const ALICE_ID = 'alice@example.org@one.example';
+  const BOB_ID = 'bob@example.org@two.example';
+  const ALICE_TWO_ID = 'alice@example.org@two.example';
+  let cacheStore: FakeCaches;
+
+  const putCache = async (path: string, value: unknown) => {
+    const cache = await cacheStore.open(PUSH_STATE_CACHE);
+    await cache.put(`${ORIGIN}/__push-state/${path}`, new Response(JSON.stringify(value), {
+      headers: { 'Content-Type': 'application/json' },
+    }));
+  };
+
+  const readCache = async (path: string) => {
+    const cache = await cacheStore.open(PUSH_STATE_CACHE);
+    const res = await cache.match(`${ORIGIN}/__push-state/${path}`);
+    return res ? res.json() : undefined;
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    cacheStore = new FakeCaches();
+    vi.stubGlobal('caches', cacheStore);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { headers: { 'Content-Type': 'application/json' } })));
+  });
+
+  it.each([
+    ['logout', async () => {
+      useAuthStore.setState({ activeAccountId: ALICE_ID, isAuthenticated: true, client: null, isDemoMode: false });
+      await useAuthStore.getState().logout();
+    }],
+    ['removeAccount', async () => {
+      useAuthStore.setState({ activeAccountId: BOB_ID, isAuthenticated: true, client: null, isDemoMode: false });
+      useAuthStore.getState().removeAccount(ALICE_ID);
+      await vi.waitFor(async () => {
+        expect(await readCache('quiet-logins')).toEqual({ 'bob@example.org': false });
+      });
+    }],
+  ])('clears every trace of the leaving login address on %s and leaves the staying login untouched', async (_method, signOut) => {
+    useAccountStore.setState({
+      accounts: [
+        { id: ALICE_ID, username: 'alice@example.org', serverUrl: 'https://one.example', cookieSlot: 0 },
+        { id: BOB_ID, username: 'bob@example.org', serverUrl: 'https://two.example', cookieSlot: 1 },
+      ] as never,
+      activeAccountId: ALICE_ID,
+    });
+    const aliceFp = await loginFingerprint('https://one.example', 'alice@example.org');
+    const bobFp = await loginFingerprint('https://two.example', 'bob@example.org');
+
+    await putCache('prefs', { sound: true });
+    await putCache('actions', { archiveEnabled: true });
+    await putCache('app-lock', { state: 'off', at: 1 });
+    await putCache('quiet-logins', { 'alice@example.org': false, 'bob@example.org': false });
+    await putCache('notified/alice%40example.org/g', { ids: ['m1'] });
+    await putCache('notified/bob%40example.org/g', { ids: ['m2'] });
+    await putCache('last-alert', { at: 1, accountId: 'bulwark-mail:alice%40example.org:g' });
+    await putCache('app-badge', {
+      enabled: true,
+      total: 10,
+      logins: {
+        'alice@example.org': { accountId: 'g', unread: 4 },
+        'bob@example.org': { accountId: 'g', unread: 6 },
+      },
+    });
+    await putCache('pending-reply', { emailId: 'e1', text: 'hi', login: aliceFp, at: Date.now() });
+    await putCache('client-logins', { tab1: [aliceFp, bobFp] });
+    await putCache('relay-registrations', {
+      applicationServerKey: 'KEY',
+      legacyLeft: false,
+      entries: {
+        [ALICE_ID]: { relay: 'https://relay.example', subscriptionId: 'sub-a', accountLabel: 'alice@example.org', perLogin: true },
+        [BOB_ID]: { relay: 'https://relay.example', subscriptionId: 'sub-b', accountLabel: 'bob@example.org', perLogin: true },
+      },
+    });
+
+    await signOut();
+
+    expect(await readCache('quiet-logins')).toEqual({ 'bob@example.org': false });
+    expect(await readCache('notified/alice%40example.org/g')).toBeUndefined();
+    expect(await readCache('notified/bob%40example.org/g')).toEqual({ ids: ['m2'] });
+    expect(await readCache('last-alert')).toBeUndefined();
+    expect(await readCache('app-badge')).toEqual({
+      enabled: true,
+      total: 6,
+      logins: { 'bob@example.org': { accountId: 'g', unread: 6 } },
+    });
+    expect(await readCache('pending-reply')).toBeUndefined();
+    expect(await readCache('client-logins')).toEqual({ tab1: [bobFp] });
+    expect(await readCache('relay-registrations')).toEqual({
+      applicationServerKey: 'KEY',
+      legacyLeft: false,
+      entries: {
+        [BOB_ID]: { relay: 'https://relay.example', subscriptionId: 'sub-b', accountLabel: 'bob@example.org', perLogin: true },
+      },
+    });
+    expect(await readCache('prefs')).toEqual({ sound: true });
+    expect(await readCache('actions')).toEqual({ archiveEnabled: true });
+    expect(await readCache('app-lock')).toEqual({ state: 'off', at: 1 });
+
+    // Confirm zero occurrences of the leaving address anywhere in the cache
+    const cache = await cacheStore.open(PUSH_STATE_CACHE);
+    for (const req of await cache.keys()) {
+      expect(req.url.toLowerCase()).not.toContain('alice');
+      const body = await (await cache.match(req))!.text();
+      expect(body.toLowerCase()).not.toContain('alice');
+    }
+  });
+
+  it('keeps shared username entries when another staying login has the same username on a second server', async () => {
+    useAccountStore.setState({
+      accounts: [
+        { id: ALICE_ID, username: 'alice@example.org', serverUrl: 'https://one.example', cookieSlot: 0 },
+        { id: ALICE_TWO_ID, username: 'alice@example.org', serverUrl: 'https://two.example', cookieSlot: 1 },
+      ] as never,
+      activeAccountId: ALICE_ID,
+    });
+    await putCache('quiet-logins', { 'alice@example.org': false });
+    await putCache('notified/alice%40example.org/c', { ids: ['m1'] });
+    await putCache('app-badge', {
+      enabled: true,
+      total: 3,
+      logins: { 'alice@example.org': { accountId: 'c', unread: 3 } },
+    });
+    await putCache('relay-registrations', {
+      applicationServerKey: 'KEY',
+      legacyLeft: false,
+      entries: {
+        [ALICE_ID]: { relay: 'https://relay.example', subscriptionId: 'sub-1', accountLabel: 'alice@example.org', perLogin: true },
+        [ALICE_TWO_ID]: { relay: 'https://relay.example', subscriptionId: 'sub-2', accountLabel: 'alice@example.org', perLogin: true },
+      },
+    });
+
+    useAuthStore.setState({ activeAccountId: ALICE_ID, isAuthenticated: true, client: null, isDemoMode: false });
+    await useAuthStore.getState().logout();
+
+    expect(await readCache('quiet-logins')).toEqual({ 'alice@example.org': false });
+    expect(await readCache('notified/alice%40example.org/c')).toEqual({ ids: ['m1'] });
+    expect(await readCache('app-badge')).toEqual({
+      enabled: true,
+      total: 3,
+      logins: { 'alice@example.org': { accountId: 'c', unread: 3 } },
+    });
+    expect(await readCache('relay-registrations')).toEqual({
+      applicationServerKey: 'KEY',
+      legacyLeft: false,
+      entries: {
+        [ALICE_TWO_ID]: { relay: 'https://relay.example', subscriptionId: 'sub-2', accountLabel: 'alice@example.org', perLogin: true },
+      },
+    });
+  });
+
+  it('scrubs the worker cache before waiting on a hanging network during logout', async () => {
+    useAccountStore.setState({
+      accounts: [
+        { id: ALICE_ID, username: 'alice@example.org', serverUrl: 'https://one.example', cookieSlot: 0 },
+        { id: BOB_ID, username: 'bob@example.org', serverUrl: 'https://two.example', cookieSlot: 1 },
+      ] as never,
+      activeAccountId: ALICE_ID,
+    });
+    await putCache('quiet-logins', { 'alice@example.org': false, 'bob@example.org': false });
+    await putCache('notified/alice%40example.org/g', { ids: ['m1'] });
+
+    // Network hangs forever during logout's push/session calls
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    const hangingClient = {
+      getAccountId: () => 'g',
+      getServerUrl: () => 'https://one.example',
+      getPushSubscriptions: () => new Promise(() => {}),
+      destroyPushSubscription: () => new Promise(() => {}),
+      disconnect: () => {},
+    };
+    useAuthStore.setState({ activeAccountId: ALICE_ID, isAuthenticated: true, client: hangingClient as never, isDemoMode: false });
+
+    const pendingLogout = useAuthStore.getState().logout();
+    // Must be cleared immediately before the 2s network budget finishes
+    await vi.waitFor(async () => {
+      expect(await readCache('quiet-logins')).toEqual({ 'bob@example.org': false });
+      expect(await readCache('notified/alice%40example.org/g')).toBeUndefined();
+    }, { timeout: 500 });
+    await pendingLogout;
   });
 });
 

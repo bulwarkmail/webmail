@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useAuthStore } from "@/stores/auth-store";
 import { loginIdOfClient, pushFilterFor } from "@/stores/login-notification-filters";
 import { useSettingsStore } from "@/stores/settings-store";
-import { enableWebPush, isWebPushSupported, hasStoredPushSubscription, PUSH_REGISTRATION_CHANGE } from "@/lib/web-push";
+import { enableWebPush, isWebPushSupported, hasStoredPushSubscription, isLegacyPushDismissed, PUSH_REGISTRATION_CHANGE } from "@/lib/web-push";
 import { webPushErrorKey } from "@/lib/web-push-errors";
 import { productName } from "@/lib/product-name";
 import { useConfig } from "@/hooks/use-config";
@@ -20,8 +20,8 @@ import { useDevicePolicy } from "@/hooks/use-device-policy";
 import { isPWAInstallPromptVisible } from "@/components/pwa-install-prompt";
 import { hasStoredFlag, storeFlag } from "@/lib/stored-record";
 
-function dismissedKey(accountId: string): string {
-  return `bulwark.push.onboarding.dismissed.v1.${accountId}`;
+function dismissedKey(loginId: string): string {
+  return `bulwark.push.onboarding.dismissed.v2.${loginId}`;
 }
 
 function isExcludedPath(pathname: string): boolean {
@@ -79,35 +79,39 @@ function PagePrompt({ session }: { session: PromptSession }) {
   // The relay can disappear when the organisation blocks third-party traffic.
   useNoThirdPartyTraffic();
   const account = usePushAccount();
-  const { accountId, isAuthenticated, isDemoMode, policyReady, relayBaseUrl } = account;
+  const { accountId, loginId, isAuthenticated, isDemoMode, policyReady, relayBaseUrl } = account;
+  const scopeId = loginId ?? accountId;
   const enabled = useSettingsStore((state) => state.emailNotificationsEnabled);
   const { noNotificationPrompt } = useDevicePolicy();
-  const ready = !!accountId && isAuthenticated && policyReady;
+  const ready = !!accountId && !!scopeId && isAuthenticated && policyReady;
   // A late client or policy must not push the page down. A different login
   // gets its own first frame, even when the Tabs shell stays mounted.
   const [canShow, setCanShow] = useState(() => ready && !isPWAInstallPromptVisible());
   const eligible = ready && canShow && !isDemoMode && enabled && !!relayBaseUrl
-    && !noNotificationPrompt && !session.hidden.has(accountId) && isWebPushSupported();
+    && !noNotificationPrompt && !session.hidden.has(scopeId) && isWebPushSupported();
   const show = useSyncExternalStore(
     eligible ? watchBrowser : skipWatch,
     () => eligible && Notification.permission !== "denied"
-      && !hasStoredFlag(dismissedKey(accountId)) && hasStoredPushSubscription(accountId) === false,
+      && !hasStoredFlag(dismissedKey(scopeId))
+      && !isLegacyPushDismissed(accountId)
+      && hasStoredPushSubscription(scopeId, accountId) === false,
     () => false,
   );
   useLayoutEffect(() => {
     // While the login is unresolved, only this mounted page waits.
     if (!ready) setCanShow(false);
-    else if (!show && !session.hidden.has(accountId)) session.hide(accountId);
-  }, [ready, show, session, accountId]);
+    else if (!show && !session.hidden.has(scopeId)) session.hide(scopeId);
+  }, [ready, show, session, scopeId]);
 
-  if (!show || !accountId || session.excluded) return null;
-  return <Question key={accountId} account={account} onDismiss={() => session.hide(accountId)} />;
+  if (!show || !scopeId || session.excluded) return null;
+  return <Question key={scopeId} account={account} onDismiss={() => session.hide(scopeId)} />;
 }
 
 function skipWatch() { return () => {}; }
 
 function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAccount>; onDismiss: () => void }) {
-  const { accountId, client, username, relayBaseUrl } = account;
+  const { accountId, loginId, client, username, relayBaseUrl } = account;
+  const scopeId = loginId ?? accountId;
   const headingId = useId();
   const tPush = useTranslations("settings.notifications.push");
   const tInstall = useTranslations("pwa_install");
@@ -120,12 +124,14 @@ function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAc
     setIsEnabling(true);
     setError(null);
     try {
+      const targetLoginId = loginId ?? loginIdOfClient(client);
       await enableWebPush({
         client,
+        loginId: targetLoginId ?? undefined,
         relayBaseUrl,
         accountLabel: username ?? undefined,
         // The login's own, not what is on screen while its settings load.
-        ...pushFilterFor(loginIdOfClient(client)),
+        ...pushFilterFor(targetLoginId),
       });
       onDismiss();
     } catch (err) {
@@ -142,7 +148,7 @@ function Question({ account, onDismiss }: { account: ReturnType<typeof usePushAc
   };
 
   const handleDismissForever = () => {
-    if (accountId) storeFlag(dismissedKey(accountId), true);
+    if (scopeId) storeFlag(dismissedKey(scopeId), true);
     onDismiss();
   };
 

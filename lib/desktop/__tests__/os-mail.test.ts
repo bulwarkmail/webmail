@@ -482,9 +482,34 @@ describe('from arrival to toast and sound', () => {
     mail.stop();
     expect(notify).toHaveBeenCalledTimes(2);
     expect(notify.mock.calls.map(([n]) => n.body).sort()).toEqual(['For the other one', 'Secret a']);
-    expect(notify.mock.calls.map(([n]) => n.group).sort()).toEqual(['mail:acc', 'mail:acc2']);
+    expect(notify.mock.calls.map(([n]) => n.group).sort()).toEqual(['mail:alice@one|acc', 'mail:bob@two|acc2']);
     expect(notify.mock.calls.map(([n]) => n.title).sort()).toEqual(['Alice Sender (Home)', 'Alice Sender (Work)']);
     expect(playNotificationSound).toHaveBeenCalledTimes(1);
+    accounts.splice(1);
+    others.clear();
+  });
+
+  it('notifies for both logins when two servers share the same JMAP account id and message id', async () => {
+    const { startMailNotifications, MAIL_BATCH_MS } = await import('../mail-notifications');
+    const { reportStoreCreatedMail: noteStoreCreated } = await import('../system-events');
+    const notify = vi.fn(async (_n: DesktopOsNotification) => ({ shown: true, playSound: true }));
+    setBridge({ version: 1, platform: 'win32', os: { notify } as never });
+    client = fakeClient({ m1: email('m1', { subject: 'From server one' }) });
+    const second = fakeClient({ m1: email('m1', { subject: 'From server two' }) });
+    accounts.push({ id: 'alice@two', cookieSlot: 4, serverUrl: 'https://two.example', username: 'alice@example.org', label: 'Work', email: 'alice@example.org' });
+    others.set('alice@two', second);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const mail = startMailNotifications(labels);
+    noteStoreCreated(client, 'acc', ['m1']);
+    noteStoreCreated(second, 'acc', ['m1']);
+    await vi.advanceTimersByTimeAsync(MAIL_BATCH_MS + 10);
+    await settle();
+    mail.stop();
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify.mock.calls.map(([n]) => n.id).sort()).toEqual(['mail:alice@one|acc/m1', 'mail:alice@two|acc/m1']);
+    expect(notify.mock.calls.map(([n]) => n.group).sort()).toEqual(['mail:alice@one|acc', 'mail:alice@two|acc']);
+    expect(notify.mock.calls.map(([n]) => n.title).sort()).toEqual(['Alice Sender (alice@one)', 'Alice Sender (alice@two)']);
+    expect(notify.mock.calls.map(([n]) => JSON.parse(n.context).slot).sort()).toEqual([3, 4]);
     accounts.splice(1);
     others.clear();
   });

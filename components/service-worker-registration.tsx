@@ -55,7 +55,19 @@ function keepsAccounts(): boolean {
 
 export function ServiceWorkerRegistration() {
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (typeof window === "undefined") {
+      return;
+    }
+    if (!IS_LITE) {
+      try {
+        if (localStorage.getItem("bulwark-push-pending-deletes")) {
+          void import("@/lib/web-push").then((m) => m.flushPendingRelayDeletes()).catch(() => undefined);
+        }
+      } catch {
+        // Storage unavailable.
+      }
+    }
+    if (!("serviceWorker" in navigator)) {
       return;
     }
     // sw.js enriches push notifications through /api/push/preview and serves
