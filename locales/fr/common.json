@@ -6026,6 +6026,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
+    "task_list_placeholder": "Choisir une liste",
     "task_list_not_in_calendar": "{name} (liste de tâches, non affichée dans le calendrier)",
     "copy_to_account": "Copier vers {address}",
     "copied_to_account": "Copié vers {address}",

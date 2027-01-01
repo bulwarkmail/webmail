@@ -159,11 +159,13 @@ describe('where a new task goes (pim-8)', () => {
 
   // A colleague's shared to-do list, or another login's, came before the
   // user's own default calendar.
-  it("never picks someone else's or another login's list over the user's own, and never picks a shared list by itself", () => {
+  it("never picks someone else's or another login's list, and never picks a shared list by itself", () => {
     const shared = { ...todo, id: 'shared-todo', isShared: true } as Calendar;
     const otherLogin = { ...todo, id: 'b:todo', localAccountId: 'login-b' } as Calendar;
     expect(defaultTaskList([shared, otherLogin, work, home])?.id).toBe('home');
-    expect(defaultTaskList([shared, otherLogin])?.id).toBe('b:todo');
+    expect(defaultTaskList([shared, otherLogin])).toBeUndefined();
+    expect(defaultTaskList([shared, otherLogin], 'login-a')).toBeUndefined();
+    expect(defaultTaskList([shared, otherLogin], 'login-b')?.id).toBe('b:todo');
     expect(defaultTaskList([shared])).toBeUndefined();
   });
 

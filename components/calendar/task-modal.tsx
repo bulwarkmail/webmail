@@ -65,6 +65,8 @@ interface TaskModalProps {
   task?: CalendarTask | null;
   /** Default all-day due date when creating a task from a clicked calendar day. */
   defaultDueDate?: Date;
+  /** Initial title when opening the form from quick add with no default own list. */
+  defaultTitle?: string;
   calendars: Calendar[];
   /** Resolving false keeps the form open (a plugin stopped the save). `scope`: which occurrences of a recurring task it is for. */
   onSave: (data: Partial<CalendarTask>, scope?: RecurrenceEditScope) => void | boolean | Promise<void | boolean>;
@@ -169,6 +171,7 @@ function taskAlertPatch(task: CalendarTask | null | undefined, alertOption: Aler
 function useTaskFields({
   task,
   defaultDueDate,
+  defaultTitle,
   calendars,
   onSave,
   onDelete,
@@ -202,15 +205,16 @@ function useTaskFields({
   const tasks = useTaskStore((s) => s.tasks);
   const taskCalendarId = task ? Object.keys(task.calendarIds)[0] : undefined;
   const writableCalendars = useWritableTaskLists(calendars, tasks, isSubscriptionCalendar);
-  // A new task goes to the first task-only list of the account on screen (pim-8).
-  // A new subtask goes into its parent's list.
+  // A new task goes to the first writable own task list of the active login.
+  // Never presets a shared list or another login's list; without one the
+  // chooser stays on its placeholder until the user picks a list.
   const newParent = task ? null : parentTask ?? null;
   const parentCalendarId = newParent ? Object.keys(newParent.calendarIds ?? {})[0] : undefined;
-  const defaultCalendarId = parentCalendarId ?? defaultTaskList(writableCalendars, activeLocalAccountId)?.id ?? writableCalendars[0]?.id ?? calendars[0]?.id ?? "";
+  const defaultCalendarId = parentCalendarId ?? defaultTaskList(writableCalendars, activeLocalAccountId, isSubscriptionCalendar)?.id ?? "";
   // The task this one is a subtask of: the one it is made under, or the one its relatedTo names.
   const shownParent = useMemo(() => newParent ?? (task ? findParentTask(task, tasks) : null), [newParent, task, tasks]);
 
-  const [title, setTitle] = useState(task?.title ?? "");
+  const [title, setTitle] = useState(task?.title ?? defaultTitle ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const links = useMemo(() => taskLinkEntries(task, typeof window === "undefined" ? "" : window.location.origin), [task]);
   const [initialDue] = useState(() => {
@@ -227,18 +231,42 @@ function useTaskFields({
   const [showTime, setShowTime] = useState(initialDue.showTime);
   const [priority, setPriority] = useState<PriorityLevel>(priorityToLevel(task?.priority ?? 0));
   const [progress, setProgress] = useState<CalendarTask["progress"]>(task?.progress ?? "needs-action");
-  const [calendarId, setCalendarId] = useState(taskCalendarId ?? defaultCalendarId);
-  // Keep writable lists in their own-first order; a task in a read-only calendar keeps it listed.
+  const [calendarId, setCalendarIdState] = useState(taskCalendarId ?? defaultCalendarId);
+  const [listTouched, setListTouched] = useState(false);
+  const [listError, setListError] = useState(false);
+  const setCalendarId = useCallback((nextId: string) => {
+    setCalendarIdState(nextId);
+    setListTouched(true);
+    setListError(false);
+  }, []);
+  // Keep writable lists in their own-first order; an existing task in a read-only calendar keeps it listed.
   const calendarOptions = useMemo(() => {
     const opts = [...writableCalendars];
-    for (const keep of [taskCalendarId, calendarId]) {
-      if (keep && !opts.some((c) => c.id === keep)) {
-        const found = calendars.find((c) => c.id === keep);
-        if (found) opts.push(found);
-      }
+    if (isEdit && taskCalendarId && !opts.some((c) => c.id === taskCalendarId)) {
+      const found = calendars.find((c) => c.id === taskCalendarId);
+      if (found) opts.push(found);
     }
     return opts;
-  }, [writableCalendars, taskCalendarId, calendarId, calendars]);
+  }, [writableCalendars, isEdit, taskCalendarId, calendars]);
+
+  // If the form opened before own calendars loaded and the user hasn't picked
+  // a list yet, adopt the own default when it arrives. If a chosen list
+  // vanishes or loses write access while the form is open, go back to the same rule.
+  useEffect(() => {
+    if (!isEdit && !listTouched && !calendarId && defaultCalendarId) {
+      setCalendarIdState(defaultCalendarId);
+      setListError(false);
+      return;
+    }
+    if (calendarId && !calendarOptions.some((c) => c.id === calendarId)) {
+      const fallback = isEdit && taskCalendarId && calendarOptions.some((c) => c.id === taskCalendarId)
+        ? taskCalendarId
+        : defaultCalendarId;
+      setCalendarIdState(fallback);
+      setListTouched(false);
+      setListError(false);
+    }
+  }, [isEdit, listTouched, calendarId, defaultCalendarId, calendarOptions, taskCalendarId]);
 
   const recurrenceField = useRecurrenceField(task?.recurrenceRules?.[0]);
   const {
@@ -284,7 +312,7 @@ function useTaskFields({
     if (!held) return;
     const f = held.fields;
     setTitle(f.title); setDescription(f.description); setDueDate(f.dueDate); setDueTime(f.dueTime); setShowTime(f.showTime);
-    setPriority(f.priority); setProgress(f.progress); setCalendarId(f.calendarId);
+    setPriority(f.priority); setProgress(f.progress); setCalendarIdState(f.calendarId); setListTouched(!!f.calendarId); setListError(false);
     setAlertOption(f.alertOption); setAlertTouched(held.alertTouched);
     restoreRecurrence({ recurrence: f.recurrence, customRule: f.customRule, editing: held.editingRule });
     setScope(held.scope);
@@ -299,8 +327,8 @@ function useTaskFields({
     task, onSave, onDelete, onClose, isMobile, onAddSubtask, t, tUx, tP2, tCommon, setHeader,
     closeFirst, id, isEdit, titleRef, pluginTaskProps, writableCalendars, newParent, shownParent,
     title, setTitle, description, setDescription, links, initialDue, dueDate, setDueDate, dueTime, setDueTime,
-    showTime, setShowTime, priority, setPriority, progress, setProgress, calendarId, setCalendarId,
-    calendarOptions, recurrenceField, recurrence, customRule, recurrenceTouched,
+    showTime, setShowTime, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError, setListError,
+    calendarOptions, taskCalendarId, recurrenceField, recurrence, customRule, recurrenceTouched,
     showRecurrenceEditor, setShowRecurrenceEditor, handleRecurrenceEditorSave,
     handleRecurrenceEditorCancel, alertOption, setAlertOption, alertTouched, setAlertTouched,
     saving, setSaving, onDraftChange, question, isDirty, repeats, scope, setScope, disabledScopes,
@@ -393,6 +421,7 @@ function taskChanges(form: TaskForm) {
 function useTaskActions(form: TaskForm) {
   const {
     onSave, onClose, onDraftChange, title, setSaving, isDirty, repeats, scope, question,
+    calendarId, calendarOptions, writableCalendars, isEdit, taskCalendarId, setListError,
   } = form;
 
   const scoped = repeats && isDirty;
@@ -406,6 +435,16 @@ function useTaskActions(form: TaskForm) {
     const due = document.getElementById(`${form.id}-due`) as HTMLInputElement | null;
     if (due && !due.checkValidity()) {
       due.focus();
+      return;
+    }
+    const canSaveToList = Boolean(
+      calendarId
+      && calendarOptions.some((c) => c.id === calendarId)
+      && (writableCalendars.some((c) => c.id === calendarId) || (isEdit && calendarId === taskCalendarId)),
+    );
+    if (!canSaveToList) {
+      setListError(true);
+      document.getElementById(`${form.id}-calendar`)?.focus();
       return;
     }
     savingRef.current = true;
@@ -601,7 +640,7 @@ function TaskDates({ form }: { form: TaskForm }) {
 
 function TaskOptions({ form }: { form: TaskForm }) {
   const {
-    t, tUx, tP2, id, priority, setPriority, progress, setProgress, calendarId, setCalendarId,
+    t, tUx, tP2, id, priority, setPriority, progress, setProgress, calendarId, setCalendarId, listError,
     calendarOptions, alertOption, setAlertOption, setAlertTouched,
   } = form;
   return (
@@ -645,7 +684,7 @@ function TaskOptions({ form }: { form: TaskForm }) {
       </div>
 
       {/* Calendar */}
-      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared) && (
+      {(calendarOptions.length > 1 || calendarOptions[0]?.isShared || !calendarId) && (
         <div className="space-y-2">
           <label htmlFor={`${id}-calendar`} className="text-xs font-medium text-muted-foreground">
             {tP2("task_list_label")}
@@ -656,8 +695,13 @@ function TaskOptions({ form }: { form: TaskForm }) {
             calendars={calendarOptions}
             value={calendarId}
             onChange={setCalendarId}
+            placeholder={!calendarId ? tP2("task_list_placeholder") : undefined}
+            aria-invalid={listError || undefined}
             className="rounded-md border border-input bg-background px-3 py-1.5 text-sm w-full"
           />
+          {listError && (
+            <p role="alert" className="text-xs text-destructive">{tP2("task_list_placeholder")}</p>
+          )}
         </div>
       )}
 

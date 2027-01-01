@@ -6027,6 +6027,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
+    "task_list_placeholder": "Välj en lista",
     "task_list_not_in_calendar": "{name} (uppgiftslista, visas inte i kalendern)",
     "copy_to_account": "Kopiera till {address}",
     "copied_to_account": "Kopierad till {address}",

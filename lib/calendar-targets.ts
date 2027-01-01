@@ -152,14 +152,24 @@ export function taskTargets(
 }
 
 /**
- * Where a new task goes: the first task-only list, else the default calendar,
- * else the first own one. The active login's own calendars come first, then
- * any other login's own; a shared list is never picked by itself.
+ * Where a new task goes without the user picking a list: the first writable
+ * own task-only list, else the own default calendar, else the first writable
+ * own calendar of the active login. Never returns a shared list or another
+ * login's list.
  */
-export function defaultTaskList(calendars: Calendar[], activeAccountId?: string | null): Calendar | undefined {
-  const pick = (list: Calendar[]) => list.find((c) => c.isTasksOnly) ?? list.find((c) => c.isDefault) ?? list[0];
-  const ownActive = (c: Calendar) => !c.isShared && (!c.localAccountId || (!!activeAccountId && c.localAccountId === activeAccountId));
-  return pick(calendars.filter(ownActive)) ?? pick(calendars.filter((c) => !c.isShared));
+export function defaultTaskList(
+  calendars: Calendar[],
+  activeAccountId?: string | null,
+  isSubscriptionCalendar?: (id: string) => boolean,
+): Calendar | undefined {
+  const ownWritable = calendars.filter(
+    (c) => !c.isShared && !c.isCompany && !c.refusesTasks && canCreateEventsIn(c, isSubscriptionCalendar),
+  );
+  const matchesLogin = (c: Calendar) => (activeAccountId
+    ? (!c.localAccountId || c.localAccountId === activeAccountId)
+    : !c.localAccountId);
+  const list = ownWritable.filter(matchesLogin);
+  return list.find((c) => c.isTasksOnly) ?? list.find((c) => c.isDefault) ?? list[0];
 }
 
 /**

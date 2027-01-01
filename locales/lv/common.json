@@ -6021,6 +6021,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Saraksts",
+    "task_list_placeholder": "Izvēlieties sarakstu",
     "task_list_not_in_calendar": "{name} (uzdevumu saraksts, kalendārā netiek rādīts)",
     "copy_to_account": "Kopēt uz {address}",
     "copied_to_account": "Nokopēts uz {address}",

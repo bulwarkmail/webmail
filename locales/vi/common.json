@@ -6024,6 +6024,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Danh sách",
+    "task_list_placeholder": "Chọn danh sách",
     "task_list_not_in_calendar": "{name} (danh sách việc cần làm, không hiện trong lịch)",
     "copy_to_account": "Sao chép sang {address}",
     "copied_to_account": "Đã sao chép sang {address}",

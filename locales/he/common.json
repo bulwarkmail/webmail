@@ -5874,6 +5874,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "רשימה",
+    "task_list_placeholder": "בחר רשימה",
     "task_list_not_in_calendar": "{name} (רשימת משימות, לא מוצגת בלוח השנה)",
     "copy_to_account": "העתקה אל {address}",
     "copied_to_account": "הועתק אל {address}",

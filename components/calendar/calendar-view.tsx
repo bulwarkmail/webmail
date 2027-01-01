@@ -1,5 +1,6 @@
 "use client";
 
+import { parseISO } from "date-fns";
 import { toast } from "@/stores/toast-store";
 import { CalendarViewSkeleton, calendarSkeletonText } from "@/components/boot-skeleton/calendar-skeleton";
 import { TasksListSkeleton, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
@@ -54,10 +55,12 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
       {...taskMenuActions(page, page.tasks.askDeleteTaskInRow)}
       asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4"), onGone: () => page.editors.setDeleteAsk((ask) => (ask?.at === "row" ? null : ask)) } : null}
       onQuickCreate={(title, due) => {
-        // Into the first task-only list, else the default calendar,
-        // else the first the user may write to (pim-8).
-        const target = defaultTaskList(writableTaskCalendars, activeLocalAccountId);
-        if (!client || !target) {
+        const target = defaultTaskList(writableTaskCalendars, activeLocalAccountId, page.data.isSubscriptionCalendar);
+        if (!target) {
+          page.openEditors.openCreateTaskModal(due ? parseISO(due) : undefined, title);
+          return;
+        }
+        if (!client) {
           toast.error(t("notifications.task_save_error"));
           return;
         }

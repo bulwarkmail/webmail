@@ -6020,6 +6020,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "목록",
+    "task_list_placeholder": "목록 선택",
     "task_list_not_in_calendar": "{name} (할 일 목록, 캘린더에 표시되지 않음)",
     "copy_to_account": "{address}(으)로 복사",
     "copied_to_account": "{address}(으)로 복사됨",

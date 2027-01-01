@@ -6019,6 +6019,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Loend",
+    "task_list_placeholder": "Vali loend",
     "task_list_not_in_calendar": "{name} (ülesannete loend, kalendris ei näidata)",
     "copy_to_account": "Kopeeri kontole {address}",
     "copied_to_account": "Kopeeritud kontole {address}",

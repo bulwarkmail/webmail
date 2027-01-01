@@ -445,7 +445,7 @@ describe('api.tasks', () => {
     }));
   });
 
-  it("puts a task into the user's own calendar, not a shared tasks-only list, and falls back to shared only when no own list can take tasks", async () => {
+  it("puts a task into the user's own calendar, not a shared tasks-only list, and refuses when no own list can take tasks", async () => {
     const sharedTodo = { ...todo, id: 'alice:todo', originalId: 'todo', accountId: 'alice', isShared: true, refusesEvents: true } as Calendar;
     const readOnly = { mayReadItems: true, mayWriteOwn: false, mayWriteAll: false } as Calendar['myRights'];
 
@@ -455,9 +455,14 @@ describe('api.tasks', () => {
       calendarIds: { 'cal-work': true },
     }));
 
-    // When no own writable list exists, a writable shared list is used instead of failing.
+    // When no own writable list exists, the plugin must pass calendarId instead of silently writing to a shared list.
+    client.createCalendarTask.mockClear();
     useCalendarStore.setState({ calendars: [{ ...work, myRights: readOnly }, sharedTodo], events: [] });
-    await call(WRITE, 'tasks.create', { title: 'Shared fallback' });
+    await expect(call(WRITE, 'tasks.create', { title: 'Private note' })).rejects.toThrow(/pass calendarId/i);
+    expect(client.createCalendarTask).not.toHaveBeenCalled();
+
+    // Naming the shared list explicitly still works.
+    await call(WRITE, 'tasks.create', { title: 'Explicit shared', calendarId: 'alice:todo' });
     expect(client.createCalendarTask).toHaveBeenLastCalledWith(expect.objectContaining({
       calendarIds: { 'alice:todo': true },
     }));

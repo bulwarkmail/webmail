@@ -6020,6 +6020,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Liste",
+    "task_list_placeholder": "Vel ei liste",
     "task_list_not_in_calendar": "{name} (oppgåveliste, ikkje vist i kalenderen)",
     "copy_to_account": "Kopier til {address}",
     "copied_to_account": "Kopiert til {address}",

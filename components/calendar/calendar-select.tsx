@@ -36,13 +36,17 @@ interface CalendarSelectProps {
   onChange: (calendarId: string) => void;
   className?: string;
   "aria-label"?: string;
+  "aria-invalid"?: boolean;
   title?: string;
+  disabled?: boolean;
+  /** Shown as a disabled placeholder option while `value` is empty. */
+  placeholder?: string;
   /** For events: a task list that is listed only because the event already sits there gets a note. */
   kind?: "event" | "task";
 }
 
 /** Every calendar and task list chooser: grouped by account, names as Settings shows them. */
-export function CalendarSelect({ id, calendars, value, onChange, className, title, kind = "event", ...rest }: CalendarSelectProps) {
+export function CalendarSelect({ id, calendars, value, onChange, className, title, disabled, placeholder, kind = "event", ...rest }: CalendarSelectProps) {
   const shownName = useCollectionNames();
   const accounts = useAccountStore((s) => s.accounts);
   const activeAccountId = useAccountStore((s) => s.activeAccountId);
@@ -69,10 +73,13 @@ export function CalendarSelect({ id, calendars, value, onChange, className, titl
       value={value}
       onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
       aria-label={rest["aria-label"]}
+      aria-invalid={rest["aria-invalid"]}
       title={title}
+      disabled={disabled}
       className={className}
       data-testid="calendar-select"
     >
+      {placeholder && <option value="" disabled>{placeholder}</option>}
       {taskGroups ? taskGroups.map((group) => group.label === null
         ? group.calendars.map((cal) => <option key={cal.id} value={cal.id}>{label(cal, group.calendars)}</option>)
         : (

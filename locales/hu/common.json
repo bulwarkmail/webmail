@@ -6018,6 +6018,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Lista",
+    "task_list_placeholder": "Válassz listát",
     "task_list_not_in_calendar": "{name} (feladatlista, a naptárban nem látszik)",
     "copy_to_account": "Másolás ide: {address}",
     "copied_to_account": "Átmásolva ide: {address}",

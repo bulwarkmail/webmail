@@ -226,12 +226,13 @@ function defaultEventCalendar(calendars: Calendar[]): Calendar | undefined {
   return chosenSharedCalendar(targets, login) ?? preferredTarget(targets, login);
 }
 
-/** Where a plugin task goes when no list is named: own writable lists of the active login first, shared only when none exist. */
+/** Where a plugin task goes when no list is named: own writable lists of the active login only. */
 function defaultPluginTaskCalendar(calendars: Calendar[]): Calendar | undefined {
   const login = useAccountStore.getState().activeAccountId;
+  const isSub = useCalendarStore.getState().isSubscriptionCalendar;
   const holdingTasks = useTaskStore.getState().tasks.flatMap((t) => Object.keys(t.calendarIds ?? {}));
-  const targets = taskTargets(calendars, useCalendarStore.getState().isSubscriptionCalendar, { holdingTasks });
-  return defaultTaskList(targets, login) ?? targets[0];
+  const targets = taskTargets(calendars, isSub, { holdingTasks });
+  return defaultTaskList(targets, login, isSub);
 }
 
 async function pickCalendar(
@@ -249,7 +250,11 @@ async function pickCalendar(
   const choice = forTasks
     ? defaultPluginTaskCalendar(calendars)
     : defaultEventCalendar(calendars);
-  if (!choice) throw new Error(`${method}: there is no calendar to put it in`);
+  if (!choice) {
+    throw new Error(forTasks
+      ? `${method}: no own task list is available; pass calendarId to choose a list`
+      : `${method}: there is no calendar to put it in`);
+  }
   return choice.id;
 }
 

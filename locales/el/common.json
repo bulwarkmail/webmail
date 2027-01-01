@@ -6024,6 +6024,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Λίστα",
+    "task_list_placeholder": "Επιλέξτε λίστα",
     "task_list_not_in_calendar": "{name} (λίστα εργασιών, δεν εμφανίζεται στο ημερολόγιο)",
     "copy_to_account": "Αντιγραφή στο {address}",
     "copied_to_account": "Αντιγράφηκε στο {address}",

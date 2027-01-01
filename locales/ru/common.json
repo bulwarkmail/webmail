@@ -6025,6 +6025,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "Список",
+    "task_list_placeholder": "Выберите список",
     "task_list_not_in_calendar": "{name} (список задач, не отображается в календаре)",
     "copy_to_account": "Копировать в {address}",
     "copied_to_account": "Скопировано в {address}",

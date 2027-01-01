@@ -6021,6 +6021,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "清單",
+    "task_list_placeholder": "選擇清單",
     "task_list_not_in_calendar": "{name}（工作清單，不會顯示在行事曆中）",
     "copy_to_account": "複製到 {address}",
     "copied_to_account": "已複製到 {address}",

@@ -156,6 +156,35 @@ describe('TaskModal List field and preset', () => {
     expect(select.value).toBe('b');
   });
 
+  it('never presets a shared calendar when own calendars cannot take tasks or arrive late, never saves empty id, and resets if a chosen list vanishes', () => {
+    const ownEventsOnly = makeCal({ id: 'b', name: 'Calendar', isDefault: true, refusesTasks: true, accountId: 'e', accountName: 'carol@example.org' });
+    const ownWritable = makeCal({ id: 'b2', name: 'Personal', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
+    const team = makeCal({ id: 'f:b', originalId: 'b', name: 'Team', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });
+    const onSave = vi.fn();
+
+    // Case 1: own calendar refuses tasks, only team is writable -> stands on placeholder, Save asks for a list and does not save.
+    const { rerender } = render(<TaskModal calendars={[ownEventsOnly, team]} onSave={onSave} onClose={vi.fn()} />);
+    const select = screen.getByLabelText('task_list_label') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(select.options[0]?.textContent).toBe('task_list_placeholder');
+    fireEvent.change(screen.getByPlaceholderText('tasks.title_placeholder'), { target: { value: 'Private' } });
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeTruthy();
+
+    // Case 2: own writable calendar arrives while user hasn't picked -> adopts own default automatically.
+    rerender(<TaskModal calendars={[ownWritable, team]} onSave={onSave} onClose={vi.fn()} />);
+    expect((screen.getByLabelText('task_list_label') as HTMLSelectElement).value).toBe('b2');
+
+    // Case 3: user chooses team, then team vanishes -> resets visibly to own default (or placeholder if none).
+    fireEvent.change(screen.getByLabelText('task_list_label'), { target: { value: 'f:b' } });
+    expect((screen.getByLabelText('task_list_label') as HTMLSelectElement).value).toBe('f:b');
+    rerender(<TaskModal calendars={[ownEventsOnly]} onSave={onSave} onClose={vi.fn()} />);
+    expect((screen.getByLabelText('task_list_label') as HTMLSelectElement).value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'tasks.save' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it('switches scope to all and disables single-occurrence scope when moving a recurring task to a shared list', () => {
     const own = makeCal({ id: 'b', name: 'Stalwart Calendar (carol@example.org)', isDefault: true, accountId: 'e', accountName: 'carol@example.org' });
     const team = makeCal({ id: 'f:b', originalId: 'b', name: 'Stalwart Calendar (team@example.org)', isDefault: true, isShared: true, accountId: 'f', accountName: 'team@example.org' });

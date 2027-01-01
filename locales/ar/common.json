@@ -6017,6 +6017,7 @@
   },
   "ux_p2_pim_cal": {
     "task_list_label": "القائمة",
+    "task_list_placeholder": "اختر قائمة",
     "task_list_not_in_calendar": "{name} (قائمة مهام، لا تظهر في التقويم)",
     "copy_to_account": "نسخ إلى {address}",
     "copied_to_account": "تم النسخ إلى {address}",
