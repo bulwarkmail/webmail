@@ -12,6 +12,7 @@ import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import type { MailAsk } from "@/components/email/mail-ask";
 import { afterRequestDispatch } from "@/lib/after-request-dispatch";
 import { generateUUID } from "@/lib/uuid";
+import { currentStoreEpoch } from "@/lib/store-epoch";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { useSettingsStore } from "@/stores/settings-store";
@@ -37,7 +38,12 @@ interface MailSearchOptions {
   handleMailboxSelect: (mailboxId: string) => Promise<void>;
   buildPopulatedUnifiedAccounts: () => Promise<UnifiedAccountClient[]>;
   ask: MailAsk;
+  /** Closes a non-floating composer before switching the list to a saved search. */
+  beforeLeaveList?: (proceed: () => void | Promise<void>) => Promise<boolean>;
 }
+
+const runDirectly = (proceed: () => void | Promise<void>): Promise<boolean> =>
+  Promise.resolve(proceed()).then(() => true);
 
 /**
  * The mail search: the text query, a contact picked from its suggestions,
@@ -47,7 +53,7 @@ interface MailSearchOptions {
 export function useMailSearch({
   client, activeAccountId, viewingAccountId, mailboxes, selectedMailbox, selectedKeyword, isUnifiedView,
   searchQuery, searchFilters, mvShell, cursorOnly, showCrossStarred, showListOnPhone, handleMailboxSelect,
-  buildPopulatedUnifiedAccounts, ask,
+  buildPopulatedUnifiedAccounts, ask, beforeLeaveList = runDirectly,
 }: MailSearchOptions) {
   const emailStore = useEmailStoreApi();
   const tSaved = useTranslations("saved_searches");
@@ -244,19 +250,31 @@ export function useMailSearch({
     const folder = mailboxes.find((mailbox) => mailbox.id === selectedMailbox)
       ?? mailboxes.find((mailbox) => mailbox.role === "inbox" && !mailbox.isShared);
     if (!folder) return;
-    selectAccountMailbox(null, folder.id);
-    setScheduledView(false);
-    setSearchMailboxId(search.mailboxId);
-    setSearchQuery(search.query);
-    setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
-    setOpenedSavedSearch({ id: search.id, accountId: activeAccountId, viewToken: emailStore.getState().viewToken });
-    showListOnPhone();
-    if (isFilterEmpty(search.filters)) {
-      clearPendingDebounce();
-      await searchEmails(client, search.query);
-    } else {
-      await handleAdvancedSearch();
-    }
+    const epoch = currentStoreEpoch();
+    await beforeLeaveList(async () => {
+      if (currentStoreEpoch() !== epoch) return;
+      const auth = useAuthStore.getState();
+      const liveClient = auth.client;
+      const liveAccountId = auth.activeAccountId;
+      const liveState = emailStore.getState();
+      if (!liveClient || !liveAccountId || liveState.viewingAccountId) return;
+      const liveFolder = liveState.mailboxes.find((mailbox) => mailbox.id === liveState.selectedMailbox)
+        ?? liveState.mailboxes.find((mailbox) => mailbox.role === "inbox" && !mailbox.isShared);
+      if (!liveFolder) return;
+      selectAccountMailbox(null, liveFolder.id);
+      setScheduledView(false);
+      setSearchMailboxId(search.mailboxId);
+      setSearchQuery(search.query);
+      setSearchFilters({ ...DEFAULT_SEARCH_FILTERS, ...search.filters });
+      setOpenedSavedSearch({ id: search.id, accountId: liveAccountId, viewToken: emailStore.getState().viewToken });
+      showListOnPhone();
+      if (isFilterEmpty(search.filters)) {
+        clearPendingDebounce();
+        await searchEmails(liveClient, search.query);
+      } else {
+        await handleAdvancedSearch();
+      }
+    });
   };
 
   const renameSavedSearch = (search: SavedSearch, name: string) => {

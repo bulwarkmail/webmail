@@ -14,6 +14,7 @@ import { useProInterfaceActive } from "@/components/pro/pro-interface-redirect";
 import { crossViewForId, UNIFIED_ROLE_BY_ID, type Email, type ThreadGroup, type Mailbox } from "@/lib/jmap/types";
 import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type ActiveView } from "@/stores/ui-store";
+import { type ComposerRequestClose } from "@/components/email/email-composer";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 export interface MailHistoryInput {
@@ -22,7 +23,7 @@ export interface MailHistoryInput {
   client: IJMAPClient | null;
   closePhoneConversation: () => void;
   /** The open composer's own close: it keeps the draft and says so. */
-  composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
+  composerRequestCloseRef: { current: ComposerRequestClose | null };
   conversationThread: ThreadGroup | null;
   cursorOnly: boolean;
   delayedSendSupported: boolean;

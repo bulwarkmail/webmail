@@ -7,7 +7,7 @@ import { type IJMAPClient } from "@/lib/jmap/client-interface";
 import { type Mailbox, type Email, type Attachment, type EmailAddress } from "@/lib/jmap/types";
 import { draftLoginIsHere, type ComposerMode } from "@/components/mail/use-composer-session";
 import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
-import { type ComposerDraftData } from "@/components/email/email-composer";
+import { type ComposerDraftData, type ComposerRequestClose } from "@/components/email/email-composer";
 import { type ComposePrefill } from "@/lib/plugin-compose-gate";
 import { type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { type QuoteHeader } from "@/lib/plugin-types";
@@ -38,7 +38,7 @@ export interface MailComposerProps {
   composerPrefill: ComposePrefill | null;
   composerRemount: number;
   composerRemountRef: React.RefObject<number>;
-  composerRequestCloseRef: React.RefObject<((afterClose?: (() => void) | undefined) => void) | null>;
+  composerRequestCloseRef: React.RefObject<ComposerRequestClose | null>;
   composerSessionId: number;
   composerSessionRef: React.RefObject<number>;
   composerSourceEmail: Email | null;
