@@ -61,6 +61,29 @@ interface EmailHoverActionsProps {
    */
   pinToFirstLine?: boolean;
   onTextLine?: boolean;
+  /** Pre-measured strip position from before commit so the first paint lands in place. */
+  initialPlacement?: HoverStripPlacement | null;
+}
+
+export interface HoverStripPlacement {
+  top: number;
+  height?: number;
+}
+
+/**
+ * Reads where the hover strip belongs inside `row` while layout is still
+ * clean (before mounting the strip), so the first render paints it in its
+ * final spot without a forced layout after commit or a layout shift.
+ */
+export function measureInitialHoverPlacement(row: HTMLElement | null): HoverStripPlacement | null {
+  if (!row) return null;
+  const area = row.querySelector<HTMLElement>("[data-row-actions-line]");
+  if (area) {
+    const line = measureLastLine(area);
+    return line ? { top: line.top, height: line.height } : null;
+  }
+  const header = row.querySelector<HTMLElement>("[data-row-header]");
+  return header ? { top: header.offsetTop + header.offsetHeight } : null;
 }
 
 const ACTION_CONFIG: Record<HoverAction, {
@@ -163,25 +186,53 @@ function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
   // only armed rows, and keep the strip below the whole header as it resizes.
   const header = onLine ? null : row.querySelector<HTMLElement>("[data-row-header]");
   let roomOn: HTMLElement | null = null;
-  const release = () => roomOn?.removeAttribute("data-hover-actions-shown");
+  const release = () => {
+    if (roomOn?.hasAttribute("data-hover-actions-shown")) roomOn.removeAttribute("data-hover-actions-shown");
+  };
   const apply = () => {
-    if (header) actions.style.top = `${header.offsetTop + header.offsetHeight}px`;
-    const room = onLine ? placeOnLastLine(actions, row) : row;
+    // Batch every layout read before any style or attribute write so a hover
+    // never triggers read-after-write reflows.
+    const headerTop = header ? header.offsetTop + header.offsetHeight : null;
+    const linePlacement = onLine ? measureLastLine(row) : null;
+    const room = onLine ? (linePlacement?.line ?? null) : row;
+    const width = actions.offsetWidth;
+    const lineRectHeight =
+      room && onLine && width > 0 && !room.hasAttribute("data-hover-actions-shown")
+        ? room.getBoundingClientRect().height
+        : null;
+
+    if (headerTop !== null) {
+      const nextTop = `${headerTop}px`;
+      if (actions.style.top !== nextTop) actions.style.top = nextTop;
+    }
+    if (linePlacement) {
+      const nextHeight = `${linePlacement.height}px`;
+      const nextTop = `${linePlacement.top}px`;
+      if (actions.style.height !== nextHeight) actions.style.height = nextHeight;
+      if (actions.style.top !== nextTop) actions.style.top = nextTop;
+    }
     if (room !== roomOn) release();
     roomOn = room;
     if (!room) return;
-    const width = actions.offsetWidth;
     if (width > 0) {
-      if (onLine && !room.hasAttribute("data-hover-actions-shown")) room.style.setProperty("--row-line-h", `${room.getBoundingClientRect().height}px`);
-      room.style.setProperty("--row-actions-w", `${width}px`);
-      room.setAttribute("data-hover-actions-shown", "");
-    } else {
+      if (lineRectHeight !== null) room.style.setProperty("--row-line-h", `${lineRectHeight}px`);
+      const nextWidth = `${width}px`;
+      if (room.style.getPropertyValue("--row-actions-w") !== nextWidth) {
+        room.style.setProperty("--row-actions-w", nextWidth);
+      }
+      if (!room.hasAttribute("data-hover-actions-shown")) room.setAttribute("data-hover-actions-shown", "");
+    } else if (room.hasAttribute("data-hover-actions-shown")) {
       room.removeAttribute("data-hover-actions-shown");
     }
   };
-  apply();
-  if (typeof ResizeObserver === "undefined") return release;
+  if (typeof ResizeObserver === "undefined") {
+    apply();
+    return release;
+  }
   // Shown and hidden by CSS (hover, keyboard focus): its size says which.
+  // ResizeObserver delivers its initial notification after layout and before
+  // paint on the same frame, writing inline styles directly without forcing a
+  // layout during commit.
   const observer = new ResizeObserver(apply);
   observer.observe(actions);
   if (header) observer.observe(header);
@@ -192,16 +243,15 @@ function reserveRowRoom(actions: HTMLDivElement | null): (() => void) | void {
   };
 }
 
-function placeOnLastLine(actions: HTMLElement, area: HTMLElement): HTMLElement | null {
+function measureLastLine(area: HTMLElement): { line: HTMLElement; height: number; top: number } | null {
   const line = [...area.querySelectorAll<HTMLElement>("[data-row-line]")].filter((el) => el.offsetHeight > 0).pop();
   if (!line) return null;
   const lastChip = line.dataset.rowLine === "chips" ? line.firstElementChild?.lastElementChild : null;
   const box = lastChip instanceof HTMLElement ? lastChip : line;
   const lineHeight = line.tagName === "P" ? parseFloat(getComputedStyle(line).lineHeight) : NaN;
-  const height = Number.isFinite(lineHeight) ? Math.min(lineHeight, box.offsetHeight) : box.offsetHeight;
-  actions.style.height = `${height}px`;
-  actions.style.top = `${box.offsetTop + box.offsetHeight - height}px`;
-  return line;
+  const boxHeight = box.offsetHeight;
+  const height = Number.isFinite(lineHeight) ? Math.min(lineHeight, boxHeight) : boxHeight;
+  return { line, height, top: box.offsetTop + boxHeight - height };
 }
 
 export function EmailHoverActions({
@@ -223,6 +273,7 @@ export function EmailHoverActions({
   mailboxRole = null,
   pinToFirstLine = false,
   onTextLine = false,
+  initialPlacement = null,
 }: EmailHoverActionsProps) {
   const tagScope = useEmailTagScope(email);
   const configuredHoverActions = useSettingsStore((state) => state.hoverActions);
@@ -463,6 +514,7 @@ export function EmailHoverActions({
           !mountainView && hoverActionsCorner.startsWith('bottom') && "items-end",
         )}
         ref={mountainView ? undefined : reserveRowRoom}
+        style={!mountainView && initialPlacement ? { top: `${initialPlacement.top}px` } : undefined}
         data-floating-side={hoverActionsCorner.endsWith('left') ? 'left' : 'right'}
       >
         <div className="relative flex items-center rounded-lg shadow-md border border-border overflow-hidden bg-background">
@@ -483,15 +535,17 @@ export function EmailHoverActions({
     // edge, which in dark mode read as a lighter strip on the blue (mail-p3-14).
     <div
       className={cn("absolute z-10 items-center", visibilityClass, onTextLine && "-end-1.5")}
-      style={onTextLine ? undefined : {
-        insetInlineEnd: STRIP_INSET,
-        top: STRIP_INSET,
-        // On the first line: the row's line height (--list-item-height,
-        // 28 to 48px in Mountain View), so the buttons sit centred on it
-        // and the chips below stay clear (#2018).
-        bottom: pinToFirstLine ? undefined : STRIP_INSET,
-        height: pinToFirstLine ? `calc(var(--list-item-height, 40px) - 2 * ${STRIP_INSET})` : undefined,
-      }}
+      style={onTextLine
+        ? (initialPlacement ? { top: `${initialPlacement.top}px`, height: initialPlacement.height !== undefined ? `${initialPlacement.height}px` : undefined } : undefined)
+        : {
+            insetInlineEnd: STRIP_INSET,
+            top: initialPlacement ? `${initialPlacement.top}px` : STRIP_INSET,
+            // On the first line: the row's line height (--list-item-height,
+            // 28 to 48px in Mountain View), so the buttons sit centred on it
+            // and the chips below stay clear (#2018).
+            bottom: pinToFirstLine ? undefined : STRIP_INSET,
+            height: pinToFirstLine ? `calc(var(--list-item-height, 40px) - 2 * ${STRIP_INSET})` : undefined,
+          }}
       data-hover-strip=""
       ref={reserveRowRoom}
     >

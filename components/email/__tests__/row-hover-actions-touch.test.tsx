@@ -16,6 +16,7 @@ vi.mock('@/stores/auth-store', () => {
 });
 // A menu the buttons open: in the page's body, while React still bubbles its events to the row.
 vi.mock('../email-hover-actions', () => ({
+  measureInitialHoverPlacement: () => null,
   EmailHoverActions: () => (
     <div data-hover-strip="">
       <button data-testid="hover-action-archive" />
