@@ -5742,11 +5742,11 @@
       "task_move_not_found": "Bu görev artık sunucuda yok. Hiçbir şey taşınmadı.",
       "task_move_changed_elsewhere": "Bu görev az önce başka bir yerde değiştirildi, bu yüzden taşıma iptal edildi. Hiçbir veri kaybolmadı.",
       "event_move_removed_elsewhere": "Özgün etkinlik bu sırada başka bir yerde kaldırıldı veya taşındı. Etkinlik yeni takvimde.",
-      "event_move_uncertain": "Etkinliğin eski takvimde mi yoksa yeni takvimde mi olduğu doğrulanamadı. Her iki takvimi de kontrol edin.",
-      "event_move_uncertain_named": "Etkinliğin {source} takviminde mi yoksa {dest} takviminde mi olduğu doğrulanamadı. Her iki takvimi de kontrol edin.",
       "task_move_removed_elsewhere": "Özgün görev bu sırada başka bir yerde kaldırıldı veya taşındı. Görev yeni listede.",
-      "task_move_uncertain": "Görevin eski listede mi yoksa yeni listede mi olduğu doğrulanamadı. Her iki listeyi de kontrol edin.",
-      "task_move_uncertain_named": "Görevin {source} listesinde mi yoksa {dest} listesinde mi olduğu doğrulanamadı. Her iki listeyi de kontrol edin."
+      "event_move_both_exist_named": "Etkinlik artık {dest} içinde ve hâlâ {source} içinde duruyor.",
+      "event_move_create_uncertain_named": "Etkinliğin {dest} içinde de olup olmadığı doğrulanamadı. Asıl etkinlik değiştirilmedi.",
+      "task_move_both_exist_named": "Görev artık {dest} içinde ve hâlâ {source} içinde duruyor.",
+      "task_move_create_uncertain_named": "Görevin {dest} içinde de olup olmadığı doğrulanamadı. Asıl görev değiştirilmedi."
     },
     "status": {
       "loading_calendars": "Takvimler yükleniyor...",

@@ -5713,11 +5713,11 @@
       "task_move_not_found": "Šis uzdevums serverī vairs neeksistē. Nekas netika pārvietots.",
       "task_move_changed_elsewhere": "Šis uzdevums tikko tika mainīts citur, tāpēc pārvietošana tika atcelta. Nekas netika zaudēts.",
       "event_move_removed_elsewhere": "Sākotnējais notikums pa to laiku citur tika noņemts vai pārvietots. Notikums ir jaunajā kalendārā.",
-      "event_move_uncertain": "Neizdevās pārliecināties, vai notikums ir vecajā vai jaunajā kalendārā. Pārbaudiet abus kalendārus.",
-      "event_move_uncertain_named": "Neizdevās pārliecināties, vai notikums ir kalendārā {source} vai {dest}. Pārbaudiet abus kalendārus.",
       "task_move_removed_elsewhere": "Sākotnējais uzdevums pa to laiku citur tika noņemts vai pārvietots. Uzdevums ir jaunajā sarakstā.",
-      "task_move_uncertain": "Neizdevās pārliecināties, vai uzdevums ir vecajā vai jaunajā sarakstā. Pārbaudiet abus sarakstus.",
-      "task_move_uncertain_named": "Neizdevās pārliecināties, vai uzdevums ir sarakstā {source} vai {dest}. Pārbaudiet abus sarakstus."
+      "event_move_both_exist_named": "Notikums tagad ir {dest} un joprojām arī {source}.",
+      "event_move_create_uncertain_named": "Neizdevās pārbaudīt, vai notikums ir arī {dest}. Oriģināls netika mainīts.",
+      "task_move_both_exist_named": "Uzdevums tagad ir {dest} un joprojām arī {source}.",
+      "task_move_create_uncertain_named": "Neizdevās pārbaudīt, vai uzdevums ir arī {dest}. Oriģināls netika mainīts."
     },
     "status": {
       "loading_calendars": "Ielādē kalendārus...",

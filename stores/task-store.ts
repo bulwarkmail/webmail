@@ -388,10 +388,6 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
               },
             },
           );
-          if (result.recoveredByUid) {
-            notifyOfflineCalendarChanged(sourceClient, srcAccountId);
-            notifyOfflineCalendarChanged(destClient, dstAccountId);
-          }
           const scopedCreatedId = dstAccountId === destClient.getCalendarsAccountId()
             ? result.createdId
             : scopedId(dstAccountId, result.createdId);

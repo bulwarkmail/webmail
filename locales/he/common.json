@@ -5567,11 +5567,11 @@
       "task_move_not_found": "משימה זו אינה קיימת עוד בשרת. דבר לא הועבר.",
       "task_move_changed_elsewhere": "משימה זו שונתה כרגע במקום אחר, ולכן ההעברה בוטלה. דבר לא אבד.",
       "event_move_removed_elsewhere": "האירוע המקורי הוסר או הועבר במקום אחר בינתיים. האירוע נמצא ביומן החדש.",
-      "event_move_uncertain": "לא ניתן היה לאשר אם האירוע נמצא ביומן הישן או החדש. בדוק את שני היומנים.",
-      "event_move_uncertain_named": "לא ניתן היה לאשר אם האירוע נמצא ב-{source} או ב-{dest}. בדוק את שני היומנים.",
       "task_move_removed_elsewhere": "המשימה המקורית הוסרה או הועברה במקום אחר בינתיים. המשימה נמצאת ברשימה החדשה.",
-      "task_move_uncertain": "לא ניתן היה לאשר אם המשימה נמצאת ברשימה הישנה או החדשה. בדוק את שתי הרשימות.",
-      "task_move_uncertain_named": "לא ניתן היה לאשר אם המשימה נמצאת ב-{source} או ב-{dest}. בדוק את שתי הרשימות."
+      "event_move_both_exist_named": "האירוע נמצא עכשיו ב-{dest} ועדיין ב-{source}.",
+      "event_move_create_uncertain_named": "לא ניתן לאמת אם האירוע נמצא גם ב-{dest}. המקור לא שונה.",
+      "task_move_both_exist_named": "המשימה נמצאת עכשיו ב-{dest} ועדיין ב-{source}.",
+      "task_move_create_uncertain_named": "לא ניתן לאמת אם המשימה נמצאת גם ב-{dest}. המקור לא שונה."
     },
     "status": {
       "loading_calendars": "טוען יומנים...",

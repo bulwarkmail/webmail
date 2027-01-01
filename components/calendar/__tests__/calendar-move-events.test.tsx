@@ -1086,7 +1086,6 @@ describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
     ['not_found', 'event_move_not_found'],
     ['changed_elsewhere', 'event_move_changed_elsewhere'],
     ['removed_elsewhere', 'event_move_removed_elsewhere'],
-    ['move_uncertain', 'event_move_uncertain'],
     ['custom_timezone', 'event_move_custom_timezone'],
     ['private_in_shared', 'event_move_private_in_shared'],
   ];
@@ -1107,22 +1106,29 @@ describe('useCalendarErrorMessage for all CalendarMoveError codes', () => {
     ['not_found', 'task_move_not_found'],
     ['changed_elsewhere', 'task_move_changed_elsewhere'],
     ['removed_elsewhere', 'task_move_removed_elsewhere'],
-    ['move_uncertain', 'task_move_uncertain'],
   ])('maps task %s to %s', (code, key) => {
     const { result } = renderHook(() => useCalendarErrorMessage());
     expect(result.current(new CalendarMoveError(code, { kind: 'task' }), 'fallback')).toBe(key);
   });
 
-  it('maps move_uncertain with calendar names to the named message key', () => {
+  it('maps both_exist and create_uncertain with calendar names to the named message keys', () => {
     const { result } = renderHook(() => useCalendarErrorMessage());
     expect(result.current(
-      new CalendarMoveError('move_uncertain', { sourceCalendarName: 'Personal', destCalendarName: 'Team' }),
+      new CalendarMoveError('both_exist', { sourceCalendarName: 'Personal', destCalendarName: 'Team' }),
       'fallback',
-    )).toBe('event_move_uncertain_named');
+    )).toBe('event_move_both_exist_named');
     expect(result.current(
-      new CalendarMoveError('move_uncertain', { kind: 'task', sourceCalendarName: 'Personal', destCalendarName: 'Team' }),
+      new CalendarMoveError('both_exist', { kind: 'task', sourceCalendarName: 'Personal', destCalendarName: 'Team' }),
       'fallback',
-    )).toBe('task_move_uncertain_named');
+    )).toBe('task_move_both_exist_named');
+    expect(result.current(
+      new CalendarMoveError('create_uncertain', { destCalendarName: 'Team' }),
+      'fallback',
+    )).toBe('event_move_create_uncertain_named');
+    expect(result.current(
+      new CalendarMoveError('create_uncertain', { kind: 'task', destCalendarName: 'Team' }),
+      'fallback',
+    )).toBe('task_move_create_uncertain_named');
   });
 
   it('maps attachment_failed with and without attachmentName', () => {

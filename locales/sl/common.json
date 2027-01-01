@@ -5745,11 +5745,11 @@
       "task_move_not_found": "To opravilo ne obstaja več na strežniku. Nič ni bilo premaknjeno.",
       "task_move_changed_elsewhere": "To opravilo je bilo pravkar spremenjeno drugje, zato je bila premestitev preklicana. Nič ni bilo izgubljeno.",
       "event_move_removed_elsewhere": "Prvotni dogodek je bil medtem drugje odstranjen ali premaknjen. Dogodek je v novem koledarju.",
-      "event_move_uncertain": "Ni bilo mogoče preveriti, ali je dogodek v starem ali novem koledarju. Preverite oba koledarja.",
-      "event_move_uncertain_named": "Ni bilo mogoče preveriti, ali je dogodek v {source} ali {dest}. Preverite oba koledarja.",
       "task_move_removed_elsewhere": "Prvotno opravilo je bilo medtem drugje odstranjeno ali premaknjeno. Opravilo je na novem seznamu.",
-      "task_move_uncertain": "Ni bilo mogoče preveriti, ali je opravilo na starem ali novem seznamu. Preverite oba seznama.",
-      "task_move_uncertain_named": "Ni bilo mogoče preveriti, ali je opravilo na seznamu {source} ali {dest}. Preverite oba seznama."
+      "event_move_both_exist_named": "Dogodek je zdaj v {dest} in še vedno v {source}.",
+      "event_move_create_uncertain_named": "Ni bilo mogoče preveriti, ali je dogodek tudi v {dest}. Izvirnik ni bil spremenjen.",
+      "task_move_both_exist_named": "Opravilo je zdaj v {dest} in še vedno v {source}.",
+      "task_move_create_uncertain_named": "Ni bilo mogoče preveriti, ali je opravilo tudi v {dest}. Izvirnik ni bil spremenjen."
     },
     "status": {
       "loading_calendars": "Nalaganje koledarjev…",

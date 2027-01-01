@@ -4,6 +4,7 @@ import { SessionConnection } from '@/lib/jmap/core/session';
 import {
   AccountUnavailableError,
   CredentialsRefusedError,
+  jmapError,
   jmapSetError,
   RateLimitError,
   RequestNotSentError,
@@ -666,20 +667,24 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     calendarIds: { 'cal-a': true },
   };
 
-  it('recovers when the create response is lost AFTER the server created the event: completes move with 1 event and never repeats create', async () => {
+  it('reports both_exist naming both calendars and leaves original untouched when the create response is lost AFTER the server created the event', async () => {
     serverA.seed('acct-a', simple);
     serverB.dropCreateResponseAfterWrite = true;
 
-    const result = await moveCalendarObjectAcrossAccounts(
+    await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'orig-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'] },
-    );
+      { kind: 'event', userEmails: ['alice@a.test'], sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0] },
+    )).rejects.toMatchObject({
+      code: 'both_exist',
+      sourceCalendarName: 'Personal',
+      destCalendarName: 'Team',
+    });
 
-    expect(result.createdId).toBeTruthy();
-    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
     expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.create)).toHaveLength(1);
+    expect(serverA.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
   });
 
   it('leaves original untouched and reports create_uncertain (never offline) when create gets no answer and nothing is found', async () => {
@@ -689,8 +694,8 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'orig-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
-    )).rejects.toMatchObject({ code: 'create_uncertain' });
+      { kind: 'event', userEmails: ['alice@a.test'], destCalendarName: 'Team', createRecoveryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'create_uncertain', destCalendarName: 'Team' });
 
     expect(serverA.allEvents('acct-a')).toHaveLength(1);
     expect(serverB.allEvents('acct-b')).toHaveLength(0);
@@ -822,7 +827,6 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     );
 
     expect(result.createdId).toBeTruthy();
-    expect(result.recoveredByUid).toBe(true);
     expect(serverA.allEvents('acct-a')).toHaveLength(0);
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
     // Destination copy was NEVER rolled back!
@@ -1018,7 +1022,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
       expect(serverA.calls.filter((c) => c.method === 'CalendarEvent/set'), `single destroy attempt for ${name}`).toHaveLength(1);
     }
 
-    // 2. End-to-end create: every 5xx / non-JMAP answer enters UID+calendar recovery (reports create_uncertain if not written; recovers if written).
+    // 2. End-to-end create: every 5xx / non-JMAP answer checks by uid+calendar without adopting or touching the original.
     for (const { name, makeResponse } of noAnswerCases) {
       serverA.accounts.get('acct-a')!.clear();
       serverB.accounts.get('acct-b')!.clear();
@@ -1034,20 +1038,21 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
       expect(serverA.allEvents('acct-a'), `original kept for ${name}`).toHaveLength(1);
       expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set'), `create never retried for ${name}`).toHaveLength(1);
 
-      // Same fault AFTER the server already wrote the event: recovers cleanly by uid + inCalendar.
+      // Same fault AFTER the server already wrote the event: reports both_exist and leaves original untouched.
       serverA.accounts.get('acct-a')!.clear();
       serverB.accounts.get('acct-b')!.clear();
+      serverA.calls.length = 0;
       serverA.seed('acct-a', simple);
       serverB.rawResponseOnCreateAfterWrite = makeResponse;
 
-      const recovered = await moveCalendarObjectAcrossAccounts(
+      await expect(moveCalendarObjectAcrossAccounts(
         { client: clientA, accountId: 'acct-a', id: 'orig-1' },
         { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-        { kind: 'event', userEmails: ['alice@a.test'], createRecoveryDelaysMs: [0] },
-      );
-      expect(recovered.recoveredByUid, `recovered create ${name}`).toBe(true);
-      expect(serverA.allEvents('acct-a')).toHaveLength(0);
+        { kind: 'event', userEmails: ['alice@a.test'], sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0] },
+      ), `create-after-write ${name}`).rejects.toMatchObject({ code: 'both_exist', sourceCalendarName: 'Personal', destCalendarName: 'Team' });
+      expect(serverA.allEvents('acct-a')).toHaveLength(1);
       expect(serverB.allEvents('acct-b')).toHaveLength(1);
+      expect(serverA.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
     }
 
     // 3. End-to-end destroy: every 5xx / non-JMAP answer keeps destination copy and repeats destroy instead of rolling back.
@@ -1063,7 +1068,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
         { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
         { kind: 'event', userEmails: ['alice@a.test'], destroyRetryDelaysMs: [0] },
       );
-      expect(moved.recoveredByUid, `destroy after write ${name}`).toBe(true);
+      expect(moved.createdId, `destroy after write ${name}`).toBeTruthy();
       expect(serverA.allEvents('acct-a')).toHaveLength(0);
       expect(serverB.allEvents('acct-b')).toHaveLength(1);
       // Destination copy was NEVER rolled back!
@@ -1275,48 +1280,27 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverA.allEvents('acct-shared')).toHaveLength(0);
   });
 
-  it('never rolls back a destination copy found by UID when a concurrent move already finished removing the original, and reports removed_elsewhere', async () => {
+  it('never adopts a destination copy found by UID and never removes or rolls back either side on lost create', async () => {
     serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-race-2', title: 'Concurrent', links: undefined });
 
-    // Move 1 gets a 504 before reaching serverB; while Move 1 pauses, Move 2 completes the whole move (src=0, dst=1).
+    // Move 1 gets a 504 before reaching serverB; while Move 1 pauses, Move 2 creates a matching copy in serverB.
     serverB.rawResponseOnCreate = () => {
       const copy = buildMovedPayload(serverA.accounts.get('acct-a')!.get('ev-1')!, 'cal-b', { kind: 'event' });
       serverB.seed('acct-b', { ...copy, id: 'dst-from-move-2' });
-      serverA.accounts.get('acct-a')!.delete('ev-1');
-      serverA.bumpState('acct-a');
       return new Response('<html>504</html>', { status: 504, headers: { 'Content-Type': 'text/html' } });
     };
 
     await expect(moveCalendarObjectAcrossAccounts(
       { client: clientA, accountId: 'acct-a', id: 'ev-1' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
-    )).rejects.toMatchObject({ code: 'removed_elsewhere' });
+      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'both_exist', sourceCalendarName: 'Personal', destCalendarName: 'Team' });
 
-    expect(serverA.allEvents('acct-a')).toHaveLength(0);
+    expect(serverA.allEvents('acct-a')).toHaveLength(1);
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
     expect(serverB.allEvents('acct-b')[0].id).toBe('dst-from-move-2');
-  });
-
-  it('throws delete_uncertain without rolling back a UID-recovered copy when source changed or cannot be read', async () => {
-    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-race-chg', title: 'Original', links: undefined });
-
-    serverB.rawResponseOnCreate = () => {
-      const copy = buildMovedPayload(serverA.accounts.get('acct-a')!.get('ev-1')!, 'cal-b', { kind: 'event' });
-      serverB.seed('acct-b', { ...copy, id: 'dst-other-tab' });
-      serverA.accounts.get('acct-a')!.get('ev-1')!.title = 'Edited Elsewhere';
-      serverA.bumpState('acct-a');
-      return new Response('<html>504</html>', { status: 504, headers: { 'Content-Type': 'text/html' } });
-    };
-
-    await expect(moveCalendarObjectAcrossAccounts(
-      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
-      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
-    )).rejects.toMatchObject({ code: 'delete_uncertain' });
-
-    expect(serverA.accounts.get('acct-a')!.get('ev-1')?.title).toBe('Edited Elsewhere');
-    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverA.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
+    expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
   });
 
   it('moves an event with useDefaultAlerts between calendars with different defaults without verification mismatch', async () => {
@@ -1390,71 +1374,63 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     expect(serverB.allEvents('acct-b')).toHaveLength(0);
   });
 
-  it('puts the destination copy back from memory once when it disappears before post-destroy verification', async () => {
-    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-putback-dst', title: 'Standup', links: undefined });
-
-    // Simulate another move rolling back the destination copy right as our destroy succeeds.
-    const origDestroy = clientA.destroyCalendarObjectRaw.bind(clientA);
-    vi.spyOn(clientA, 'destroyCalendarObjectRaw').mockImplementation(async (id, acc, opts) => {
-      await origDestroy(id, acc, opts);
-      serverB.accounts.get('acct-b')!.clear();
-      serverB.bumpState('acct-b');
-    });
-
-    const result = await moveCalendarObjectAcrossAccounts(
-      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
-      { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
-    );
-
-    expect(serverA.allEvents('acct-a')).toHaveLength(0);
-    expect(serverB.allEvents('acct-b')).toHaveLength(1);
-    expect(serverB.accounts.get('acct-b')!.get(result.createdId)?.title).toBe('Standup');
-  });
-
-  it('puts the copy back into destination and reports removed_elsewhere when the original disappears while taking the copy back', async () => {
-    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-putback-rb', title: 'Design Sync', links: undefined });
-    serverA.refuseDestroy = true;
-
-    // While rollback deletes the destination copy, another client removes the original in source.
-    const origDstDestroy = clientB.destroyCalendarObjectRaw.bind(clientB);
-    vi.spyOn(clientB, 'destroyCalendarObjectRaw').mockImplementation(async (id, acc, opts) => {
-      await origDstDestroy(id, acc, opts);
-      serverA.accounts.get('acct-a')!.delete('ev-1');
+  it('reports removed_elsewhere (not success) when a stateMismatch re-read proved the original alive after an earlier unanswered destroy, while still forbidding rollback', async () => {
+    // 1. Unanswered destroy (500) -> retry gets stateMismatch -> re-read sees original alive ->
+    //    someone else removes original -> next destroy gets notFound -> MUST report removed_elsewhere!
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-sm-nf', uid: 'uid-sm-nf', title: 'Sync', links: undefined });
+    let destroyAttempt = 0;
+    vi.spyOn(clientA, 'destroyCalendarObjectRaw').mockImplementation(async () => {
+      destroyAttempt += 1;
+      if (destroyAttempt === 1) {
+        const err = new Error('Request failed: 500 - Internal Server Error') as Error & { httpStatus?: number };
+        err.httpStatus = 500;
+        throw err;
+      }
+      if (destroyAttempt === 2) {
+        // Another object advanced state; ev-sm-nf is still alive!
+        serverA.bumpState('acct-a');
+        throw markServerRefusal(jmapError('stateMismatch', { type: 'stateMismatch' }));
+      }
+      // Now someone else deleted ev-sm-nf.
+      serverA.accounts.get('acct-a')!.delete('ev-sm-nf');
       serverA.bumpState('acct-a');
+      throw markServerRefusal(jmapSetError('notFound', { type: 'notFound' }));
     });
 
     await expect(moveCalendarObjectAcrossAccounts(
-      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientA, accountId: 'acct-a', id: 'ev-sm-nf' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
     )).rejects.toMatchObject({ code: 'removed_elsewhere' });
-
-    expect(serverA.allEvents('acct-a')).toHaveLength(0);
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
-    expect(serverB.allEvents('acct-b')[0].title).toBe('Design Sync');
-  });
 
-  it('reports move_uncertain naming both calendars when the post-removal verification read gets no answer', async () => {
-    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-1', uid: 'uid-uncertain-look', title: 'Retro', links: undefined });
-
-    let destGetCalls = 0;
-    const origDestGet = clientB.getCalendarObjectFull.bind(clientB);
-    vi.spyOn(clientB, 'getCalendarObjectFull').mockImplementation(async (id, acc) => {
-      destGetCalls += 1;
-      if (destGetCalls === 2) throw new Error('Network error');
-      return origDestGet(id, acc);
+    // 2. After that same stateMismatch re-read proved the original alive, a later refusal still
+    //    NEVER rolls back our destination copy (the no-rollback mark stays set) -> delete_uncertain.
+    serverB.accounts.get('acct-b')!.clear();
+    serverB.calls.length = 0;
+    serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-sm-forbid', uid: 'uid-sm-forbid', title: 'Keep Copy', links: undefined });
+    let destroyAttempt2 = 0;
+    vi.spyOn(clientA, 'destroyCalendarObjectRaw').mockImplementation(async () => {
+      destroyAttempt2 += 1;
+      if (destroyAttempt2 === 1) {
+        const err = new Error('Request failed: 504 - Gateway Timeout') as Error & { httpStatus?: number };
+        err.httpStatus = 504;
+        throw err;
+      }
+      if (destroyAttempt2 === 2) {
+        serverA.bumpState('acct-a');
+        throw markServerRefusal(jmapError('stateMismatch', { type: 'stateMismatch' }));
+      }
+      throw markServerRefusal(jmapSetError('forbidden', { type: 'forbidden' }));
     });
 
     await expect(moveCalendarObjectAcrossAccounts(
-      { client: clientA, accountId: 'acct-a', id: 'ev-1' },
+      { client: clientA, accountId: 'acct-a', id: 'ev-sm-forbid' },
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
-      { kind: 'event', sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
-    )).rejects.toMatchObject({
-      code: 'move_uncertain',
-      sourceCalendarName: 'Personal',
-      destCalendarName: 'Team',
-    });
+      { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
+    )).rejects.toMatchObject({ code: 'delete_uncertain' });
+    expect(serverB.allEvents('acct-b')).toHaveLength(1);
+    expect(serverB.calls.filter((c) => c.method === 'CalendarEvent/set' && c.args.destroy)).toHaveLength(0);
   });
 
   it('keeps the copy and reports removed_elsewhere on first-removal notFound, while post-unanswered-destroy notFound succeeds', async () => {
@@ -1470,7 +1446,8 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
     )).rejects.toMatchObject({ code: 'removed_elsewhere' });
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
 
-    // By contrast, after an unanswered destroy (504), notFound confirms our own removal succeeded.
+    // By contrast, after an unanswered destroy (504) with no intervening read showing it alive,
+    // notFound confirms our own removal succeeded.
     serverB.accounts.get('acct-b')!.clear();
     serverA.seed('acct-a', { ...makeRichEvent(), id: 'ev-retry-nf', uid: 'uid-retry-nf', title: 'Retry NF', links: undefined });
     let calls = 0;
@@ -1491,7 +1468,7 @@ describe('moveCalendarObjectAcrossAccounts — faults and lost responses', () =>
       { client: clientB, accountId: 'acct-b', calendarId: 'cal-b' },
       { kind: 'event', createRecoveryDelaysMs: [0], destroyRetryDelaysMs: [0] },
     );
-    expect(ok.recoveredByUid).toBe(true);
+    expect(ok.createdId).toBeTruthy();
     expect(serverA.accounts.get('acct-a')!.has('ev-retry-nf')).toBe(false);
     expect(serverB.allEvents('acct-b')).toHaveLength(1);
   });

@@ -5715,11 +5715,11 @@
       "task_move_not_found": "To zadanie już nie istnieje na serwerze. Nic nie przeniesiono.",
       "task_move_changed_elsewhere": "To zadanie zostało właśnie zmienione gdzie indziej, więc przenoszenie zostało anulowane. Nic nie zginęło.",
       "event_move_removed_elsewhere": "Oryginalne wydarzenie zostało w międzyczasie usunięte lub przeniesione gdzie indziej. Wydarzenie znajduje się w nowym kalendarzu.",
-      "event_move_uncertain": "Nie udało się potwierdzić, czy wydarzenie znajduje się w starym, czy w nowym kalendarzu. Sprawdź oba kalendarze.",
-      "event_move_uncertain_named": "Nie udało się potwierdzić, czy wydarzenie znajduje się w {source}, czy w {dest}. Sprawdź oba kalendarze.",
       "task_move_removed_elsewhere": "Oryginalne zadanie zostało w międzyczasie usunięte lub przeniesione gdzie indziej. Zadanie znajduje się na nowej liście.",
-      "task_move_uncertain": "Nie udało się potwierdzić, czy zadanie znajduje się na starej, czy na nowej liście. Sprawdź obie listy.",
-      "task_move_uncertain_named": "Nie udało się potwierdzić, czy zadanie znajduje się na liście {source}, czy {dest}. Sprawdź obie listy."
+      "event_move_both_exist_named": "Wydarzenie jest teraz w {dest} i nadal w {source}.",
+      "event_move_create_uncertain_named": "Nie udało się potwierdzić, czy wydarzenie jest też w {dest}. Oryginał pozostał bez zmian.",
+      "task_move_both_exist_named": "Zadanie jest teraz w {dest} i nadal w {source}.",
+      "task_move_create_uncertain_named": "Nie udało się potwierdzić, czy zadanie jest też w {dest}. Oryginał pozostał bez zmian."
     },
     "status": {
       "loading_calendars": "Ładowanie kalendarzy...",

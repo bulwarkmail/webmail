@@ -9,13 +9,15 @@
  * the original was not modified in the meantime (`ifInState` + fresh re-read).
  *
  * Every network call uses `networkOnly: true`: cross-account moves are never
- * queued in the offline store. When a response is lost in flight:
- * - On create: query by `uid` AND destination calendar, retry after a pause,
- *   and treat an object as ours only when it matches what we sent; never
- *   delete anything that was not proven ours.
- * - On destroy: once a destroy request has gone out without a clear answer,
- *   never roll back the destination copy; repeat the destroy with pauses until
- *   the server confirms "gone" or "not found", or report `delete_uncertain`.
+ * queued in the offline store. Two ownership rules prevent event loss under
+ * any combination of concurrent moves, faults, and late-arriving requests:
+ * - The original is only ever removed by a move holding a copy whose id its
+ *   own create answered. When a create gets no answer, query by `uid` and
+ *   destination calendar with pauses only to report whether the copy landed
+ *   (`both_exist`) or remains unknown (`create_uncertain`), leaving the
+ *   original untouched.
+ * - A copy is only ever rolled back by the move that created it, and never
+ *   after that move has sent a removal of the original without a clear answer.
  */
 
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
@@ -1477,8 +1479,6 @@ export interface MoveCalendarObjectOptions {
 export interface MoveCalendarObjectResult {
   createdId: string;
   createdObject: Record<string, unknown>;
-  /** True when a lost create or destroy answer was recovered via UID/retry. */
-  recoveredByUid: boolean;
 }
 
 const DEFAULT_CREATE_RECOVERY_DELAYS_MS = [1500, 3000] as const;
@@ -1493,8 +1493,8 @@ function sleep(ms: number): Promise<void> {
 type RollbackOutcome = 'removed' | 'still_there' | 'uncertain';
 
 /**
- * Best-effort rollback of a copy proven to be created by us in the destination
- * account. Treats 5xx, broken lines, timeouts, and non-JMAP answers as "no answer":
+ * Best-effort rollback of a copy whose id our own create answered.
+ * Treats 5xx, broken lines, timeouts, and non-JMAP answers as "no answer":
  * checks by `uid` and destination calendar and retries idempotently instead of
  * assuming the rollback was refused.
  */
@@ -1527,48 +1527,39 @@ async function rollbackDestination(
 
 /**
  * Searches destination by `uid` AND `dest.calendarId` after a lost create
- * response, returning a candidate ONLY if it matches what we sent. Any other
- * object sharing the `uid` is left completely untouched.
+ * response only to tell the user whether the copy landed there. Never adopts
+ * or modifies any object found.
  */
-async function findCreatedCopyByUid(
+async function hasMatchingCopyInDest(
   dest: MoveCalendarObjectDestination,
   uid: string,
   expected: Record<string, unknown>,
   kind: 'event' | 'task',
   delaysMs: readonly number[],
-): Promise<{ id: string; object: Record<string, unknown>; duplicateCount: number } | null> {
-  const tryOnce = async (): Promise<{ id: string; object: Record<string, unknown>; duplicateCount: number } | null> => {
-    const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId, { inCalendar: dest.calendarId });
-    const matches: Array<{ id: string; object: Record<string, unknown> }> = [];
-    for (const candidateId of ids) {
-      const got = await dest.client.getCalendarObjectFull(candidateId, dest.accountId);
-      if (!got) continue;
-      if (compareMovedCalendarObject(expected, got.object, kind).length === 0) {
-        matches.push({ id: candidateId, object: got.object });
-      }
-    }
-    if (matches.length > 0) {
-      return { id: matches[0].id, object: matches[0].object, duplicateCount: matches.length };
-    }
-    return null;
-  };
-
+): Promise<boolean> {
   for (let attempt = 0; attempt <= delaysMs.length; attempt++) {
     if (attempt > 0) await sleep(delaysMs[attempt - 1]);
     try {
-      const match = await tryOnce();
-      if (match) return match;
+      const ids = await dest.client.findCalendarObjectIdsByUid(uid, dest.accountId, { inCalendar: dest.calendarId });
+      for (const candidateId of ids) {
+        const got = await dest.client.getCalendarObjectFull(candidateId, dest.accountId);
+        if (got && compareMovedCalendarObject(expected, got.object, kind).length === 0) {
+          return true;
+        }
+      }
     } catch {
       // Keep retrying through remaining pauses before declaring create_uncertain.
     }
   }
-  return null;
+  return false;
 }
 
 /**
- * Moves a calendar event or task from `source` to `dest` with zero data loss
- * and zero silent duplication across concurrent edits, concurrent moves,
- * network drops, timeouts, and server refusals.
+ * Moves a calendar event or task from `source` to `dest`.
+ *
+ * The original is only ever removed by a move holding a copy whose id its own
+ * create answered; a copy is only ever rolled back by that same move, and
+ * never after it has sent a removal of the original without a clear answer.
  */
 export async function moveCalendarObjectAcrossAccounts(
   source: MoveCalendarObjectSource,
@@ -1588,148 +1579,23 @@ export async function moveCalendarObjectAcrossAccounts(
       ? (options.destCalendar as { name: string }).name
       : undefined);
 
-  const makeMoveUncertain = (cause?: unknown) =>
-    new CalendarMoveError('move_uncertain', { kind, sourceCalendarName, destCalendarName, cause });
-
-  // Each side puts a copy back from memory at most once so concurrent moves
-  // can never start a back-and-forth oscillation.
-  let putBackAttempted = false;
-
-  const putBackCopyInDestOnce = async (
+  const rollbackOwnedCopy = async (
+    createdId: string,
     uid: string,
-    outgoingPayload: Record<string, unknown>,
-  ): Promise<{ id: string; object: Record<string, unknown> }> => {
-    if (putBackAttempted) {
-      throw makeMoveUncertain();
-    }
-    putBackAttempted = true;
-
-    // If an equal copy is already back in destination (e.g. restored by a
-    // concurrent move), adopt it without creating another copy.
-    try {
-      const existing = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, []);
-      if (existing) {
-        if (existing.duplicateCount > 1) throw makeMoveUncertain();
-        return { id: existing.id, object: existing.object };
-      }
-    } catch (err) {
-      if (err instanceof CalendarMoveError) throw err;
-    }
-
-    let restoredId: string;
-    let restoredObject: Record<string, unknown> | null = null;
-    try {
-      const created = await dest.client.createCalendarObjectRaw(
-        outgoingPayload,
-        dest.accountId,
-        kind === 'task' ? 'new-task' : 'new-event',
-      );
-      restoredId = created.id;
-    } catch (error) {
-      if (isDefiniteNonWrite(error)) {
-        if (jmapErrorType(error) === 'alreadyExists') {
-          const recovered = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, createDelays);
-          if (recovered && recovered.duplicateCount === 1) {
-            return { id: recovered.id, object: recovered.object };
-          }
-        }
-        throw makeMoveUncertain(error);
-      }
-      const recovered = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, createDelays);
-      if (!recovered || recovered.duplicateCount > 1) {
-        throw makeMoveUncertain(error);
-      }
-      restoredId = recovered.id;
-      restoredObject = recovered.object;
-    }
-
-    if (!restoredObject) {
-      let got: { object: Record<string, unknown>; state: string } | null;
-      try {
-        got = await dest.client.getCalendarObjectFull(restoredId, dest.accountId);
-      } catch (error) {
-        throw makeMoveUncertain(error);
-      }
-      if (!got || compareMovedCalendarObject(outgoingPayload, got.object, kind).length > 0) {
-        // Never roll back a put-back copy; leave it and report uncertain.
-        throw makeMoveUncertain();
-      }
-      restoredObject = got.object;
-    }
-
-    return { id: restoredId, object: restoredObject };
-  };
-
-  /**
-   * After the original is removed (or found gone), check that the copy is
-   * still in the destination calendar by id and equal to what we sent. If it
-   * disappeared meanwhile (e.g. rolled back by a concurrent move), put it back
-   * once from memory before finishing.
-   */
-  const verifyCopyStillInDestOrPutBack = async (
-    currentId: string,
-    uid: string,
-    outgoingPayload: Record<string, unknown>,
-  ): Promise<{ id: string; object: Record<string, unknown> }> => {
-    let got: { object: Record<string, unknown>; state: string } | null;
-    try {
-      got = await dest.client.getCalendarObjectFull(currentId, dest.accountId);
-    } catch (error) {
-      throw makeMoveUncertain(error);
-    }
-    if (got && compareMovedCalendarObject(outgoingPayload, got.object, kind).length === 0) {
-      return { id: currentId, object: got.object };
-    }
-    return await putBackCopyInDestOnce(uid, outgoingPayload);
-  };
-
-  /**
-   * Takes back a copy created by us, then immediately checks whether the
-   * original is still in the source calendar. If the original disappeared
-   * meanwhile, puts the copy back once in the destination calendar and reports
-   * `removed_elsewhere`. If the check gets no answer, reports `move_uncertain`.
-   */
-  const rollbackAndVerifySource = async (
-    currentId: string,
-    uid: string,
-    outgoingPayload: Record<string, unknown>,
-    onSourceStillThere: () => 'restart' | CalendarMoveError,
+    onRemoved: () => 'restart' | CalendarMoveError,
   ): Promise<'restart'> => {
-    const outcome = await rollbackDestination(dest, currentId, uid, destroyDelays);
+    const outcome = await rollbackDestination(dest, createdId, uid, destroyDelays);
     if (outcome === 'still_there') {
-      let srcCheck: { object: Record<string, unknown>; state: string } | null;
-      try {
-        srcCheck = await source.client.getCalendarObjectFull(source.id, source.accountId);
-      } catch (lookError) {
-        throw makeMoveUncertain(lookError);
-      }
-      if (!srcCheck) {
-        notifyOfflineCalendarChanged(source.client, source.accountId);
-        notifyOfflineCalendarChanged(dest.client, dest.accountId);
-        throw new CalendarMoveError('removed_elsewhere', { kind });
-      }
-      throw new CalendarMoveError('both_exist', { kind });
-    }
-
-    let srcAfter: { object: Record<string, unknown>; state: string } | null;
-    try {
-      srcAfter = await source.client.getCalendarObjectFull(source.id, source.accountId);
-    } catch (lookError) {
-      throw makeMoveUncertain(lookError);
-    }
-
-    if (!srcAfter) {
-      await putBackCopyInDestOnce(uid, outgoingPayload);
       notifyOfflineCalendarChanged(source.client, source.accountId);
       notifyOfflineCalendarChanged(dest.client, dest.accountId);
-      throw new CalendarMoveError('removed_elsewhere', { kind });
+      throw new CalendarMoveError('both_exist', { kind, sourceCalendarName, destCalendarName });
     }
-
     if (outcome === 'uncertain') {
-      throw makeMoveUncertain();
+      notifyOfflineCalendarChanged(source.client, source.accountId);
+      notifyOfflineCalendarChanged(dest.client, dest.accountId);
+      throw new CalendarMoveError('create_uncertain', { kind, destCalendarName });
     }
-
-    const next = onSourceStillThere();
+    const next = onRemoved();
     if (next === 'restart') return 'restart';
     throw next;
   };
@@ -1820,10 +1686,6 @@ export async function moveCalendarObjectAcrossAccounts(
 
     // Step 2b: Create in destination with sendSchedulingMessages: false.
     let createdId: string;
-    let readBack: Record<string, unknown> | null = null;
-    let recoveredByUid = false;
-    let multipleCopiesSeen = false;
-
     try {
       const created = await dest.client.createCalendarObjectRaw(
         outgoingPayload,
@@ -1845,58 +1707,52 @@ export async function moveCalendarObjectAcrossAccounts(
         throw error;
       }
       // Unanswered create (timeout, broken line, 5xx, or non-JMAP response):
-      // ask by uid and destination calendar with pauses, accepting only an
-      // object equal to what we sent. A copy found by uid could belong to
-      // another browser's concurrent move, so it is never rolled back.
-      const recovered = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, createDelays);
-      if (!recovered) {
-        throw new CalendarMoveError('create_uncertain', { kind, cause: error });
+      // never adopt a copy or touch the original. Query by uid and destination
+      // calendar only to report truthfully whether a copy landed there.
+      const found = await hasMatchingCopyInDest(dest, uid, outgoingPayload, kind, createDelays);
+      notifyOfflineCalendarChanged(source.client, source.accountId);
+      notifyOfflineCalendarChanged(dest.client, dest.accountId);
+      if (found) {
+        throw new CalendarMoveError('both_exist', { kind, sourceCalendarName, destCalendarName, cause: error });
       }
-      createdId = recovered.id;
-      readBack = recovered.object;
-      recoveredByUid = true;
-      if (recovered.duplicateCount > 1) multipleCopiesSeen = true;
+      throw new CalendarMoveError('create_uncertain', { kind, destCalendarName, cause: error });
     }
-
-    // Only a copy whose id our own create answered is provably ours to roll back.
-    const ownedByThisCreate = !recoveredByUid;
 
     // Step 3: Read back our newly created copy in full and compare before touching the original.
-    // (When recovered by UID above, `readBack` was already read and verified equal.)
-    if (!readBack) {
-      let got: { object: Record<string, unknown>; state: string } | null;
-      try {
-        got = await dest.client.getCalendarObjectFull(createdId, dest.accountId);
-      } catch (error) {
-        await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
-          isOfflineOrUnreachable(error)
-            ? new CalendarMoveError('offline', { kind, cause: error })
-            : new CalendarMoveError('verification_failed', { kind, missing: ['readback'], cause: error }),
-        );
-        continue attemptLoop;
-      }
-      if (!got) {
-        await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
-          new CalendarMoveError('verification_failed', { kind, missing: ['readback'] }),
-        );
-        continue attemptLoop;
-      }
-      readBack = got.object;
-      const missing = compareMovedCalendarObject(outgoingPayload, readBack, kind);
-      if (missing.length > 0) {
-        await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
-          new CalendarMoveError('verification_failed', { kind, missing }),
-        );
-        continue attemptLoop;
-      }
+    let got: { object: Record<string, unknown>; state: string } | null;
+    try {
+      got = await dest.client.getCalendarObjectFull(createdId, dest.accountId);
+    } catch (error) {
+      await rollbackOwnedCopy(createdId, uid, () =>
+        isOfflineOrUnreachable(error)
+          ? new CalendarMoveError('offline', { kind, cause: error })
+          : new CalendarMoveError('verification_failed', { kind, missing: ['readback'], cause: error }),
+      );
+      continue attemptLoop;
+    }
+    if (!got) {
+      await rollbackOwnedCopy(createdId, uid, () =>
+        new CalendarMoveError('verification_failed', { kind, missing: ['readback'] }),
+      );
+      continue attemptLoop;
+    }
+    const readBack = got.object;
+    const missing = compareMovedCalendarObject(outgoingPayload, readBack, kind);
+    if (missing.length > 0) {
+      await rollbackOwnedCopy(createdId, uid, () =>
+        new CalendarMoveError('verification_failed', { kind, missing }),
+      );
+      continue attemptLoop;
     }
 
-    // Step 4: Re-read original in full with its state right before
-    // destroying, guard destroy with `ifInState`, restart once if changed
-    // elsewhere (only when the destination copy is ours), and verify the
-    // surviving side right after every removal.
+    // Step 4: Re-read original in full with its state right before destroying,
+    // guard destroy with `ifInState`, and restart once if changed elsewhere.
     let latestState = step1.state;
+    // Once any destroy goes out without a clear answer, rollback is forbidden forever.
     let destroySentWithoutClearAnswer = false;
+    // True only while our latest unanswered destroy has not been disproved by a
+    // subsequent read showing the original still alive.
+    let unansweredDestroyPending = false;
     let stateMismatchCount = 0;
     let noAnswerAttempt = 0;
 
@@ -1907,51 +1763,16 @@ export async function moveCalendarObjectAcrossAccounts(
       return sourceContentFingerprint(latest.object) === step1Fingerprint ? 'same' : 'changed';
     };
 
-    const finishMove = (wasRecovered: boolean): MoveCalendarObjectResult => {
+    const finishMove = (): MoveCalendarObjectResult => {
       notifyOfflineCalendarChanged(source.client, source.accountId);
       notifyOfflineCalendarChanged(dest.client, dest.accountId);
-      return { createdId, createdObject: readBack!, recoveredByUid: wasRecovered };
+      return { createdId, createdObject: readBack };
     };
 
-    const finishAfterOwnDestroy = async (wasRecovered: boolean): Promise<MoveCalendarObjectResult> => {
-      const confirmed = await verifyCopyStillInDestOrPutBack(createdId, uid, outgoingPayload);
-      createdId = confirmed.id;
-      readBack = confirmed.object;
-      if (wasRecovered && !multipleCopiesSeen) {
-        try {
-          const dupCheck = await findCreatedCopyByUid(dest, uid, outgoingPayload, kind, []);
-          if (dupCheck && dupCheck.duplicateCount > 1) multipleCopiesSeen = true;
-        } catch {
-          // Best-effort duplicate check on recovery path; confirmed copy is already verified.
-        }
-      }
-      if (multipleCopiesSeen) {
-        notifyOfflineCalendarChanged(source.client, source.accountId);
-        notifyOfflineCalendarChanged(dest.client, dest.accountId);
-        throw makeMoveUncertain();
-      }
-      return finishMove(wasRecovered);
-    };
-
-    const handleSourceRemovedElsewhere = async (): Promise<never> => {
-      const confirmed = await verifyCopyStillInDestOrPutBack(createdId, uid, outgoingPayload);
-      createdId = confirmed.id;
-      readBack = confirmed.object;
+    const reportRemovedElsewhere = (): never => {
       notifyOfflineCalendarChanged(source.client, source.accountId);
       notifyOfflineCalendarChanged(dest.client, dest.accountId);
       throw new CalendarMoveError('removed_elsewhere', { kind });
-    };
-
-    const throwDeleteUncertain = async (cause?: unknown): Promise<never> => {
-      if (destroySentWithoutClearAnswer) {
-        // An unanswered destroy went out to source and may have removed the
-        // original: verify the copy is still in destination (putting it back
-        // once from memory if gone) before reporting that it is there.
-        const confirmed = await verifyCopyStillInDestOrPutBack(createdId, uid, outgoingPayload);
-        createdId = confirmed.id;
-        readBack = confirmed.object;
-      }
-      throw new CalendarMoveError('delete_uncertain', { kind, cause });
     };
 
     // Mandatory fresh re-read right before the first destroy attempt.
@@ -1959,10 +1780,7 @@ export async function moveCalendarObjectAcrossAccounts(
     try {
       preDestroyCheck = await rereadAndCheckSource();
     } catch (error) {
-      if (!ownedByThisCreate) {
-        throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
-      }
-      await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
+      await rollbackOwnedCopy(createdId, uid, () =>
         isOfflineOrUnreachable(error)
           ? new CalendarMoveError('offline', { kind, cause: error })
           : new CalendarMoveError('delete_refused', { kind, cause: error }),
@@ -1971,16 +1789,11 @@ export async function moveCalendarObjectAcrossAccounts(
     }
 
     if (preDestroyCheck === 'gone') {
-      // Original disappeared before we sent any destroy: keep the copy in the
-      // new calendar (putting it back once if gone) and tell the user.
-      await handleSourceRemovedElsewhere();
+      reportRemovedElsewhere();
     }
 
     if (preDestroyCheck === 'changed') {
-      if (!ownedByThisCreate) {
-        throw new CalendarMoveError('delete_uncertain', { kind });
-      }
-      await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
+      await rollbackOwnedCopy(createdId, uid, () =>
         restartAttempt === 0 ? 'restart' : new CalendarMoveError('changed_elsewhere', { kind }),
       );
       continue attemptLoop;
@@ -1988,24 +1801,23 @@ export async function moveCalendarObjectAcrossAccounts(
 
     // Execute destroy with `ifInState` and bounded retries on `stateMismatch` and lost answers.
     while (true) {
-      let destroyConfirmed = false;
       try {
         await source.client.destroyCalendarObjectRaw(
           source.id,
           source.accountId,
           latestState ? { ifInState: latestState } : undefined,
         );
-        destroyConfirmed = true;
+        return finishMove();
       } catch (error) {
         const errType = jmapErrorType(error);
 
-        // "not found" is our own success only after a prior unanswered destroy;
-        // on our first removal it means somebody else removed or moved the original.
+        // "notFound" is our own success only when an earlier destroy got no
+        // answer and no subsequent read saw the original still alive.
         if (errType === 'notFound') {
-          if (destroySentWithoutClearAnswer) {
-            return await finishAfterOwnDestroy(true);
+          if (unansweredDestroyPending) {
+            return finishMove();
           }
-          await handleSourceRemovedElsewhere();
+          reportRemovedElsewhere();
         }
 
         // `stateMismatch`: another write in the account advanced state; check whether THIS object changed or is already gone.
@@ -2015,27 +1827,36 @@ export async function moveCalendarObjectAcrossAccounts(
           try {
             status = await rereadAndCheckSource();
           } catch (readErr) {
-            if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
-              await throwDeleteUncertain(readErr);
+            if (destroySentWithoutClearAnswer) {
+              notifyOfflineCalendarChanged(source.client, source.accountId);
+              notifyOfflineCalendarChanged(dest.client, dest.accountId);
+              throw new CalendarMoveError('delete_uncertain', { kind, cause: readErr });
             }
-            await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
+            await rollbackOwnedCopy(createdId, uid, () =>
               new CalendarMoveError('delete_refused', { kind, cause: readErr }),
             );
             continue attemptLoop;
           }
 
           if (status === 'gone') {
-            if (destroySentWithoutClearAnswer) {
-              return await finishAfterOwnDestroy(true);
+            if (unansweredDestroyPending) {
+              return finishMove();
             }
-            await handleSourceRemovedElsewhere();
+            reportRemovedElsewhere();
           }
 
+          // The read proved the original is still alive: an earlier unanswered
+          // destroy did not remove it, so a later `notFound` is someone else's.
+          // `destroySentWithoutClearAnswer` stays set so our copy is never rolled back.
+          unansweredDestroyPending = false;
+
           if (status === 'changed') {
-            if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
-              await throwDeleteUncertain();
+            if (destroySentWithoutClearAnswer) {
+              notifyOfflineCalendarChanged(source.client, source.accountId);
+              notifyOfflineCalendarChanged(dest.client, dest.accountId);
+              throw new CalendarMoveError('delete_uncertain', { kind });
             }
-            await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
+            await rollbackOwnedCopy(createdId, uid, () =>
               restartAttempt === 0 ? 'restart' : new CalendarMoveError('changed_elsewhere', { kind }),
             );
             continue attemptLoop;
@@ -2046,22 +1867,26 @@ export async function moveCalendarObjectAcrossAccounts(
             await sleep(STATE_MISMATCH_PAUSE_MS);
             continue;
           }
-          if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
-            await throwDeleteUncertain(error);
+          if (destroySentWithoutClearAnswer) {
+            notifyOfflineCalendarChanged(source.client, source.accountId);
+            notifyOfflineCalendarChanged(dest.client, dest.accountId);
+            throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
           }
-          await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
+          await rollbackOwnedCopy(createdId, uid, () =>
             new CalendarMoveError('delete_refused', { kind, cause: error }),
           );
           continue attemptLoop;
         }
 
         // Clear refusal (JMAP method/set error, HTTP 4xx, RequestNotSentError, OfflineUnavailableError):
-        // roll back only if the copy is ours and no earlier destroy went out without a clear answer.
+        // roll back only if no earlier destroy went out without a clear answer.
         if (isDefiniteNonWrite(error)) {
-          if (!ownedByThisCreate || destroySentWithoutClearAnswer) {
-            await throwDeleteUncertain(error);
+          if (destroySentWithoutClearAnswer) {
+            notifyOfflineCalendarChanged(source.client, source.accountId);
+            notifyOfflineCalendarChanged(dest.client, dest.accountId);
+            throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
           }
-          await rollbackAndVerifySource(createdId, uid, outgoingPayload, () =>
+          await rollbackOwnedCopy(createdId, uid, () =>
             new CalendarMoveError('delete_refused', { kind, cause: error }),
           );
           continue attemptLoop;
@@ -2070,16 +1895,15 @@ export async function moveCalendarObjectAcrossAccounts(
         // Destroy went out without a clear answer (timeout, broken line, 5xx, or non-JMAP response).
         // Never roll back the copy; repeat the destroy after pauses instead.
         destroySentWithoutClearAnswer = true;
-        recoveredByUid = true;
+        unansweredDestroyPending = true;
         if (noAnswerAttempt < destroyDelays.length) {
           await sleep(destroyDelays[noAnswerAttempt]);
           noAnswerAttempt += 1;
           continue;
         }
-        await throwDeleteUncertain(error);
-      }
-      if (destroyConfirmed) {
-        return await finishAfterOwnDestroy(recoveredByUid);
+        notifyOfflineCalendarChanged(source.client, source.accountId);
+        notifyOfflineCalendarChanged(dest.client, dest.accountId);
+        throw new CalendarMoveError('delete_uncertain', { kind, cause: error });
       }
     }
   }

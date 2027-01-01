@@ -324,8 +324,7 @@ export function useCalendarSave(
                   moveError instanceof CalendarMoveError
                   && (moveError.code === "both_exist"
                     || moveError.code === "delete_uncertain"
-                    || moveError.code === "removed_elsewhere"
-                    || moveError.code === "move_uncertain")
+                    || moveError.code === "removed_elsewhere")
                 ) {
                   toast.error(reason);
                 } else {

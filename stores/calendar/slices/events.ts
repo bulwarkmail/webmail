@@ -439,12 +439,6 @@ export function createEventsSlice(set: CalendarStoreSet, get: () => CalendarStor
           },
         );
 
-        // When a lost /set response was recovered by UID or retry, hooks.record
-        // never saw the response: tell the kept offline copy for both accounts.
-        if (result.recoveredByUid) {
-          notifyOfflineCalendarChanged(sourceClient, sourceAccountId);
-          notifyOfflineCalendarChanged(destClient, destAccountId);
-        }
         notifyCalendarMoved([sourceAccountId, destAccountId]);
 
         const created = normalizeCalendarEventLike(result.createdObject as unknown as CalendarEvent, 'server');

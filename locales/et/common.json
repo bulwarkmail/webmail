@@ -5738,11 +5738,11 @@
       "task_move_not_found": "Seda ülesannet ei ole serveris enam olemas. Midagi ei teisaldatud.",
       "task_move_changed_elsewhere": "Seda ülesannet muudeti just mujal, seega teisaldamine tühistati. Midagi ei läinud kaduma.",
       "event_move_removed_elsewhere": "Algne sündmus eemaldati või teisaldati vahepeal mujal. Sündmus on uues kalendris.",
-      "event_move_uncertain": "Ei saanud kinnitada, kas sündmus on vanas või uues kalendris. Kontrolli mõlemat kalendrit.",
-      "event_move_uncertain_named": "Ei saanud kinnitada, kas sündmus on kalendris {source} või {dest}. Kontrolli mõlemat kalendrit.",
       "task_move_removed_elsewhere": "Algne ülesanne eemaldati või teisaldati vahepeal mujal. Ülesanne on uues loendis.",
-      "task_move_uncertain": "Ei saanud kinnitada, kas ülesanne on vanas või uues loendis. Kontrolli mõlemat loendit.",
-      "task_move_uncertain_named": "Ei saanud kinnitada, kas ülesanne on loendis {source} või {dest}. Kontrolli mõlemat loendit."
+      "event_move_both_exist_named": "Sündmus on nüüd kohas {dest} ja endiselt kohas {source}.",
+      "event_move_create_uncertain_named": "Ei õnnestunud kontrollida, kas sündmus on ka kohas {dest}. Originaali ei muudetud.",
+      "task_move_both_exist_named": "Ülesanne on nüüd kohas {dest} ja endiselt kohas {source}.",
+      "task_move_create_uncertain_named": "Ei õnnestunud kontrollida, kas ülesanne on ka kohas {dest}. Originaali ei muudetud."
     },
     "status": {
       "loading_calendars": "Kalendrite laadimine...",

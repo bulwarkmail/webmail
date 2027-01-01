@@ -5739,11 +5739,11 @@
       "task_move_not_found": "Denne oppgåva finst ikkje lenger på tenaren. Ingenting vart flytt.",
       "task_move_changed_elsewhere": "Denne oppgåva vart nettopp endra ein annan stad, så flyttinga vart avbroten. Ingenting gjekk tapt.",
       "event_move_removed_elsewhere": "Den opphavlege hendinga vart fjerna eller flytta ein annan stad i mellomtida. Hendinga ligg i den nye kalenderen.",
-      "event_move_uncertain": "Kunne ikkje stadfeste om hendinga ligg i den gamle eller den nye kalenderen. Sjekk begge kalendrane.",
-      "event_move_uncertain_named": "Kunne ikkje stadfeste om hendinga ligg i {source} eller {dest}. Sjekk begge kalendrane.",
       "task_move_removed_elsewhere": "Den opphavlege oppgåva vart fjerna eller flytta ein annan stad i mellomtida. Oppgåva ligg i den nye lista.",
-      "task_move_uncertain": "Kunne ikkje stadfeste om oppgåva ligg i den gamle eller den nye lista. Sjekk begge listene.",
-      "task_move_uncertain_named": "Kunne ikkje stadfeste om oppgåva ligg i {source} eller {dest}. Sjekk begge listene."
+      "event_move_both_exist_named": "Hendinga er no i {dest} og framleis i {source}.",
+      "event_move_create_uncertain_named": "Kunne ikkje stadfeste om hendinga òg er i {dest}. Originalen vart ikkje endra.",
+      "task_move_both_exist_named": "Oppgåva er no i {dest} og framleis i {source}.",
+      "task_move_create_uncertain_named": "Kunne ikkje stadfeste om oppgåva òg er i {dest}. Originalen vart ikkje endra."
     },
     "status": {
       "loading_calendars": "Lastar inn kalendrar …",

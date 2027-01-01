@@ -5717,11 +5717,11 @@
       "task_move_not_found": "Questa attività non esiste più sul server. Nulla è stato spostato.",
       "task_move_changed_elsewhere": "Questa attività è stata appena modificata altrove, quindi lo spostamento è stato annullato. Nulla è andato perso.",
       "event_move_removed_elsewhere": "L'evento originale è stato rimosso o spostato altrove nel frattempo. L'evento si trova nel nuovo calendario.",
-      "event_move_uncertain": "Impossibile confermare se l'evento si trova nel vecchio o nel nuovo calendario. Controlla entrambi i calendari.",
-      "event_move_uncertain_named": "Impossibile confermare se l'evento si trova in {source} o in {dest}. Controlla entrambi i calendari.",
       "task_move_removed_elsewhere": "L'attività originale è stata rimossa o spostata altrove nel frattempo. L'attività si trova nel nuovo elenco.",
-      "task_move_uncertain": "Impossibile confermare se l'attività si trova nel vecchio o nel nuovo elenco. Controlla entrambi gli elenchi.",
-      "task_move_uncertain_named": "Impossibile confermare se l'attività si trova in {source} o in {dest}. Controlla entrambi gli elenchi."
+      "event_move_both_exist_named": "L’evento è ora in {dest} ed è ancora in {source}.",
+      "event_move_create_uncertain_named": "Impossibile confermare se l’evento è anche in {dest}. L’originale non è stato toccato.",
+      "task_move_both_exist_named": "L’attività è ora in {dest} ed è ancora in {source}.",
+      "task_move_create_uncertain_named": "Impossibile confermare se l’attività è anche in {dest}. L’originale non è stato toccato."
     },
     "status": {
       "loading_calendars": "Caricamento calendari...",

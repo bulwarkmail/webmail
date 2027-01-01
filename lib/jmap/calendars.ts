@@ -2184,6 +2184,7 @@ export class CalendarSteps {
       uploadBlob: this.c.api.uploadBlob ? (...args: Parameters<IJMAPClient['uploadBlob']>) => this.c.api.uploadBlob(...args) : undefined,
       isOfflineOnly: () => Boolean(this.c.offlineOnly),
       getServerUrl: () => this.c.serverUrl,
+      getUsername: () => this.c.username,
       getAccountId: () => this.c.api.getAccountId(),
     } as unknown as IJMAPClient;
 

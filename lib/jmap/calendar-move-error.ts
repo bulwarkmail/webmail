@@ -18,7 +18,6 @@ export type CalendarMoveErrorCode =
   | 'not_found'
   | 'changed_elsewhere'
   | 'removed_elsewhere'
-  | 'move_uncertain'
   | 'custom_timezone'
   | 'private_in_shared';
 
@@ -71,16 +70,18 @@ function defaultErrorMessage(code: CalendarMoveErrorCode, details: CalendarMoveE
       : 'Could not copy an attachment to the other account';
     case 'verification_failed': return `Moved ${what} did not match the original (${(details.missing ?? []).join(', ') || 'data missing'})`;
     case 'delete_refused': return `Could not remove the original ${what}; the move was cancelled`;
-    case 'both_exist': return `The ${what} was copied to the other ${place}, but the original could not be removed; it now exists in both ${places}`;
-    case 'create_uncertain': return `Could not confirm whether the ${what} arrived in the other ${place}; the original was not touched`;
+    case 'both_exist':
+      return details.sourceCalendarName && details.destCalendarName
+        ? `The ${what} is in "${details.destCalendarName}" now and still in "${details.sourceCalendarName}"`
+        : `The ${what} was copied to the other ${place}, but the original could not be removed; it now exists in both ${places}`;
+    case 'create_uncertain':
+      return details.destCalendarName
+        ? `Could not confirm whether the ${what} is in "${details.destCalendarName}" too; the original was not touched`
+        : `Could not confirm whether the ${what} arrived in the other ${place}; the original was not touched`;
     case 'delete_uncertain': return `The ${what} is in the new ${place}, and may still be in the old one`;
     case 'not_found': return `This ${what} no longer exists on the server`;
     case 'changed_elsewhere': return `This ${what} was just changed elsewhere; the move was cancelled`;
     case 'removed_elsewhere': return `The original ${what} was removed or moved elsewhere meanwhile; the ${what} is in the new ${place}`;
-    case 'move_uncertain':
-      return details.sourceCalendarName && details.destCalendarName
-        ? `Could not confirm whether the ${what} is in "${details.sourceCalendarName}" or "${details.destCalendarName}"; check both ${places}`
-        : `Could not confirm whether the ${what} is in the old or the new ${place}; check both ${places}`;
     case 'custom_timezone': return `${plural} with a custom time zone cannot be moved to another account`;
     case 'private_in_shared': return 'This shared calendar does not allow private events';
   }
@@ -93,7 +94,6 @@ export function isUnclearMoveOutcome(error: unknown): boolean {
     || error.code === 'create_uncertain'
     || error.code === 'delete_uncertain'
     || error.code === 'removed_elsewhere'
-    || error.code === 'move_uncertain'
   );
 }
 

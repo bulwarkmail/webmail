@@ -11,7 +11,6 @@ import { CAL, FakeCalendarJmap } from '@/lib/store/__tests__/helpers/fake-calend
 import { InProcessStore } from '@/lib/store/__tests__/helpers/in-process-store';
 import { JMAP_ACCOUNT } from '@/lib/store/__tests__/helpers/fake-jmap';
 import { moveCalendarObjectAcrossAccounts } from '@/lib/jmap/calendar-move';
-import { notifyOfflineCalendarChanged } from '@/lib/jmap/offline-hooks';
 import { startOfflineMode, wipeEverything } from '../offline-mode';
 import { forgetLegacyMove } from '../migrate-legacy';
 import { useOfflineStore, writeEnabled } from '../state';
@@ -53,6 +52,7 @@ const SESSION = {
 let probeOk = true;
 let apiFails = false;
 let dropCreateResponseOnce = false;
+let dropDestroyResponseOnce = false;
 let primaryServer: FakeCalendarJmap;
 let sharedServer: FakeCalendarJmap;
 let store: InProcessStore;
@@ -78,6 +78,7 @@ beforeEach(async () => {
   probeOk = true;
   apiFails = false;
   dropCreateResponseOnce = false;
+  dropDestroyResponseOnce = false;
   SessionConnection.NETWORK_RETRY_DELAY_MS = 0;
   primaryServer = new FakeCalendarJmap('1.0');
   sharedServer = new FakeCalendarJmap('1.0');
@@ -115,6 +116,10 @@ beforeEach(async () => {
     const result = await transport.request(body.methodCalls);
     if (dropCreateResponseOnce && body.methodCalls.some(([m, a]) => m === 'CalendarEvent/set' && a?.create)) {
       dropCreateResponseOnce = false;
+      throw new TypeError('Failed to fetch');
+    }
+    if (dropDestroyResponseOnce && body.methodCalls.some(([m, a]) => m === 'CalendarEvent/set' && a?.destroy)) {
+      dropDestroyResponseOnce = false;
       throw new TypeError('Failed to fetch');
     }
     return new Response(JSON.stringify(result), { status: 200 });
@@ -171,7 +176,7 @@ describe('cross-account event move with real offline hooks', () => {
     }
   });
 
-  it('syncs the kept offline copy for both accounts even when create response dropped and recovered by uid', async () => {
+  it('syncs the kept offline copy for both accounts on lost create (both_exist) and on lost destroy retry', async () => {
     const client = new JMAPClient(SERVER, 'alice@example.org', 'pw');
     await client.connect();
     useAuthStore.setState({ client: client as never, activeAccountId: 'acc', serverUrl: SERVER });
@@ -181,22 +186,41 @@ describe('cross-account event move with real offline hooks', () => {
       await store.sync('acc');
       const db = store.dbs.get('acc')!;
 
-      // Drop the create response after the shared server already wrote the event:
-      // hooks.record never sees the CalendarEvent/set create response.
+      // 1. Lost create response after the shared server wrote the copy: reports both_exist,
+      // leaves original untouched, and notifies offline store so both copies appear locally.
       dropCreateResponseOnce = true;
-      const moved = await moveCalendarObjectAcrossAccounts(
+      await expect(moveCalendarObjectAcrossAccounts(
         { client, accountId: JMAP_ACCOUNT, id: 'e1' },
         { client, accountId: SHARED_ACCOUNT, calendarId: 'cal-shared' },
-        { kind: 'event', userEmails: ['alice@example.org'], createRecoveryDelaysMs: [0] },
-      );
-      expect(moved.recoveredByUid).toBe(true);
-      // Caller notifies offline store for both accounts on UID recovery (as events.ts does).
-      notifyOfflineCalendarChanged(client, JMAP_ACCOUNT);
-      notifyOfflineCalendarChanged(client, SHARED_ACCOUNT);
+        { kind: 'event', userEmails: ['alice@example.org'], sourceCalendarName: 'Personal', destCalendarName: 'Team', createRecoveryDelaysMs: [0] },
+      )).rejects.toMatchObject({ code: 'both_exist', sourceCalendarName: 'Personal', destCalendarName: 'Team' });
 
       await vi.waitFor(() => {
         const rows = db.all<{ jmap: string; id: string }>('SELECT jmap, id FROM calendar_event WHERE hidden = 0');
-        expect(rows).toEqual([{ jmap: SHARED_ACCOUNT, id: moved.createdId }]);
+        expect(rows.map((r) => r.jmap).sort()).toEqual([JMAP_ACCOUNT, SHARED_ACCOUNT].sort());
+      });
+
+      // 2. Clean task move via client.updateCalendarTask with a lost destroy response:
+      // stepClient provides getUsername(), so offline store syncs both accounts automatically.
+      primaryServer.addEvent({
+        id: 't1',
+        '@type': 'Task',
+        uid: 'uid-task-off',
+        title: 'Offline task move',
+        calendarIds: { cal1: true },
+      });
+      await store.sync('acc');
+      dropDestroyResponseOnce = true;
+      const movedTaskId = await client.updateCalendarTask('t1', { calendarIds: { [`${SHARED_ACCOUNT}:cal-shared`]: true } });
+      expect(movedTaskId).toContain(`${SHARED_ACCOUNT}:`);
+
+      const rawMovedId = movedTaskId.split(':').pop()!;
+      await vi.waitFor(() => {
+        const rows = db.all<{ jmap: string; id: string }>(
+          'SELECT jmap, id FROM calendar_event WHERE hidden = 0 AND id IN (?, ?)',
+          ['t1', rawMovedId],
+        );
+        expect(rows).toEqual([{ jmap: SHARED_ACCOUNT, id: rawMovedId }]);
       });
     } finally {
       stop();

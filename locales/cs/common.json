@@ -5715,11 +5715,11 @@
       "task_move_not_found": "Tento úkol již na serveru neexistuje. Nic nebylo přesunuto.",
       "task_move_changed_elsewhere": "Tento úkol byl právě změněn jinde, proto byl přesun zrušen. Nic se neztratilo.",
       "event_move_removed_elsewhere": "Původní událost byla mezitím jinde odstraněna nebo přesunuta. Událost je v novém kalendáři.",
-      "event_move_uncertain": "Nepodařilo se ověřit, zda je událost ve starém nebo novém kalendáři. Zkontrolujte oba kalendáře.",
-      "event_move_uncertain_named": "Nepodařilo se ověřit, zda je událost v {source} nebo {dest}. Zkontrolujte oba kalendáře.",
       "task_move_removed_elsewhere": "Původní úkol byl mezitím jinde odstraněn nebo přesunut. Úkol je v novém seznamu.",
-      "task_move_uncertain": "Nepodařilo se ověřit, zda je úkol ve starém nebo novém seznamu. Zkontrolujte oba seznamy.",
-      "task_move_uncertain_named": "Nepodařilo se ověřit, zda je úkol v {source} nebo {dest}. Zkontrolujte oba seznamy."
+      "event_move_both_exist_named": "Událost je teď v {dest} a stále v {source}.",
+      "event_move_create_uncertain_named": "Nepodařilo se ověřit, zda je událost i v {dest}. Původní událost zůstala beze změny.",
+      "task_move_both_exist_named": "Úkol je teď v {dest} a stále v {source}.",
+      "task_move_create_uncertain_named": "Nepodařilo se ověřit, zda je úkol i v {dest}. Původní úkol zůstal beze změny."
     },
     "status": {
       "loading_calendars": "Načítání kalendářů...",

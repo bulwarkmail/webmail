@@ -5738,11 +5738,11 @@
       "task_move_not_found": "Denne opgave findes ikke længere på serveren. Intet blev flyttet.",
       "task_move_changed_elsewhere": "Denne opgave blev netop ændret et andet sted, så flytningen blev annulleret. Intet gik tabt.",
       "event_move_removed_elsewhere": "Den oprindelige begivenhed blev i mellemtiden fjernet eller flyttet et andet sted. Begivenheden er i den nye kalender.",
-      "event_move_uncertain": "Kunne ikke bekræfte, om begivenheden er i den gamle eller den nye kalender. Tjek begge kalendere.",
-      "event_move_uncertain_named": "Kunne ikke bekræfte, om begivenheden er i {source} eller {dest}. Tjek begge kalendere.",
       "task_move_removed_elsewhere": "Den oprindelige opgave blev i mellemtiden fjernet eller flyttet et andet sted. Opgaven er i den nye liste.",
-      "task_move_uncertain": "Kunne ikke bekræfte, om opgaven er i den gamle eller den nye liste. Tjek begge lister.",
-      "task_move_uncertain_named": "Kunne ikke bekræfte, om opgaven er i {source} eller {dest}. Tjek begge lister."
+      "event_move_both_exist_named": "Begivenheden er nu i {dest} og stadig i {source}.",
+      "event_move_create_uncertain_named": "Kunne ikke bekræfte, om begivenheden også er i {dest}. Originalen blev ikke ændret.",
+      "task_move_both_exist_named": "Opgaven er nu i {dest} og stadig i {source}.",
+      "task_move_create_uncertain_named": "Kunne ikke bekræfte, om opgaven også er i {dest}. Originalen blev ikke ændret."
     },
     "status": {
       "loading_calendars": "Indlæser kalendere...",

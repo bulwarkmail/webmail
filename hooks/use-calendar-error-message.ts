@@ -40,16 +40,18 @@ export function useCalendarErrorMessage(): (error: unknown, fallback: string) =>
             : t("event_move_attachment_failed_generic");
         case "verification_failed": return t(`${prefix}verification_failed`);
         case "delete_refused": return t(`${prefix}delete_refused`);
-        case "both_exist": return t(`${prefix}both_exist`);
-        case "create_uncertain": return t(`${prefix}create_uncertain`);
+        case "both_exist":
+          return error.sourceCalendarName && error.destCalendarName
+            ? t(`${prefix}both_exist_named`, { source: error.sourceCalendarName, dest: error.destCalendarName })
+            : t(`${prefix}both_exist`);
+        case "create_uncertain":
+          return error.destCalendarName
+            ? t(`${prefix}create_uncertain_named`, { dest: error.destCalendarName })
+            : t(`${prefix}create_uncertain`);
         case "delete_uncertain": return t(`${prefix}delete_uncertain`);
         case "not_found": return t(`${prefix}not_found`);
         case "changed_elsewhere": return t(`${prefix}changed_elsewhere`);
         case "removed_elsewhere": return t(`${prefix}removed_elsewhere`);
-        case "move_uncertain":
-          return error.sourceCalendarName && error.destCalendarName
-            ? t(`${prefix}uncertain_named`, { source: error.sourceCalendarName, dest: error.destCalendarName })
-            : t(`${prefix}uncertain`);
         case "custom_timezone": return t("event_move_custom_timezone");
         case "private_in_shared": return t("event_move_private_in_shared");
       }

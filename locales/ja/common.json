@@ -5715,11 +5715,11 @@
       "task_move_not_found": "このタスクはサーバー上に存在しません。何も移動されませんでした。",
       "task_move_changed_elsewhere": "このタスクは別の場所で変更されたばかりのため、移動をキャンセルしました。データは失われていません。",
       "event_move_removed_elsewhere": "元の予定はその間に別の場所で削除または移動されました。予定は新しいカレンダーにあります。",
-      "event_move_uncertain": "予定が元のカレンダーと新しいカレンダーのどちらにあるか確認できませんでした。両方のカレンダーを確認してください。",
-      "event_move_uncertain_named": "予定が {source} と {dest} のどちらにあるか確認できませんでした。両方のカレンダーを確認してください。",
       "task_move_removed_elsewhere": "元のタスクはその間に別の場所で削除または移動されました。タスクは新しいリストにあります。",
-      "task_move_uncertain": "タスクが元のリストと新しいリストのどちらにあるか確認できませんでした。両方のリストを確認してください。",
-      "task_move_uncertain_named": "タスクが {source} と {dest} のどちらにあるか確認できませんでした。両方のリストを確認してください。"
+      "event_move_both_exist_named": "予定は現在 {dest} にあり、{source} にも残っています。",
+      "event_move_create_uncertain_named": "予定が {dest} にも入ったか確認できませんでした。元の予定は変更されていません。",
+      "task_move_both_exist_named": "タスクは現在 {dest} にあり、{source} にも残っています。",
+      "task_move_create_uncertain_named": "タスクが {dest} にも入ったか確認できませんでした。元のタスクは変更されていません。"
     },
     "status": {
       "loading_calendars": "カレンダーを読み込み中...",
