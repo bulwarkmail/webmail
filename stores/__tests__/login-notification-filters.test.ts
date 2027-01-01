@@ -28,7 +28,7 @@ import { onAccountRemoved, useAccountStore } from '../account-store';
 import { setActiveClientLookup } from '../client-registry';
 import { usePolicyStore } from '../policy-store';
 import { useSettingsStore } from '../settings-store';
-import { alertFilterFor, notificationFilterFor } from '../login-notification-filters';
+import { alertFilterFor, notificationFilterFor, pushFilterFor } from '../login-notification-filters';
 import { NOTIFICATION_FILTERS_KEY, forgetNotificationFilter, useNotificationFilterStore } from '../notification-filter-store';
 
 // Nothing here starts the keeping: the settings sync has, with the settings store.
@@ -232,7 +232,8 @@ describe('the notification filter of each login on a device with several', () =>
     // Any change of the policy has it look again.
     usePolicyStore.setState({ loaded: true });
 
-    expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(false);
+    expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(true);
+    expect(useSettingsStore.getState().notificationMutes).toEqual(A_MUTED);
     expect(notificationFilterFor('a')).toEqual({ inboxOnly: true, mutes: A_MUTED });
     expect(kept()).toEqual({ a: { inboxOnly: true, mutes: A_MUTED } });
   });
@@ -422,7 +423,7 @@ describe('the notification filter of each login on a device with several', () =>
       expect(notificationFilterFor('a')).toEqual({ inboxOnly: false, mutes: A_MUTED });
 
       useSettingsStore.getState().updateSetting('pushNotifyInboxOnly', true);
-      expect(useSettingsStore.getState().notificationMutes).toEqual(NONE);
+      expect(useSettingsStore.getState().notificationMutes).toEqual(A_MUTED);
       expect(kept()).toEqual({ a: { inboxOnly: true, mutes: A_MUTED } });
     });
 
@@ -484,14 +485,52 @@ describe('the notification filter of each login on a device with several', () =>
       expect(kept()).toEqual({ a: { inboxOnly: false, mutes: NONE } });
     });
 
-    it('keeps none of the defaults that take the place of another tab\'s settings', async () => {
+    it('keeps the login\'s remembered filter on screen when another tab\'s settings are cleared on failure, so it can be unmuted', async () => {
       await makeActive(A);
       // The local copy made way for the server's, and its settings are asked for again (stores/auth/start-up.ts).
       localStorage.setItem('settings-sync-owner', 'b');
       apiFetch.mockImplementation(async () => new Response('{}', { status: 500 }));
       await loadSettings(A);
-      expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(false);
+      expect(useSettingsStore.getState().pushNotifyInboxOnly).toBe(true);
+      expect(useSettingsStore.getState().notificationMutes).toEqual(A_MUTED);
       expect(notificationFilterFor('a')).toEqual({ inboxOnly: true, mutes: A_MUTED });
+    });
+
+    it('lets a muted login be unmuted after switching back while /api/settings fails', async () => {
+      await makeActive(A);
+      await makeActive(B);
+      apiFetch.mockImplementation(async () => new Response('{}', { status: 500 }));
+      await makeActive(A);
+
+      expect(useSettingsStore.getState().notificationMutes).toEqual(A_MUTED);
+      expect(alertFilterFor('a').mutes).toEqual(A_MUTED);
+
+      useSettingsStore.getState().updateSetting('notificationMutes', NONE);
+      expect(useSettingsStore.getState().notificationMutes).toEqual(NONE);
+      expect(alertFilterFor('a').mutes).toEqual(NONE);
+      expect(pushFilterFor('a').mutes).toEqual(NONE);
+    });
+
+    it('lets a muted login be unmuted when /api/config fails or sync stops without a load', async () => {
+      await makeActive(A);
+      await makeActive(B);
+      // Switch back to A and fail before loadFromServer runs (as when /api/config rejects).
+      switchTo(A);
+      useSettingsStore.getState().settleWithoutServerLoad('a', 'failed');
+
+      expect(useSettingsStore.getState().notificationMutes).toEqual(A_MUTED);
+      expect(alertFilterFor('a').mutes).toEqual(A_MUTED);
+
+      useSettingsStore.getState().updateSetting('notificationMutes', NONE);
+      expect(alertFilterFor('a').mutes).toEqual(NONE);
+      expect(pushFilterFor('a').mutes).toEqual(NONE);
+
+      // Even if disableSync runs without a following load, an explicit change on screen still updates the filter.
+      useSettingsStore.getState().updateSetting('notificationMutes', A_MUTED);
+      useSettingsStore.getState().disableSync();
+      useSettingsStore.getState().updateSetting('notificationMutes', NONE);
+      expect(alertFilterFor('a').mutes).toEqual(NONE);
+      expect(pushFilterFor('a').mutes).toEqual(NONE);
     });
   });
 
