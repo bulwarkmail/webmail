@@ -998,13 +998,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           // labels and every message belongs to several; emptying destroys or
           // moves every message in the folder rather than stripping one label.
           const hasAllMail = mailboxes.some(mb => mb.role === 'all' && (accountId ? mb.accountId === accountId : !mb.isShared));
-          if (trashMailbox) {
-            if (hasAllMail) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, { keepOtherFolders: false });
-            else await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
-          } else {
-            if (hasAllMail) await actionClient.emptyMailbox(jmapMailboxId, accountId, { keepOtherFolders: false });
-            else await actionClient.emptyMailbox(jmapMailboxId, accountId);
-          }
+          const labels = hasAllMail ? [{ keepOtherFolders: false }] : [];
+          if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...labels);
+          else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...labels);
         } catch (error) {
           if (error instanceof IncompleteDeleteError && mailbox) {
             const empty = { client, actionClient, mailboxId, mailbox, accountId, browsed, isCurrentView, ownsCounters };
