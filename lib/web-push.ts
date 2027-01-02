@@ -2227,6 +2227,9 @@ export interface ResyncWebPushParams {
  * its key as they were. Returns true when a re-sync actually ran.
  */
 export function resyncWebPush(params: ResyncWebPushParams): Promise<boolean> {
+  // The copy on this device stands in at the start and has no server to ask. The
+  // real client comes right after, and must not find a failed try to wait out.
+  if (params.client.isOfflineOnly?.()) return Promise.resolve(false);
   let jmapAccountId: string;
   try {
     jmapAccountId = params.client.getAccountId();
