@@ -109,7 +109,7 @@ const offlineMode = () => import('./offline-mode');
 import { clearEvicted, forgetStoreOwners, isEvicted, readEnabled, readEvicted, readEvictedOwners, serverKey, useOfflineStore } from './state';
 import { runWipeCleaners, WipeIncompleteError } from './wipe-registry';
 import { KEYS_BY_LOGIN, forgetLoginLeftovers } from '@/lib/login-leftovers';
-import { forgetOwnTags } from '@/lib/own-tags-storage';
+import { LIST_USERS_KEY, forgetOwnTags } from '@/lib/own-tags-storage';
 import { forgetLocalImportOf } from '@/lib/desktop/local-import';
 import { removeKeys } from '@/lib/browser-storage';
 import { forgetSlotSignIn, SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
@@ -156,9 +156,9 @@ const KNOWN_PLUGIN_DATABASES = ['smime-plugin-store', 'bulwark-openpgp', 'smime-
  * with settings sync off it's the user's own work and only here, which is why a sign-out
  * leaves it, but a template can hold anything, and a device told to remove everything keeps
  * no text. The question before a wipe from settings names it. `webmail_usernames`: the
- * login form's suggestions.
+ * login form's suggestions. LIST_USERS_KEY: for whom this browser's tags stay.
  */
-const KEPT_BY_SIGN_OUT = ['webmail_usernames', 'template-storage'];
+const KEPT_BY_SIGN_OUT = ['webmail_usernames', 'template-storage', LIST_USERS_KEY];
 
 /**
  * What every account shared and can't be told apart by account. Not where each signed in last: the

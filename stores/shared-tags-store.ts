@@ -537,6 +537,8 @@ async function sendOwn(key: string, client: SharedTagsClient, accountId: string)
       if (request && isRefused) noteRefused(key, request);
       if (isTooLarge) {
         offers.set(key, { print: printOf(entry), step: (offers.get(key)?.step ?? 0) + 1 });
+        // How full the mailbox is now: room is made once it holds less than this.
+        lastRead.delete(key);
         continue;
       }
       lastRead.delete(key);

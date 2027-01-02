@@ -140,6 +140,8 @@ describe('the device wipe\'s list and the sign-out\'s', () => {
     // tab saves again would be given to the next person (stores/plugin-store.ts).
     // A key added to the wipe's list for a user's data belongs on the sign-out's list too
     // (lib/sign-out-cleanup.ts). Only a deliberate decision adds one here.
-    expect(Object.keys(localStorage).sort()).toEqual(['plugin-settings-per-account', 'template-storage', 'webmail_usernames']);
+    // account-tags-list-users names the accounts this browser's tags stay for: without it the
+    // tags of an account that has no copy on its server would go.
+    expect(Object.keys(localStorage).sort()).toEqual(['account-tags-list-users', 'plugin-settings-per-account', 'template-storage', 'webmail_usernames']);
   });
 });
