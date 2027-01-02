@@ -1,5 +1,6 @@
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { readText, writeText } from '@/lib/browser-storage';
 import { replaceWindowLocation } from '@/lib/browser-navigation';
 import { isStoreInTheWay } from '@/lib/offline/state';
 import { flushComposers } from '@/lib/compose-flush-registry';
@@ -73,6 +74,13 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
 /** The accounts whose outdated sign-in was dealt with, by id and sign-in: every refused request asks again. */
 const outdated = new Set<string>();
 
+/** In this tab's sessionStorage: the sign-ins whose refused slot the page started again for. Where that is refused, it does so each time. */
+const STARTED_AGAIN_PREFIX = 'bulwark:started-again:';
+const startedAgainFor = (key: string) => readText(STARTED_AGAIN_PREFIX + key, 'session') !== null;
+const noteStartedAgain = (key: string) => writeText(STARTED_AGAIN_PREFIX + key, '1', 'session');
+/** Those this page said so about. Not in `outdated`: a sign-out that follows still leaves. */
+const saidRefusedAgain = new Set<string>();
+
 function sayPageRefused(account: AccountEntry): void {
   const detail: LoginRefusedDetail = { account: account.email || account.username, ended: true, draftsUnsaved: false };
   window.dispatchEvent(new CustomEvent(LOGIN_REFUSED_EVENT, { detail }));
@@ -82,14 +90,20 @@ function sayPageRefused(account: AccountEntry): void {
  * The page runs on a sign-in of the account that another tab replaced. When
  * it is the one on screen, its open messages are saved and the page starts
  * again from the stored list. It stays open, and says so, when that would
- * lose a message or the sign-in of an account that doesn't outlive a reload.
+ * lose a message or the sign-in of an account that doesn't outlive a reload,
+ * and when the server refuses its slot (`slotRefused`) again after a start for that.
  */
-export async function startPageAgain(get: AuthGet, account: AccountEntry): Promise<void> {
+export async function startPageAgain(get: AuthGet, account: AccountEntry, { slotRefused = false } = {}): Promise<void> {
   clearRefreshTimer(account.id);
   const key = `${account.id}|${account.signedInAt ?? ''}`;
   if (outdated.has(key)) {
     // Held open by a message or another account, and by now without a password the server takes.
     if (clients.get(account.id)?.isPasswordRefused?.()) sayPageRefused(account);
+    return;
+  }
+  if (slotRefused && startedAgainFor(key)) {
+    if (!saidRefusedAgain.has(key)) notifySignInAgain();
+    saidRefusedAgain.add(key);
     return;
   }
   outdated.add(key);
@@ -104,6 +118,7 @@ export async function startPageAgain(get: AuthGet, account: AccountEntry): Promi
   }
   // Nothing of it writes this page's list any more.
   clients.get(account.id)?.disconnect();
+  if (slotRefused) noteStartedAgain(key);
   replaceWindowLocation(window.location.pathname + window.location.search);
 }
 
