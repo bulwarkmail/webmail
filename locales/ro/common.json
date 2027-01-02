@@ -2404,12 +2404,10 @@
         "warning": "E-mailurile vor fi șterse definitiv și nu pot fi recuperate. Această acțiune este ireversibilă."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "La golirea unui dosar",
+        "description": "Ce se întâmplă când goliți un dosar. Coșul de gunoi și spamul sunt șterse întotdeauna definitiv.",
+        "default": "La fel ca acțiunea Ștergere",
+        "warning": "E-mailurile din dosarul golit vor fi șterse definitiv și nu pot fi recuperate. Această acțiune este ireversibilă."
       },
       "message_spacing": {
         "label": "Spațierea mesajului",

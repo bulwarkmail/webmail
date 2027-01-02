@@ -2399,12 +2399,10 @@
         "warning": "메일이 영구적으로 삭제되며 복구할 수 없어요. 주의해서 사용해 주세요."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "폴더를 비울 때",
+        "description": "폴더를 비울 때의 동작을 선택해 주세요. 휴지통과 스팸은 항상 영구 삭제돼요.",
+        "default": "삭제 동작과 동일",
+        "warning": "비운 폴더의 메일이 영구적으로 삭제되며 복구할 수 없어요. 주의해서 사용해 주세요."
       },
       "message_spacing": {
         "label": "메시지 여백",

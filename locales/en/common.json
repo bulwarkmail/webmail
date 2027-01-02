@@ -2397,11 +2397,9 @@
       },
       "empty_folder_action": {
         "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted permanently.",
         "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "warning": "Emails in the emptied folder will be permanently deleted and cannot be recovered. This action is irreversible."
       },
       "message_spacing": {
         "label": "Message spacing",

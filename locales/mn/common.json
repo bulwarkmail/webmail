@@ -2399,12 +2399,10 @@
         "warning": "И-мэйл бүрмөсөн устах ба сэргээх боломжгүй. Энэ үйлдэл нь эргэлт буцалтгүй."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Хавтас хоослох үед",
+        "description": "Хавтас хоослоход юу болдог вэ. Хогийн сав болон спам үргэлж бүрмөсөн устдаг.",
+        "default": "Устгах үйлдэлтэй ижил",
+        "warning": "Хоосолсон хавтасны и-мэйл бүрмөсөн устах ба сэргээх боломжгүй. Энэ үйлдэл нь эргэлт буцалтгүй."
       },
       "message_spacing": {
         "label": "Мессеж хоорондын зай",

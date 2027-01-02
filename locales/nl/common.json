@@ -2401,12 +2401,10 @@
         "warning": "E-mails worden permanent verwijderd en kunnen niet worden hersteld. Deze actie is onomkeerbaar."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Bij het leegmaken van een map",
+        "description": "Wat er gebeurt wanneer je een map leegmaakt. Prullenbak en spam worden altijd permanent verwijderd.",
+        "default": "Zelfde als verwijderactie",
+        "warning": "E-mails in de leeggemaakte map worden permanent verwijderd en kunnen niet worden hersteld. Deze actie is onomkeerbaar."
       },
       "message_spacing": {
         "label": "Berichtmarge",

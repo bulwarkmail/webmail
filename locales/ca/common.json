@@ -2404,12 +2404,10 @@
         "warning": "Els correus se suprimiran definitivament i no es podran recuperar. Aquesta acció és irreversible."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "En buidar una carpeta",
+        "description": "Què passa quan buideu una carpeta. La paperera i el correu brossa sempre se suprimeixen definitivament.",
+        "default": "Igual que l'acció de supressió",
+        "warning": "Els correus de la carpeta buidada se suprimiran definitivament i no es podran recuperar. Aquesta acció és irreversible."
       },
       "message_spacing": {
         "label": "Espaiat del missatge",

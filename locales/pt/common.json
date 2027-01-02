@@ -2404,12 +2404,10 @@
         "warning": "Os e-mails serão excluídos permanentemente e não poderão ser recuperados. Esta ação é irreversível."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Ao esvaziar uma pasta",
+        "description": "O que acontece quando você esvazia uma pasta. A Lixeira e o spam são sempre excluídos permanentemente.",
+        "default": "Mesma que a ação de exclusão",
+        "warning": "Os e-mails da pasta esvaziada serão excluídos permanentemente e não poderão ser recuperados. Esta ação é irreversível."
       },
       "message_spacing": {
         "label": "Espaçamento da mensagem",

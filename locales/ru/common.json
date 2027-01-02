@@ -2404,12 +2404,10 @@
         "warning": "Письма будут удалены навсегда и не могут быть восстановлены. Это действие необратимо."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "При очистке папки",
+        "description": "Что происходит при очистке папки. Корзина и спам всегда удаляются навсегда.",
+        "default": "Как действие при удалении",
+        "warning": "Письма в очищенной папке будут удалены навсегда и не могут быть восстановлены. Это действие необратимо."
       },
       "message_spacing": {
         "label": "Отступы сообщения",

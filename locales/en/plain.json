@@ -263,7 +263,7 @@
       },
       "empty_folder_action": {
         "description": "What happens when you empty a folder. Trash and Spam are always gone for good.",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "warning": "Messages in an emptied folder are gone for good. You can't get them back."
       },
       "message_spacing": {
         "description": "The space around the text of an open message"

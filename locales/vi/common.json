@@ -2406,12 +2406,10 @@
         "warning": "Thư sẽ bị xóa vĩnh viễn và không thể khôi phục. Thao tác này không thể hoàn tác."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Khi làm trống thư mục",
+        "description": "Điều gì xảy ra khi bạn làm trống thư mục. Thùng rác và Thư rác luôn bị xóa vĩnh viễn.",
+        "default": "Giống thao tác xóa",
+        "warning": "Thư trong thư mục đã làm trống sẽ bị xóa vĩnh viễn và không thể khôi phục. Thao tác này không thể hoàn tác."
       },
       "message_spacing": {
         "label": "Khoảng cách quanh thư",

@@ -2403,12 +2403,10 @@
         "warning": "Електронні листи буде видалено назавжди, і їх неможливо буде відновити. Ця дія незворотна."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Під час очищення папки",
+        "description": "Що відбувається, коли ви очищаєте папку. Кошик і спам завжди видаляються назавжди.",
+        "default": "Так само, як дія видалення",
+        "warning": "Електронні листи в очищеній папці буде видалено назавжди, і їх неможливо буде відновити. Ця дія незворотна."
       },
       "message_spacing": {
         "label": "Відступи повідомлення",

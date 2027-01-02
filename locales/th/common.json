@@ -6039,12 +6039,10 @@
         "warning": "อีเมลจะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้ การดำเนินการนี้ไม่สามารถยกเลิกได้"
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "เมื่อล้างโฟลเดอร์",
+        "description": "สิ่งที่เกิดขึ้นเมื่อคุณล้างโฟลเดอร์ ถังขยะและสแปมจะถูกลบอย่างถาวรเสมอ",
+        "default": "เหมือนกับการดำเนินการเมื่อลบ",
+        "warning": "อีเมลในโฟลเดอร์ที่ล้างจะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้ การดำเนินการนี้ไม่สามารถยกเลิกได้"
       },
       "message_spacing": {
         "label": "ระยะห่างของข้อความ",

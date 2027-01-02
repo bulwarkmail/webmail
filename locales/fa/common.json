@@ -2398,12 +2398,10 @@
         "warning": "غیرقابل بازگشت"
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "هنگام خالی کردن پوشه",
+        "description": "نتیجه خالی کردن یک پوشه. زباله‌دان و هرزنامه همیشه به‌طور دائمی حذف می‌شوند.",
+        "default": "مانند عملیات حذف",
+        "warning": "ایمیل‌های پوشه خالی‌شده به‌طور دائمی حذف می‌شوند و غیرقابل بازگشت هستند."
       },
       "message_spacing": {
         "label": "فاصله‌گذاری پیام",

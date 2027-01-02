@@ -2401,12 +2401,10 @@
         "warning": "メールは完全に削除され、復元できません。この操作は元に戻せません。"
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "フォルダーを空にするとき",
+        "description": "フォルダーを空にしたときの動作。ゴミ箱と迷惑メールは常に完全に削除されます。",
+        "default": "削除動作と同じ",
+        "warning": "空にしたフォルダー内のメールは完全に削除され、復元できません。この操作は元に戻せません。"
       },
       "message_spacing": {
         "label": "メッセージの余白",

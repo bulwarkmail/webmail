@@ -2403,12 +2403,10 @@
         "warning": "郵件將永久刪除且無法復原。此動作無法復原。"
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "清空資料夾時",
+        "description": "清空資料夾後的行為。垃圾桶與垃圾郵件一律永久刪除。",
+        "default": "與刪除動作相同",
+        "warning": "清空資料夾中的郵件將永久刪除且無法復原。此動作無法復原。"
       },
       "message_spacing": {
         "label": "郵件內距",

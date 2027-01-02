@@ -2400,12 +2400,10 @@
         "warning": "Az e-mailek véglegesen törlődnek és nem állíthatók vissza. Ez a művelet visszafordíthatatlan."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Mappa ürítésekor",
+        "description": "Mi történjen a mappa ürítésekor. A Kuka és a Spam mindig véglegesen törlődik.",
+        "default": "Megegyezik a törlés művelettel",
+        "warning": "Az ürített mappában lévő e-mailek véglegesen törlődnek és nem állíthatók vissza. Ez a művelet visszafordíthatatlan."
       },
       "message_spacing": {
         "label": "Üzenet térköze",

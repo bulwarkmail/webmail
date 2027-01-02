@@ -2409,12 +2409,10 @@
         "warning": "E-postmeddelanden tas bort permanent och kan inte återställas. Den här åtgärden går inte att ångra."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Vid tömning av mapp",
+        "description": "Vad som händer när du tömmer en mapp. Papperskorgen och skräpposten tas alltid bort permanent.",
+        "default": "Samma som åtgärd vid borttagning",
+        "warning": "E-postmeddelanden i den tömda mappen tas bort permanent och kan inte återställas. Den här åtgärden går inte att ångra."
       },
       "message_spacing": {
         "label": "Meddelandeavstånd",

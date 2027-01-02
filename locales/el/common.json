@@ -2406,12 +2406,10 @@
         "warning": "Τα μηνύματα ηλεκτρονικού ταχυδρομείου θα διαγραφούν οριστικά και δεν μπορούν να ανακτηθούν. Αυτή η ενέργεια είναι μη αναστρέψιμη."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Κατά το άδειασμα φακέλου",
+        "description": "Τι συμβαίνει όταν αδειάζετε έναν φάκελο. Ο Κάδος απορριμμάτων και τα Ανεπιθύμητα διαγράφονται πάντα οριστικά.",
+        "default": "Ίδιο με την ενέργεια διαγραφής",
+        "warning": "Τα μηνύματα ηλεκτρονικού ταχυδρομείου στον φάκελο που αδειάσατε θα διαγραφούν οριστικά και δεν μπορούν να ανακτηθούν. Αυτή η ενέργεια είναι μη αναστρέψιμη."
       },
       "message_spacing": {
         "label": "Διάστιχο μηνυμάτων",

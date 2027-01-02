@@ -2408,12 +2408,10 @@
         "warning": "Sporočila bodo trajno izbrisana in jih ne bo mogoče obnoviti. Tega dejanja ni mogoče razveljaviti."
       },
       "empty_folder_action": {
-        "label": "When emptying a folder",
-        "description": "What happens when you empty a folder. Trash and Spam are always deleted for good.",
-        "default": "Same as delete action",
-        "trash": "Move to Trash",
-        "permanent": "Delete for good",
-        "warning": "Emptying a folder deletes its messages for good. You can't get them back."
+        "label": "Pri praznjenju mape",
+        "description": "Kaj se zgodi, ko izpraznite mapo. Koš in Neželeno sta vedno trajno izbrisana.",
+        "default": "Enako kot dejanje brisanja",
+        "warning": "Sporočila v izpraznjeni mapi bodo trajno izbrisana in jih ne bo mogoče obnoviti. Tega dejanja ni mogoče razveljaviti."
       },
       "message_spacing": {
         "label": "Razmik sporočila",
