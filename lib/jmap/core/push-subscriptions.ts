@@ -77,12 +77,14 @@ export async function createPushSubscription(t: JmapTransport, params: {
   types: string[];
   expires?: string;
   emailPush?: Record<string, EmailPushConfig>;
+  keys?: { p256dh: string; auth: string };
 }): Promise<string> {
   const created: Record<string, unknown> = {
     deviceClientId: params.deviceClientId,
     url: params.url,
     types: params.types,
   };
+  if (params.keys) created.keys = { p256dh: params.keys.p256dh, auth: params.keys.auth };
   if (params.expires) created.expires = params.expires;
   const withEmailPush = !!params.emailPush && t.hasCapability(EMAIL_PUSH_CAPABILITY);
   if (withEmailPush) created.emailPush = params.emailPush;
