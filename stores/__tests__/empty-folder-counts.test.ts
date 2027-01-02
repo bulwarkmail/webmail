@@ -146,7 +146,7 @@ describe('emptyMailbox store list and folder counts', () => {
     expect(byId.inbox).toMatchObject({ totalEmails: 5, unreadEmails: 2 });
   });
 
-  it('passes keepOtherFolders: false when the owning account has an All Mail folder (role all)', async () => {
+  it('passes the All Mail folder id when the owning account has role all', async () => {
     const client = {
       getAccountId: () => 'acc',
       emptyMailbox: vi.fn().mockResolvedValue(2),
@@ -175,9 +175,42 @@ describe('emptyMailbox store list and folder counts', () => {
     } as never);
 
     await useEmailStore.getState().emptyMailbox(client, 'l_Label_1');
-    expect(client.moveMailboxContents).toHaveBeenCalledWith('l_Label_1', 'l_TRASH', undefined, false, { keepOtherFolders: false });
+    expect(client.moveMailboxContents).toHaveBeenCalledWith('l_Label_1', 'l_TRASH', undefined, false, 'all');
 
     await useEmailStore.getState().emptyMailbox(client, 'l_TRASH');
-    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, { keepOtherFolders: false });
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, 'all');
+  });
+
+  it('passes the All Mail folder id from emptyUnifiedMailbox for All Trash and All Spam', async () => {
+    const client = {
+      getAccountId: () => 'acc',
+      emptyMailbox: vi.fn().mockResolvedValue(1),
+    } as unknown as IJMAPClient;
+
+    useAuthStore.setState({
+      client,
+      activeAccountId: 'login-a',
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined),
+    } as never);
+    const mailboxes = [
+      box('all', 'All Mail', 10, 0, 'all'),
+      box('l_TRASH', 'Trash', 1, 0, 'trash'),
+      box('l_SPAM', 'Spam', 1, 0, 'junk'),
+    ];
+    useEmailStore.setState({ mailboxes, emails: [] } as never);
+    const accounts = [{
+      accountId: 'login-a',
+      accountLabel: 'Gmail',
+      client,
+      mailboxes,
+      clientAccountId: 'login-a',
+      jmapAccountId: 'acc',
+    }];
+
+    await useEmailStore.getState().emptyUnifiedMailbox(accounts as never, 'trash');
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, 'all');
+
+    await useEmailStore.getState().emptyUnifiedMailbox(accounts as never, 'junk');
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_SPAM', undefined, 'all');
   });
 });

@@ -44101,15 +44101,11 @@ exports[`JMAPClient requests, server mode notset > emptyMailbox 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "destroy": [
+              "q1",
+              "q2",
+            ],
             "ifInState": "Email-state-1",
-            "update": {
-              "q1": {
-                "mailboxIds/mb-trash": null,
-              },
-              "q2": {
-                "mailboxIds/mb-trash": null,
-              },
-            },
           },
           "0",
         ],
@@ -50138,10 +50134,16 @@ exports[`JMAPClient requests, server mode notset > moveMailboxContents 1`] = `
             "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
               "q2": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
             },
           },
@@ -55113,15 +55115,11 @@ exports[`JMAPClient requests, server mode notsetnodesc > emptyMailbox 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "destroy": [
+              "q1",
+              "q2",
+            ],
             "ifInState": "Email-state-1",
-            "update": {
-              "q1": {
-                "mailboxIds/mb-trash": null,
-              },
-              "q2": {
-                "mailboxIds/mb-trash": null,
-              },
-            },
           },
           "0",
         ],
@@ -61150,10 +61148,16 @@ exports[`JMAPClient requests, server mode notsetnodesc > moveMailboxContents 1`]
             "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
               "q2": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
             },
           },
@@ -66430,15 +66434,11 @@ exports[`JMAPClient requests, server mode ok > emptyMailbox 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "destroy": [
+              "q1",
+              "q2",
+            ],
             "ifInState": "Email-state-1",
-            "update": {
-              "q1": {
-                "mailboxIds/mb-trash": null,
-              },
-              "q2": {
-                "mailboxIds/mb-trash": null,
-              },
-            },
           },
           "0",
         ],
@@ -72418,10 +72418,16 @@ exports[`JMAPClient requests, server mode ok > moveMailboxContents 1`] = `
             "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
               "q2": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
             },
           },
@@ -77628,15 +77634,11 @@ exports[`JMAPClient requests, server mode seterror > emptyMailbox 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "destroy": [
+              "q1",
+              "q2",
+            ],
             "ifInState": "Email-state-1",
-            "update": {
-              "q1": {
-                "mailboxIds/mb-trash": null,
-              },
-              "q2": {
-                "mailboxIds/mb-trash": null,
-              },
-            },
           },
           "0",
         ],
@@ -83649,10 +83651,16 @@ exports[`JMAPClient requests, server mode seterror > moveMailboxContents 1`] = `
             "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
               "q2": {
-                "mailboxIds/mb-1": null,
+                "keywords/$seen": true,
+                "mailboxIds": {
+                  "mb-2": true,
+                },
               },
             },
           },

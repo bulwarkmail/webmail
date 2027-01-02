@@ -11,12 +11,12 @@ import type { Email, Mailbox } from '@/lib/jmap/types';
 // folder was destroyed, also from the Inbox.
 
 const A = { trash: ['a-trash'], junk: ['a-junk'] };
-const GMAIL = { trash: ['l_TRASH'], junk: ['l_SPAM'], hasAllMail: true };
+const GMAIL = { trash: ['l_TRASH'], junk: ['l_SPAM'], all: ['all'] };
 const trashOff = { deleteAction: 'trash', permanentlyDeleteJunk: false };
 const trashOn = { deleteAction: 'trash', permanentlyDeleteJunk: true };
 const permanent = { deleteAction: 'permanent', permanentlyDeleteJunk: false };
 
-const TABLE: Array<[string, string[], typeof A & { hasAllMail?: boolean }, typeof trashOff, boolean]> = [
+const TABLE: Array<[string, string[], typeof A & { all?: readonly string[] }, typeof trashOff, boolean]> = [
   ['only in Trash', ['a-trash'], A, trashOff, true],
   ['in Trash and the Inbox', ['a-trash', 'a-inbox'], A, trashOff, false],
   ['in Trash, Sent and the Inbox', ['a-trash', 'a-sent', 'a-inbox'], A, trashOff, false],
@@ -34,10 +34,13 @@ const TABLE: Array<[string, string[], typeof A & { hasAllMail?: boolean }, typeo
   // "Delete permanently" is the user's choice for every message.
   ['anywhere, with "Delete permanently"', ['a-inbox'], A, permanent, true],
   ['in Trash and the Inbox, with "Delete permanently"', ['a-trash', 'a-inbox'], A, permanent, true],
-  // On an account with an All Mail folder (role `all`), folders are labels:
-  // a Trash or Junk message carrying `all` and labels behaves like a single-folder message.
+  // Only when the message itself is in the All Mail folder (role `all`):
+  // a Trash or Junk message carrying `all` behaves like a single-folder message,
+  // while one in Trash + Work that is not in `all` is NOT destroyed.
   ['All Mail account: in Trash with all and category label', ['all', 'l_TRASH', 'l_CATEGORY_PROMOTIONS'], GMAIL, trashOff, true],
+  ['All Mail account: in Trash and Work but not in all', ['l_TRASH', 'work'], GMAIL, trashOff, false],
   ['All Mail account: in Spam with all and user label, spam deleted for good', ['all', 'l_SPAM', 'l_Label_1'], GMAIL, trashOn, true],
+  ['All Mail account: in Spam and Work but not in all, spam deleted for good', ['l_SPAM', 'work'], GMAIL, trashOn, false],
   ['All Mail account: in Spam with all and user label, spam kept', ['all', 'l_SPAM', 'l_Label_1'], GMAIL, trashOff, false],
   ['All Mail account: in Inbox with all and category label', ['all', 'l_INBOX', 'l_CATEGORY_PROMOTIONS'], GMAIL, trashOff, false],
 ];
@@ -84,10 +87,16 @@ describe('All Mail accounts (role all) never leave Trash or Spam back to All Mai
     receivedAt: '2026-10-01T00:00:00Z', from: [{ email: 'a@example.org' }], size: 10, hasAttachment: false,
   } as Email;
 
-  it('folderToLeave returns undefined and stillDestroysWhereAsked accepts a Gmail Trash message', () => {
+  it('folderToLeave and stillDestroysWhereAsked check whether the message itself is in All Mail', () => {
     useSettingsStore.setState({ deleteAction: 'trash', permanentlyDeleteJunk: false } as never);
     expect(folderToLeave(trashMail, GMAIL_FOLDERS, { selectedMailbox: 'l_TRASH', unifiedRole: null }, () => false)).toBeUndefined();
     expect(stillDestroysWhereAsked(trashMail, { all: 'all', l_TRASH: 'trash', l_CATEGORY_PROMOTIONS: null }, undefined)).toBe(true);
+
+    // On an account that has an All Mail folder, a message in Trash + Work that
+    // is NOT in All Mail still leaves Trash instead of being destroyed.
+    const notInAll: Email = { ...trashMail, id: 'm_2', mailboxIds: { l_TRASH: true, work: true } };
+    expect(folderToLeave(notInAll, [...GMAIL_FOLDERS, gmailBox('work', 'Work')], { selectedMailbox: 'l_TRASH', unifiedRole: null }, () => false)?.id).toBe('l_TRASH');
+    expect(stillDestroysWhereAsked(notInAll, { l_TRASH: 'trash', work: null }, undefined)).toBe(false);
   });
 
   it('deleting a single message in Gmail Trash calls deleteEmail instead of removing l_TRASH', async () => {

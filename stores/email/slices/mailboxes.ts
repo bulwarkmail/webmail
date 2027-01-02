@@ -16,7 +16,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
-import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
+import { allMailFolderId, emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { invalidateUnifiedMailboxes, seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
@@ -994,13 +994,13 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
               }
             }
           }
-          // On an account with an All Mail folder (role `all`), folders are
-          // labels and every message belongs to several; emptying destroys or
-          // moves every message in the folder rather than stripping one label.
-          const hasAllMail = mailboxes.some(mb => mb.role === 'all' && (accountId ? mb.accountId === accountId : !mb.isShared));
-          const labels = hasAllMail ? [{ keepOtherFolders: false }] : [];
-          if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...labels);
-          else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...labels);
+          // Pass the account's All Mail folder id (role `all`), if it has one:
+          // messages in it live in a label-based mailbox and are destroyed or
+          // moved as one instead of only having the emptied label stripped.
+          const allMail = allMailFolderId(mailboxes, accountId);
+          const allArgs = allMail ? [allMail] : [];
+          if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...allArgs);
+          else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...allArgs);
         } catch (error) {
           if (error instanceof IncompleteDeleteError && mailbox) {
             const empty = { client, actionClient, mailboxId, mailbox, accountId, browsed, isCurrentView, ownsCounters };

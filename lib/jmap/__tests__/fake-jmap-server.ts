@@ -251,7 +251,15 @@ export function installFakeServer(fixture: { futureRelease?: boolean; fileId?: s
           const resolvedIds = idRef && methodResponses.find(([, , id]) => id === idRef.resultOf)?.[1].ids;
           const ref = args['#destroy'] as { resultOf: string } | undefined;
           const destroy = ref && methodResponses.find(([, , id]) => id === ref.resultOf)?.[1].ids;
-          return okAnswer(method, destroy ? { ...args, destroy } : resolvedIds ? { ...args, ids: resolvedIds } : args, served);
+          const answer = okAnswer(method, destroy ? { ...args, destroy } : resolvedIds ? { ...args, ids: resolvedIds } : args, served);
+          if (idRef && method === 'Email/get' && Array.isArray(answer.list)) {
+            const queryCall = body.methodCalls.find(([, , cid]) => cid === idRef.resultOf);
+            const inMailbox = (queryCall?.[1]?.filter as { inMailbox?: string } | undefined)?.inMailbox;
+            if (inMailbox) {
+              answer.list = (answer.list as Array<Record<string, unknown>>).map((item) => ({ ...item, mailboxIds: { [inMailbox]: true } }));
+            }
+          }
+          return answer;
         };
         const refused = method === 'Core/echo' ? null : refusedAnswer(server.mode, index, method, args, ok);
         if (refused) methodResponses.push([...refused, callId]);

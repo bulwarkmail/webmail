@@ -15,6 +15,7 @@ import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey, withOwnSource } from "@/stores/email/routing";
+import { jmapIdOf } from "@/lib/unified-mailbox";
 import { withFolders } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 
@@ -64,14 +65,20 @@ export function findTrashMailbox(
   });
 }
 
+/** The server id of the account's All Mail folder (role `all`), if it has one. */
+export function allMailFolderId(mailboxes: readonly Mailbox[], accountId?: string): string | undefined {
+  const folder = mailboxes.find((mb) => mb.role === 'all' && (accountId ? mb.accountId === accountId : !mb.isShared));
+  return folder ? jmapIdOf(folder) : undefined;
+}
+
 /** The folders a delete destroys in, of one account: by role, never by name. */
 export interface DestroyingFolders {
   /** The ids (and server ids) of the account's folders with the Trash role. */
   trash: readonly string[];
   /** The ids (and server ids) of the account's folders with the Junk role. */
   junk: readonly string[];
-  /** Whether the account has an All Mail folder (role `all`), where folders are labels. */
-  hasAllMail?: boolean;
+  /** The ids (and server ids) of the account's folders with the All Mail role (`all`). */
+  all?: readonly string[];
 }
 
 /**
@@ -84,11 +91,10 @@ export interface DestroyingFolders {
  * Trash, or its Junk with "Permanently delete spam" on. A message that is
  * also in another folder (a copy made with "Copy to folder", or left by an
  * IMAP client's COPY without expunge) is never destroyed, nor one with no
- * folders. On an account with an All Mail folder (role `all`), folders are
- * labels and every message carries `all` (and often category or user labels),
- * so a message in Trash (or Junk with "Permanently delete spam" on) is treated
- * as if it were only in that folder. A folder named like a trash but without
- * the role is no Trash: a name is not a role.
+ * folders. When the message itself is in an All Mail folder (role `all`, where
+ * folders are labels), being in Trash (or Junk with "Permanently delete spam"
+ * on) counts as being only in that folder. A folder named like a trash but
+ * without the role is no Trash: a name is not a role.
  */
 export function destroysOnDelete(
   folderIds: readonly string[],
@@ -98,7 +104,8 @@ export function destroysOnDelete(
   if (settings.deleteAction === 'permanent') return true;
   if (folderIds.length === 0) return false;
   const destroying = new Set([...account.trash, ...(settings.permanentlyDeleteJunk ? account.junk : [])]);
-  return account.hasAllMail
+  const inAllMail = !!account.all?.length && folderIds.some((id) => account.all!.includes(id));
+  return inAllMail
     ? folderIds.some((id) => destroying.has(id))
     : folderIds.every((id) => destroying.has(id));
 }
@@ -119,7 +126,7 @@ export function destroyingFoldersOf(get: StoreGet, email: Email, client: IJMAPCl
 export function destroyingFoldersIn(mailboxes: readonly Mailbox[], accountId: string | undefined): DestroyingFolders {
   const own = mailboxes.filter((mb) => (accountId ? mb.accountId === accountId : !mb.isShared));
   const ids = (role: string) => own.filter((mb) => mb.role === role).flatMap((mb) => [mb.id, ...(mb.originalId ? [mb.originalId] : [])]);
-  return { trash: ids('trash'), junk: ids('junk'), hasAllMail: own.some((mb) => mb.role === 'all') };
+  return { trash: ids('trash'), junk: ids('junk'), all: ids('all') };
 }
 
 /**
@@ -131,7 +138,7 @@ export function deleteDestroysIn(email: Pick<Email, 'mailboxIds'>, folders: read
   const ids = (role: string) => folders.filter((mb) => mb.role === role).flatMap((mb) => [mb.id, ...(mb.originalId ? [mb.originalId] : [])]);
   return destroysOnDelete(
     folderIdsOf(email),
-    { trash: ids('trash'), junk: ids('junk'), hasAllMail: folders.some((mb) => mb.role === 'all') },
+    { trash: ids('trash'), junk: ids('junk'), all: ids('all') },
     useSettingsStore.getState(),
   );
 }
@@ -148,7 +155,7 @@ export function stillDestroysWhereAsked(asked: Pick<Email, 'mailboxIds'>, place:
   const withRole = (role: string) => now.filter((id) => place[id] === role);
   return isSame && destroysOnDelete(
     now,
-    { trash: withRole('trash'), junk: withRole('junk'), hasAllMail: withRole('all').length > 0 },
+    { trash: withRole('trash'), junk: withRole('junk'), all: withRole('all') },
     useSettingsStore.getState(),
   );
 }
@@ -237,9 +244,9 @@ export function currentLeaveView(
 export function folderToLeave(email: Pick<Email, 'id' | 'mailboxIds'>, folders: readonly Mailbox[], view: LeaveView, destroys: () => boolean): Mailbox | undefined {
   const settings = useSettingsStore.getState();
   if (settings.deleteAction === 'permanent') return undefined;
-  // On an account with an All Mail folder (role `all`), folders are labels:
-  // never "leave" Trash or Spam back into All Mail.
-  if (folders.some((m) => m.role === 'all')) return undefined;
+  // A message in an All Mail folder (role `all`) lives in a label-based
+  // mailbox: never "leave" Trash or Spam back into All Mail.
+  if (folders.some((m) => m.role === 'all' && inAccountFolder(email as Email, m))) return undefined;
   const shown = view.unifiedRole
     ? folders.find((m) => m.role === view.unifiedRole && inAccountFolder(email as Email, m))
     : folders.find((m) => m.id === view.selectedMailbox && inAccountFolder(email as Email, m));
