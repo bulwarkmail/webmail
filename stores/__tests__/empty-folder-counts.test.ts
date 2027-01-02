@@ -145,4 +145,39 @@ describe('emptyMailbox store list and folder counts', () => {
     expect(byId.trash).toMatchObject({ totalEmails: 3, unreadEmails: 2 });
     expect(byId.inbox).toMatchObject({ totalEmails: 5, unreadEmails: 2 });
   });
+
+  it('passes keepOtherFolders: false when the owning account has an All Mail folder (role all)', async () => {
+    const client = {
+      getAccountId: () => 'acc',
+      emptyMailbox: vi.fn().mockResolvedValue(2),
+      moveMailboxContents: vi.fn().mockResolvedValue(2),
+      getMailboxes: vi.fn().mockResolvedValue([
+        box('all', 'All Mail', 10, 0, 'all'),
+        box('l_Label_1', 'Newsletters', 0, 0),
+        box('l_TRASH', 'Trash', 0, 0, 'trash'),
+      ]),
+    } as unknown as IJMAPClient;
+
+    useAuthStore.setState({
+      client,
+      activeAccountId: 'login-a',
+      getClientForAccount: (id: string) => (id === 'login-a' ? client : undefined),
+    } as never);
+    useEmailStore.setState({
+      mailboxes: [
+        box('all', 'All Mail', 10, 0, 'all'),
+        box('l_Label_1', 'Newsletters', 2, 0),
+        box('l_TRASH', 'Trash', 2, 0, 'trash'),
+      ],
+      selectedMailbox: 'l_Label_1',
+      viewingAccountId: null,
+      emails: [],
+    } as never);
+
+    await useEmailStore.getState().emptyMailbox(client, 'l_Label_1');
+    expect(client.moveMailboxContents).toHaveBeenCalledWith('l_Label_1', 'l_TRASH', undefined, false, { keepOtherFolders: false });
+
+    await useEmailStore.getState().emptyMailbox(client, 'l_TRASH');
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, { keepOtherFolders: false });
+  });
 });

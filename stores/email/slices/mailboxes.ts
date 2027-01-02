@@ -994,10 +994,16 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
               }
             }
           }
+          // On an account with an All Mail folder (role `all`), folders are
+          // labels and every message belongs to several; emptying destroys or
+          // moves every message in the folder rather than stripping one label.
+          const hasAllMail = mailboxes.some(mb => mb.role === 'all' && (accountId ? mb.accountId === accountId : !mb.isShared));
           if (trashMailbox) {
-            await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
+            if (hasAllMail) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, { keepOtherFolders: false });
+            else await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
           } else {
-            await actionClient.emptyMailbox(jmapMailboxId, accountId);
+            if (hasAllMail) await actionClient.emptyMailbox(jmapMailboxId, accountId, { keepOtherFolders: false });
+            else await actionClient.emptyMailbox(jmapMailboxId, accountId);
           }
         } catch (error) {
           if (error instanceof IncompleteDeleteError && mailbox) {

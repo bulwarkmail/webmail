@@ -175,12 +175,13 @@ export class DemoMailWrites extends DemoDomain {
     this.host.recalcMailboxCounts();
   }
 
-  async emptyMailbox(mailboxId: string, _accountId?: string): Promise<number> {
+  async emptyMailbox(mailboxId: string, _accountId?: string, options?: { keepOtherFolders?: boolean }): Promise<number> {
+    const keepOther = options?.keepOtherFolders !== false;
     let removed = 0;
     this.data.emails = this.data.emails.filter(e => {
       if (!e.mailboxIds[mailboxId]) return true;
       removed++;
-      const otherMailboxes = Object.entries(e.mailboxIds).some(([id, on]) => on === true && id !== mailboxId);
+      const otherMailboxes = keepOther && Object.entries(e.mailboxIds).some(([id, on]) => on === true && id !== mailboxId);
       if (otherMailboxes) {
         const next = { ...e.mailboxIds };
         delete next[mailboxId];
@@ -193,11 +194,18 @@ export class DemoMailWrites extends DemoDomain {
     return removed;
   }
 
-  async moveMailboxContents(fromMailboxId: string, toMailboxId: string, _accountId?: string, markAsRead?: boolean): Promise<number> {
+  async moveMailboxContents(
+    fromMailboxId: string,
+    toMailboxId: string,
+    _accountId?: string,
+    markAsRead?: boolean,
+    options?: { keepOtherFolders?: boolean },
+  ): Promise<number> {
+    const keepOther = options?.keepOtherFolders !== false;
     let moved = 0;
     for (const email of this.data.emails) {
       if (!email.mailboxIds[fromMailboxId]) continue;
-      const otherMailboxes = Object.entries(email.mailboxIds).some(([id, on]) => on === true && id !== fromMailboxId);
+      const otherMailboxes = keepOther && Object.entries(email.mailboxIds).some(([id, on]) => on === true && id !== fromMailboxId);
       if (otherMailboxes) {
         const next = { ...email.mailboxIds };
         delete next[fromMailboxId];
