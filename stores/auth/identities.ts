@@ -3,6 +3,13 @@ import { useIdentityStore } from '@/stores/identity-store';
 import { useSettingsStore } from '@/stores/settings-store';
 import { settingsLoadTurn } from '@/stores/settings-sync';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
+import { getActiveClient, getClientByLocalAccountId } from '@/stores/client-registry';
+import {
+  jmapAccountIdOf,
+  readPreferredIdentityFromAccount,
+  rememberPreferredIdentityLocally,
+  writePreferredIdentityToAccount,
+} from '@/stores/identity-preference';
 import { fetchPrincipalDisplayName } from '@/lib/stalwart/principal';
 import { fetchConfig } from '@/hooks/use-config';
 import type { Identity } from '@/lib/jmap/types';
@@ -74,10 +81,24 @@ function localPreferredIdentityBelongsTo(owns: (account: Pick<AccountEntry, 'id'
 export interface OrderedIdentities {
   identities: Identity[];
   primaryIdentity: Identity | null;
-  /** The browser-local default sender belongs to another account and goes. */
+  /** The browser-local default sender belongs to another account, or its identity is gone, and goes. */
   dropLocalPreferred: boolean;
-  /** The per-account default from the settings store that was put first. */
+  /** The per-account default from the browser's copy that was put first. */
   storedPreferred?: { identityId: string; accountId: string };
+  /** A cached default whose identity is gone from the server: drop the cached choice too. */
+  dropStoredPreferred?: { identityId: string; accountId: string };
+}
+
+/** Drops a cached default that no longer names an identity the server has. */
+function dropStalePreferredIdentity(accountId: string, identityId: string): void {
+  if (useSettingsStore.getState().preferredIdentityIds[accountId] === identityId) {
+    rememberPreferredIdentityLocally(accountId, null);
+  }
+  const idStore = useIdentityStore.getState();
+  if (idStore.preferredPrimaryId === identityId
+    && (idStore.preferredPrimaryAccountId === accountId || idStore.preferredPrimaryAccountId === null)) {
+    idStore.setPreferredPrimary(null);
+  }
 }
 
 /**
@@ -86,17 +107,17 @@ export interface OrderedIdentities {
  * out its name from them before that account's state is set aside.
  */
 export function orderIdentities(rawIdentities: Identity[], username: string, accountId?: string): OrderedIdentities {
-  // The chosen default sender identity is kept per account in the settings
-  // store (`preferredIdentityIds`, keyed by AccountEntry.id). That store is
-  // device preferences and stays in this browser across a sign-out, also in
-  // Lite and with settings sync off, unlike the identity store's local
-  // fallback which goes with identity-storage (#507, #2691). The fallback
-  // still covers a value kept from before #507 (until it is migrated) and the
-  // few loads where the account is not known yet.
+  // The chosen default sender identity lives in the account's private
+  // metadata (stores/identity-preference). While signed in this browser keeps
+  // a copy in the settings store (`preferredIdentityIds`, keyed by
+  // AccountEntry.id) so the list is ordered before the metadata answers; the
+  // local fallback from before #507 still covers a value kept until it is
+  // migrated.
   const login = username.trim().toLowerCase();
   const storedPreferred = accountId ? useSettingsStore.getState().preferredIdentityIds[accountId] ?? null : null;
   let preferredPrimaryId = storedPreferred;
   let dropLocalPreferred = false;
+  let dropStoredPreferred: OrderedIdentities['dropStoredPreferred'];
   if (!preferredPrimaryId) {
     preferredPrimaryId = useIdentityStore.getState().preferredPrimaryId;
     dropLocalPreferred = !!preferredPrimaryId && !localPreferredIdentityBelongsTo((a) => a.id === accountId || a.username.trim().toLowerCase() === login);
@@ -105,7 +126,8 @@ export function orderIdentities(rawIdentities: Identity[], username: string, acc
 
   const identities = sortIdentities(rawIdentities, username);
 
-  // If a preferred primary is set, move it to the front.
+  // If a preferred primary is set, move it to the front; one the server no
+  // longer has is dropped instead of staying behind.
   let storedApplied: OrderedIdentities['storedPreferred'];
   if (preferredPrimaryId) {
     const idx = identities.findIndex((id) => id.id === preferredPrimaryId);
@@ -115,15 +137,25 @@ export function orderIdentities(rawIdentities: Identity[], username: string, acc
     }
     if (idx >= 0 && storedPreferred && accountId) {
       storedApplied = { identityId: storedPreferred, accountId };
+    } else if (idx < 0 && identities.length > 0) {
+      if (storedPreferred && accountId) dropStoredPreferred = { identityId: storedPreferred, accountId };
+      else dropLocalPreferred = true;
     }
   }
 
-  return { identities, primaryIdentity: identities[0] ?? null, dropLocalPreferred, ...(storedApplied ? { storedPreferred: storedApplied } : {}) };
+  return {
+    identities,
+    primaryIdentity: identities[0] ?? null,
+    dropLocalPreferred,
+    ...(storedApplied ? { storedPreferred: storedApplied } : {}),
+    ...(dropStoredPreferred ? { dropStoredPreferred } : {}),
+  };
 }
 
 /** Put ordered identities into the identity store, the composer's source. */
-export function storeIdentities({ identities, primaryIdentity, dropLocalPreferred, storedPreferred }: OrderedIdentities): { identities: Identity[]; primaryIdentity: Identity | null } {
+export function storeIdentities({ identities, primaryIdentity, dropLocalPreferred, storedPreferred, dropStoredPreferred }: OrderedIdentities): { identities: Identity[]; primaryIdentity: Identity | null } {
   if (dropLocalPreferred) useIdentityStore.getState().setPreferredPrimary(null);
+  if (dropStoredPreferred) dropStalePreferredIdentity(dropStoredPreferred.accountId, dropStoredPreferred.identityId);
   // Make the stored per-account default this account's browser-local one too,
   // for the plugin API and loads that only know the login.
   if (storedPreferred) useIdentityStore.getState().setPreferredPrimary(storedPreferred.identityId, storedPreferred.accountId);
@@ -152,22 +184,34 @@ export function resumeSettingsSync(
   account: Pick<AccountEntry, 'id' | 'username' | 'serverUrl'>,
   /** Identities still loading alongside: the preferred one can only be applied to them once they are in. */
   identitiesLoaded?: Promise<void>,
+  client?: IJMAPClient | null,
 ): Promise<boolean> {
   // By the time an answer is here another account may be on screen, whose own
   // resume loads and syncs its settings.
   const isActive = () => useAccountStore.getState().activeAccountId === account.id;
-  // The per-account default sender identity (#507) is applied once the
-  // identities are in: after the server copy loads with sync on, or straight
-  // from this browser's settings store when sync is off (Lite included, #2691).
+  const accountClient = () => client
+    ?? getClientByLocalAccountId(account.id)
+    ?? (useAccountStore.getState().activeAccountId === account.id ? getActiveClient() : null);
+  // The browser's cached copy of the default sender identity (#507) is applied
+  // straight away; the account's private metadata is read after and wins when
+  // it differs (#2691).
   const applyStored = () => {
-    if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
-    else applyPreferredIdentity(set, account.id);
+    const run = () => { if (isActive()) applyPreferredIdentity(set, account.id); };
+    if (identitiesLoaded) void identitiesLoaded.then(run);
+    else run();
+  };
+  const reconcile = () => {
+    if (!isActive()) return;
+    void reconcilePreferredIdentity(set, account, accountClient(), identitiesLoaded);
   };
   return fetchConfig().then(config => {
     if (!isActive()) return false;
     if (!config.settingsSyncEnabled) {
       useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'none');
       applyStored();
+      // Lite and sync-off installs have no /api/settings: the mail server's
+      // private metadata still carries the choice.
+      reconcile();
       return false;
     }
     const load = useSettingsStore.getState().loadFromServer(account.username, account.serverUrl);
@@ -176,23 +220,125 @@ export function resumeSettingsSync(
       if (turn !== settingsLoadTurn() || !isActive()) return;
       useSettingsStore.getState().enableSync(account.username, account.serverUrl);
       applyStored();
+      reconcile();
     });
   }).catch(() => {
-    if (isActive()) useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'failed');
+    if (isActive()) {
+      useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'failed');
+      reconcile();
+    }
     return false;
   });
 }
 
+const reconcileTurns = new Map<string, number>();
+
 /**
- * Re-apply the per-account default sender identity once synced settings are
- * available (issue #507). The choice is stored server-side in the settings
- * store (`preferredIdentityIds`, keyed by AccountEntry.id), so it can only be
- * applied after `loadFromServer` resolves. It reorders the account's identities
- * so the preferred one is primary - the composer defaults its `From` to
- * identities[0]. No-op when nothing is configured for the account.
+ * Brings this browser's default sender identity in line with the account's
+ * private Inbox metadata. The metadata is the source of truth: an identity
+ * chosen in another browser wins, an older browser copy is migrated into the
+ * metadata, and a stored default whose identity was deleted on the server is
+ * dropped from the identity store and from both copies.
+ */
+export async function reconcilePreferredIdentity(
+  set: AuthSet,
+  account: Pick<AccountEntry, 'id' | 'username' | 'serverUrl'>,
+  client?: IJMAPClient | null,
+  identitiesLoaded?: Promise<void>,
+): Promise<void> {
+  const turn = (reconcileTurns.get(account.id) ?? 0) + 1;
+  reconcileTurns.set(account.id, turn);
+  const isCurrent = () => useAccountStore.getState().activeAccountId === account.id && reconcileTurns.get(account.id) === turn;
+  if (identitiesLoaded) {
+    try { await identitiesLoaded; } catch { /* identities could not be loaded */ }
+  }
+  if (!isCurrent()) return;
+
+  const jmapAccountId = jmapAccountIdOf(client);
+  const stored = client && jmapAccountId
+    ? await readPreferredIdentityFromAccount(client, jmapAccountId)
+    : { supported: false as const };
+  if (!isCurrent()) return;
+
+  const resetOrder = () => {
+    const idStore = useIdentityStore.getState();
+    const ids = sortIdentities(idStore.identities, account.username);
+    idStore.setIdentities(ids);
+    set({ identities: ids, primaryIdentity: ids[0] ?? null });
+    syncAccountEmail(account.id, ids[0]);
+  };
+  const dropLocal = (identityId: string) => {
+    dropStalePreferredIdentity(account.id, identityId);
+    if (useSettingsStore.getState().preferredIdentityIds[account.id]) {
+      rememberPreferredIdentityLocally(account.id, null);
+    }
+    const idStore = useIdentityStore.getState();
+    if (idStore.preferredPrimaryAccountId === account.id) idStore.setPreferredPrimary(null);
+    resetOrder();
+  };
+  const applyKnown = () => {
+    if (useIdentityStore.getState().identities.length === 0) return;
+    applyPreferredIdentity(set, account.id);
+  };
+
+  if (stored.supported && stored.identityId) {
+    const identities = useIdentityStore.getState().identities;
+    if (identities.length > 0 && !identities.some((identity) => identity.id === stored.identityId)) {
+      // The account's stored default sender was deleted on the server (#2691).
+      dropLocal(stored.identityId);
+      if (client && jmapAccountId) await writePreferredIdentityToAccount(client, jmapAccountId, null);
+      return;
+    }
+    if (useSettingsStore.getState().preferredIdentityIds[account.id] !== stored.identityId) {
+      rememberPreferredIdentityLocally(account.id, stored.identityId);
+    }
+    applyKnown();
+    return;
+  }
+
+  // No entry in the account's metadata (yet): keep a copy from /api/settings
+  // or from before the metadata existed, and put it into the metadata.
+  const currentSettingsId = useSettingsStore.getState().preferredIdentityIds[account.id] ?? null;
+  const identities = useIdentityStore.getState().identities;
+  if (currentSettingsId) {
+    if (identities.length > 0 && !identities.some((identity) => identity.id === currentSettingsId)) {
+      dropLocal(currentSettingsId);
+      return;
+    }
+    if (stored.supported && client && jmapAccountId) {
+      await writePreferredIdentityToAccount(client, jmapAccountId, currentSettingsId);
+    }
+    applyKnown();
+    return;
+  }
+
+  if (identities.length > 0) {
+    // One-time migration of the pre-#507 browser-local default.
+    applyPreferredIdentity(set, account.id);
+    const migrated = useSettingsStore.getState().preferredIdentityIds[account.id] ?? null;
+    if (migrated) {
+      if (useIdentityStore.getState().identities.some((identity) => identity.id === migrated)) {
+        if (stored.supported && client && jmapAccountId) {
+          await writePreferredIdentityToAccount(client, jmapAccountId, migrated);
+        }
+      } else {
+        dropLocal(migrated);
+      }
+    }
+  }
+}
+
+/**
+ * Re-apply the per-account default sender identity once synced settings (or
+ * the account's private metadata) are available (issues #507, #2691). This
+ * browser's copy lives in the settings store (`preferredIdentityIds`, keyed by
+ * AccountEntry.id). It reorders the account's identities so the preferred one
+ * is primary - the composer defaults its `From` to identities[0]. No-op when
+ * nothing is configured for the account, and drops a choice whose identity is
+ * no longer among the account's identities.
  *
  * Also performs the one-time migration of the pre-#507 browser-local default
- * (identity-storage) into the synced per-account map, keyed by accountId.
+ * (identity-storage) into the per-account map, keyed by accountId.
  */
 export function applyPreferredIdentity(set: AuthSet, targetId: string): void {
   const idStore = useIdentityStore.getState();
@@ -203,26 +349,30 @@ export function applyPreferredIdentity(set: AuthSet, targetId: string): void {
   if (useAccountStore.getState().activeAccountId !== targetId) return;
 
   let preferred = useSettingsStore.getState().preferredIdentityIds[targetId] ?? null;
-
-  // One-time migration: before #507 the default lived only in the browser-local
-  // identity-storage (never synced). If the synced map has no entry for this
-  // account yet, adopt that local value and persist it (keyed by accountId) so
-  // it follows the user across devices.
   if (!preferred) {
     const legacy = idStore.preferredPrimaryId;
     // Only the account the local value was chosen for: another account's
     // id names some other identity here, often an alias (#1644).
-    if (legacy && localPreferredIdentityBelongsTo((a) => a.id === targetId)) {
-      preferred = legacy;
-      const current = useSettingsStore.getState().preferredIdentityIds;
-      useSettingsStore.getState().updateSetting('preferredIdentityIds', { ...current, [targetId]: legacy }, { internal: true });
-    }
+    if (legacy && localPreferredIdentityBelongsTo((a) => a.id === targetId)) preferred = legacy;
   }
   if (!preferred) return;
 
-  idStore.setPreferredPrimary(preferred, targetId);
   const ids = [...idStore.identities];
+  // Identities still loading: the ordering path applies the stored choice when they arrive.
+  if (ids.length === 0) return;
   const idx = ids.findIndex((i) => i.id === preferred);
+  if (idx < 0) {
+    // The default sender was deleted on the server: drop the stale default.
+    dropStalePreferredIdentity(targetId, preferred);
+    return;
+  }
+
+  // A browser-local default from before #507 becomes the account's choice now
+  // that it is known to name a real identity.
+  if (!useSettingsStore.getState().preferredIdentityIds[targetId]) {
+    rememberPreferredIdentityLocally(targetId, preferred);
+  }
+  idStore.setPreferredPrimary(preferred, targetId);
   if (idx > 0) {
     const [p] = ids.splice(idx, 1);
     ids.unshift(p);

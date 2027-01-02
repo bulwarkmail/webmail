@@ -14,6 +14,7 @@ import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/b
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
 import { notifyParent } from '@/lib/iframe-bridge';
 import { restoreAccount, clearAllStores, evictAccount, evictAll, forgetRegisteredLogins } from '@/lib/account-state-manager';
+import { forgetAllPreferredIdentities, forgetPreferredIdentityOfAccount } from '@/stores/identity-preference';
 import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { broadcastSignOut, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
@@ -56,6 +57,8 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   // signed-out account's server file. Left in place, the next account to sign
   // in here would show them and push them to its own file (#1185).
   useSettingsStore.getState().forgetSyncedSettings();
+  // Nothing of the signed-out account's default sender stays in this browser.
+  forgetAllPreferredIdentities();
 
   set({
     isAuthenticated: false,
@@ -262,6 +265,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
 
       await useSettingsStore.getState().flushSync();
       useSettingsStore.getState().disableSync();
+      if (accountId) forgetPreferredIdentityOfAccount(accountId);
 
       clearKeystoreGrants();
       clearDesktopCertificateChoices({ account: accountId ?? undefined, last: useAccountStore.getState().accounts.length === 0 });
@@ -379,6 +383,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       evictAccount(accountId);
       forgetLoginRows(set, accountId, get().client);
       accountStore.removeAccount(accountId, reason);
+      forgetPreferredIdentityOfAccount(accountId);
       clearDesktopCertificateChoices({ account: accountId });
       forgetPrincipals(accountId);
       clearPluginStorageForAccount(accountId, { keepSettings: reason === 'evicted' && !account.impersonated });

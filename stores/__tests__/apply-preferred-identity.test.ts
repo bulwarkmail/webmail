@@ -27,7 +27,7 @@ const IDS = [
  */
 describe('applyPreferredIdentity (issue #507)', () => {
   beforeEach(() => {
-    useIdentityStore.setState({ identities: [...IDS], preferredPrimaryId: null });
+    useIdentityStore.setState({ identities: [...IDS], preferredPrimaryId: null, preferredPrimaryAccountId: null });
     useAuthStore.setState({ identities: [...IDS], primaryIdentity: IDS[0] });
     useAccountStore.setState({ activeAccountId: 'acc-1' });
     useSettingsStore.setState({ preferredIdentityIds: {} });
@@ -79,6 +79,18 @@ describe('applyPreferredIdentity (issue #507)', () => {
     expect(useAuthStore.getState().identities[0].id).toBe('id-3');
     // the synced value is not overwritten by the migration
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ 'acc-1': 'id-3' });
+  });
+
+  it('drops a stored default whose sender was deleted on the server', () => {
+    useIdentityStore.setState({ preferredPrimaryId: 'gone', preferredPrimaryAccountId: 'acc-1' });
+    useSettingsStore.setState({ preferredIdentityIds: { 'acc-1': 'gone' } });
+
+    applyPreferredIdentity(useAuthStore.setState, 'acc-1');
+
+    expect(useIdentityStore.getState().preferredPrimaryId).toBeNull();
+    expect(useIdentityStore.getState().preferredPrimaryAccountId).toBeNull();
+    expect(useSettingsStore.getState().preferredIdentityIds).toEqual({});
+    expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-1');
   });
 });
 
