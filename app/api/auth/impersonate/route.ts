@@ -124,13 +124,15 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     // A fixed text: an error here can quote Stalwart's answer, which holds
-    // the new app password. Only the HTTP status, when there was one.
-    logger.error('Impersonation credential could not be created', {
+    // the new app password. Only the HTTP status, when there was one. The
+    // limit message is our own and names no secret, so the handoff can say it.
+    const limit = err instanceof Error && err.message === 'The mailbox has reached its app password limit';
+    logger.error(limit ? err.message : 'Impersonation credential could not be created', {
       jti: claims.jti,
       mailbox: claims.mailbox,
       status: err instanceof Error && 'status' in err && typeof err.status === 'number' ? err.status : null,
     });
-    return NextResponse.json({ error: 'Could not open the mailbox' }, { status: 502 });
+    return NextResponse.json({ error: limit ? err.message : 'Could not open the mailbox' }, { status: 502 });
   }
 
   // Sealed and recorded before anything is parked or written: if that fails

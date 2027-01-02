@@ -19,10 +19,18 @@ export class ImpersonationCredentialError extends Error {
   /** The HTTP status of Stalwart's answer, when it answered with an error status. */
   readonly status?: number;
 
-  constructor(message: string, status?: number) {
+  /**
+   * The JMAP error type (`overQuota`, `forbidden`, ...), when Stalwart named
+   * one. Callers branch on this instead of the description, which differs
+   * between releases.
+   */
+  readonly type?: string;
+
+  constructor(message: string, status?: number, type?: string) {
     super(message);
     this.name = 'ImpersonationCredentialError';
     if (status !== undefined) this.status = status;
+    if (type !== undefined) this.type = type;
   }
 }
 
@@ -73,7 +81,7 @@ async function callStalwart(
   const result = data.methodResponses?.[0];
   if (!result || result[0] === 'error') {
     const detail = result?.[1] as { type?: string; description?: string } | undefined;
-    throw new ImpersonationCredentialError(detail?.description || detail?.type || 'Unexpected JMAP response');
+    throw new ImpersonationCredentialError(detail?.description || detail?.type || 'Unexpected JMAP response', undefined, detail?.type);
   }
   return result[1];
 }
@@ -114,7 +122,7 @@ export async function createAppPassword(opts: {
   const created = (result.created as Record<string, { id?: string; secret?: string }> | undefined)?.imp;
   if (!created?.id || !created.secret) {
     const failed = (result.notCreated as Record<string, { type?: string; description?: string }> | undefined)?.imp;
-    throw new ImpersonationCredentialError(failed?.description || failed?.type || 'App password was not created');
+    throw new ImpersonationCredentialError(failed?.description || failed?.type || 'App password was not created', undefined, failed?.type);
   }
   if (opts.permissions) await keepOnlyIfLimited({ ...opts, id: created.id, permissions: opts.permissions });
   return { id: created.id, secret: created.secret };
@@ -206,12 +214,7 @@ export async function mintImpersonationCredential(opts: {
   const authHeader = masterAuthHeader(opts.mailbox, opts.masterUser, opts.masterPassword);
   await pruneExpiredImpersonationCredentials(opts.serverUrl, authHeader, now);
   try {
-    const created = await createAppPassword({
-      serverUrl: opts.serverUrl,
-      authHeader,
-      description: opts.description,
-      expiresAt,
-    });
+    const created = await createImpersonationAppPassword(opts.serverUrl, authHeader, opts.description, expiresAt);
     return { ...created, expiresAt };
   } catch (error) {
     // Stalwart may have created it all the same (an answer that couldn't be
@@ -219,6 +222,68 @@ export async function mintImpersonationCredential(opts: {
     // which names this handoff alone.
     await deleteByDescription(opts.serverUrl, authHeader, opts.description);
     throw error;
+  }
+}
+
+/**
+ * Create the handoff's app password. Stalwart counts every stored app
+ * password against the mailbox's limit, including the ones still inside
+ * their 8 hours, and answers `overQuota`. The oldest live impersonation
+ * password (this prefix, earliest `expiresAt`) is deleted and the create is
+ * tried once more: that ends the oldest handoff of this mailbox instead of
+ * refusing the new one. The user's own app passwords are never touched. When
+ * they alone fill the slots, the retry fails the same way and the handoff
+ * says so. The tab that lost its password already stops at the "sign in
+ * again" notice (#2550) and does not reload (#2805).
+ */
+async function createImpersonationAppPassword(
+  serverUrl: string,
+  authHeader: string,
+  description: string,
+  expiresAt: string,
+): Promise<{ id: string; secret: string }> {
+  try {
+    return await createAppPassword({ serverUrl, authHeader, description, expiresAt });
+  } catch (error) {
+    if (!isOverQuota(error)) throw error;
+    const freed = await deleteOldestLiveImpersonationCredential(serverUrl, authHeader);
+    if (!freed) throw appPasswordLimit();
+    try {
+      return await createAppPassword({ serverUrl, authHeader, description, expiresAt });
+    } catch (again) {
+      if (isOverQuota(again)) throw appPasswordLimit();
+      throw again;
+    }
+  }
+}
+
+function isOverQuota(error: unknown): boolean {
+  return error instanceof ImpersonationCredentialError && error.type === 'overQuota';
+}
+
+/** The user's own app passwords fill the slots; nothing of ours can be freed. */
+function appPasswordLimit(): ImpersonationCredentialError {
+  return new ImpersonationCredentialError('The mailbox has reached its app password limit', undefined, 'overQuota');
+}
+
+/**
+ * Delete the oldest impersonation app password that is still inside its 8
+ * hours. Only a description with this module's prefix counts, and the one
+ * whose `expiresAt` comes first. False when there is none, or it could not
+ * be deleted: the user's own app passwords stay either way.
+ */
+async function deleteOldestLiveImpersonationCredential(serverUrl: string, authHeader: string): Promise<boolean> {
+  try {
+    const result = await callStalwart(serverUrl, authHeader, ['x:AppPassword/get', { ids: null }, '0']);
+    const list = (result.list as { id?: string; description?: string; expiresAt?: string }[] | undefined) ?? [];
+    const oldest = list
+      .filter((p) => p.id && p.description?.startsWith(IMPERSONATION_DESCRIPTION_PREFIX) && p.expiresAt && !Number.isNaN(Date.parse(p.expiresAt)))
+      .sort((a, b) => Date.parse(a.expiresAt as string) - Date.parse(b.expiresAt as string))[0];
+    if (!oldest?.id) return false;
+    await deleteAppPassword({ serverUrl, authHeader, id: oldest.id });
+    return true;
+  } catch {
+    return false;
   }
 }
 
