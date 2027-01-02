@@ -25,12 +25,13 @@ import { sanitizeSignatureHtml, sanitizeSignatureHtmlForPreview } from '@/lib/em
 import { getPlainTextSignature } from '@/lib/signature-utils';
 import { isValidRecipient, validateEmailList } from '@/lib/validation';
 import { toAsciiEmail, toUnicodeEmail } from '@/lib/idn';
-import { sortIdentities } from '@/lib/identity-order';
 import { isReplyOnlyIdentity, setIdentityReplyOnly } from '@/lib/reply-only-identities';
 import { copySignatureToUsers, setSignatureSource, signatureFieldsOf, signatureSourceOf } from '@/lib/shared-signatures';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/auth-store';
 import { useAccountStore } from '@/stores/account-store';
+import { loadIdentities } from '@/stores/auth/identities';
+import { rememberPreferredIdentity } from '@/stores/identity-preference';
 import {
   useIdentityStore, saveIdentityChanges, createIdentityWithHooks, deleteIdentityWithHooks,
 } from '@/stores/identity-store';
@@ -69,11 +70,7 @@ async function reloadIdentities(): Promise<void> {
   const read = await client.getIdentities();
   // Another login switched to meanwhile: these are not its addresses.
   if (useAuthStore.getState().client !== client) return;
-  const sorted = sortIdentities(read, username || '');
-  const preferredId = useIdentityStore.getState().preferredPrimaryId;
-  const index = preferredId ? sorted.findIndex((identity) => identity.id === preferredId) : -1;
-  if (index > 0) sorted.unshift(...sorted.splice(index, 1));
-  useIdentityStore.getState().setIdentities(sorted);
+  loadIdentities(read, username || '', useAccountStore.getState().activeAccountId ?? undefined);
   syncIdentities();
 }
 
@@ -378,6 +375,8 @@ function AddressDetail({ identity, onDeleted }: { identity: Identity; onDeleted:
       if (isReplyOnlyIdentity(replyOnly, loginId, identity.id)) {
         useSettingsStore.getState().updateSetting('replyOnlyIdentities', setIdentityReplyOnly(replyOnly, loginId, identity.id, false));
       }
+      // Kept in the account's private metadata, so it follows the account to other browsers (#2691).
+      void rememberPreferredIdentity(client, loginId, identity.id);
     }
     useIdentityStore.getState().setIdentities([identity, ...identities.filter((other) => other.id !== identity.id)]);
     useAuthStore.getState().syncIdentities();

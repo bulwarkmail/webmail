@@ -302,7 +302,7 @@ async function switchTo(set: AuthSet, get: AuthGet, accountId: string, generatio
       // Switched on again while these loaded: they belong to this
       // account, not the one now active.
       if (superseded()) return;
-      const { identities, primaryIdentity } = loadIdentities(rawIdentities, targetAccount.username);
+      const { identities, primaryIdentity } = loadIdentities(rawIdentities, targetAccount.username, targetAccount.id);
       set({ identities, primaryIdentity });
       initializeFeatureStores(targetClient);
     } catch (err) {

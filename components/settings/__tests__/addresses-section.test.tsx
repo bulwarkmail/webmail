@@ -37,6 +37,7 @@ const updateIdentity = vi.fn();
 const deleteIdentity = vi.fn();
 const createIdentity = vi.fn();
 const getIdentities = vi.fn();
+const updateBulwarkMetadata = vi.fn();
 
 const initial = {
   auth: useAuthStore.getState(),
@@ -55,13 +56,18 @@ beforeEach(() => {
   updateIdentity.mockReset().mockResolvedValue(undefined);
   deleteIdentity.mockReset().mockResolvedValue(undefined);
   createIdentity.mockReset().mockImplementation(async (name: string, email: string) => identity('new', email, { name }));
+  updateBulwarkMetadata.mockReset().mockResolvedValue({});
   useSettingsStore.getState().resetToDefaults();
   // The plain text box: the formatting editor needs a real browser.
   useSettingsStore.setState({ plainTextMode: true });
   useAccountStore.setState({ activeAccountId: 'acc-a' });
   setIdentities([identity('work', 'sam@work.test', { textSignature: 'Sam' }), identity('home', 'sam@home.test')]);
   useAuthStore.setState({
-    client: { updateIdentity, deleteIdentity, createIdentity, getIdentities },
+    client: {
+      updateIdentity, deleteIdentity, createIdentity, getIdentities,
+      getAccountId: () => 'jmap-acc', advertisesPrivateBulwarkMetadata: () => true,
+      getBulwarkMetadata: async () => ({}), updateBulwarkMetadata,
+    },
     username: 'sam@work.test',
     refreshIdentities: vi.fn(),
     syncIdentities: vi.fn(),
@@ -266,6 +272,9 @@ describe('default, new mail and delete', () => {
     fireEvent.click(screen.getByTestId('address-make-default'));
     expect(useIdentityStore.getState()).toMatchObject({ preferredPrimaryId: 'home', preferredPrimaryAccountId: 'acc-a' });
     expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ 'acc-a': 'home' });
+    expect(updateBulwarkMetadata).toHaveBeenCalledWith('jmap-acc', [
+      { key: 'preferred-identity', value: { id: 'home' } },
+    ], { private: true });
     expect(rows()[0]).toHaveAttribute('data-address', 'sam@home.test');
   });
 

@@ -18,7 +18,8 @@ import { closingSlots, keepsUntickedSignIn, slotCookieGone, clearReleasedSlots, 
 import { refusedAtConnect, holdClient, clients } from './connected-clients';
 import { noteRefusedLogin } from './client-events';
 import { forgetLoginRows, requireAccountSignIn } from './account-eviction';
-import { syncAccountDisplayName, loadIdentities, resumeSettingsSync, applyPreferredIdentity } from './identities';
+import { syncAccountDisplayName, loadIdentities, resumeSettingsSync, applyPreferredIdentity, reconcilePreferredIdentity } from './identities';
+import { forgetPreferredIdentityOfAccount } from '@/stores/identity-preference';
 import { saveRedirectAfterLogin, markSessionExpired, leaveForRefusedServer } from './login-redirect';
 import { recordPermanentRefreshFailure } from './refresh-schedule';
 import { notifySignInAgain } from './token-refresh';
@@ -113,6 +114,7 @@ function forgetUnrememberedLogin(account: AccountEntry, tally: RestoreTally): vo
   // the mail and the outbox wait for the next sign-in.
   const keepForLock = isAppLockOn();
   useAccountStore.getState().removeAccount(account.id, keepForLock ? 'evicted' : 'explicit');
+  forgetPreferredIdentityOfAccount(account.id);
   if (!keepForLock) {
     void import('@/lib/web-push').then((push) => push.dropWebPushRegistrationForLogin?.(account.id)).catch(() => undefined);
   }
@@ -266,12 +268,15 @@ async function swapInRealClient(set: AuthSet, get: AuthGet, entry: AccountEntry,
   const identitiesLoaded = real.getIdentities()
     .then((raw) => {
       if (get().client !== real) return;
-      const { identities, primaryIdentity } = loadIdentities(raw, entry.username);
+      const { identities, primaryIdentity } = loadIdentities(raw, entry.username, entry.id);
       set({ identities, primaryIdentity });
       applyPreferredIdentity(set, entry.id);
     })
     .catch((err) => debug.error('Failed to load identities after the local copy:', err));
-  if (!(await settingsLoaded) && get().client === real) void resumeSettingsSync(set, entry, identitiesLoaded);
+  if (get().client === real) {
+    if (!(await settingsLoaded)) void resumeSettingsSync(set, entry, identitiesLoaded, real);
+    else void reconcilePreferredIdentity(set, entry, real, identitiesLoaded);
+  }
 }
 
 /**
@@ -313,7 +318,7 @@ function showRestoredAccount(set: AuthSet, get: AuthGet, account: AccountEntry, 
       // Another account, or the real client in place of the local copy, took
       // over meanwhile, and asks for itself.
       if (get().client !== client) return;
-      const { identities, primaryIdentity } = loadIdentities(raw, account.username);
+      const { identities, primaryIdentity } = loadIdentities(raw, account.username, account.id);
       set({ identities, primaryIdentity });
     })
     .catch((err) => debug.error('Failed to load identities during restore:', err));
@@ -367,7 +372,7 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
   const targetAccount = accountStore.getAccountById(targetId);
   if (targetClient && targetAccount) {
     const identitiesLoaded = showRestoredAccount(set, get, targetAccount, targetClient);
-    const settingsLoaded = resumeSettingsSync(set, targetAccount, identitiesLoaded);
+    const settingsLoaded = resumeSettingsSync(set, targetAccount, identitiesLoaded, targetClient);
     if (localCopy && targetEntry) void swapInRealClient(set, get, targetEntry, localCopy, tally, settingsLoaded);
     return;
   }
@@ -378,11 +383,11 @@ async function restoreRegisteredLogins(set: AuthSet, get: AuthGet, accounts: Acc
     if (acc) {
       clearStoresOfOtherAccount(get, id);
       accountStore.setActiveAccount(id);
-      const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username);
+      const { identities, primaryIdentity } = loadIdentities(await client.getIdentities(), acc.username, id);
       initializeFeatureStores(client);
 
       set({ ...signedInState(acc, client), identities, primaryIdentity });
-      void resumeSettingsSync(set, acc);
+      void resumeSettingsSync(set, acc, undefined, client);
       return;
     }
   }

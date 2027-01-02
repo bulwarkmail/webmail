@@ -14,6 +14,9 @@ import { JMAPClient } from '@/lib/jmap/client';
 import * as browserNavigation from '@/lib/browser-navigation';
 import { useAuthStore } from '../auth-store';
 import { useAccountStore } from '../account-store';
+import { useIdentityStore } from '../identity-store';
+import { useSettingsStore } from '../settings-store';
+import { generateAccountId } from '@/lib/account-utils';
 import {
   cancelLiteLogin,
   LITE_LOGIN_TIMEOUT_MS,
@@ -532,6 +535,49 @@ describe('auth-store in the static Lite build', () => {
     expect(calls).toEqual([]);
     expect(readLiteRefreshToken(0)).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('keeps the chosen default sender identity in account metadata across sign-out and back in (#2691)', async () => {
+    const identities = [
+      { id: 'id-1', name: 'Alice', email: 'alice@example.com', mayDelete: false },
+      { id: 'id-2', name: 'Alice Sales', email: 'alice@example.com', mayDelete: true, textSignature: 'Sales' },
+      { id: 'id-3', name: 'Alice Support', email: 'alice@example.com', mayDelete: true, textSignature: 'Support' },
+    ];
+    const entries: Record<string, unknown> = { 'preferred-identity': { id: 'id-3' } };
+    vi.spyOn(JMAPClient.prototype, 'getIdentities').mockResolvedValue(identities as never);
+    vi.spyOn(JMAPClient.prototype, 'getAccountId').mockReturnValue('jmap-account-1');
+    vi.spyOn(JMAPClient.prototype, 'advertisesPrivateBulwarkMetadata').mockReturnValue(true);
+    vi.spyOn(JMAPClient.prototype, 'getBulwarkMetadata').mockImplementation(async () => structuredClone(entries));
+    vi.spyOn(JMAPClient.prototype, 'updateBulwarkMetadata').mockImplementation(async (_id, changes) => {
+      for (const change of changes) {
+        if (change.value === null) delete entries[change.key];
+        else entries[change.key] = structuredClone(change.value);
+      }
+      return {};
+    });
+    const accountId = generateAccountId('alice@example.com', SERVER);
+    stalwartFetch();
+
+    expect(await useAuthStore.getState().login(SERVER, 'alice@example.com', 'pw', undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-3'));
+    expect(useAuthStore.getState().identities.map((identity) => identity.id)).toEqual(['id-3', 'id-1', 'id-2']);
+    expect(useIdentityStore.getState().preferredPrimaryId).toBe('id-3');
+    expect(useSettingsStore.getState().preferredIdentityIds).toEqual({ [accountId]: 'id-3' });
+
+    await useAuthStore.getState().logout();
+    // The browser keeps nothing of the signed-out account's choice.
+    expect(localStorage.getItem('identity-storage')).toBeNull();
+    expect(useIdentityStore.getState().preferredPrimaryId).toBeNull();
+    expect(useIdentityStore.getState().preferredPrimaryAccountId).toBeNull();
+    expect(useSettingsStore.getState().preferredIdentityIds).toEqual({});
+
+    // A fresh sign-in reads the choice back from the account's metadata.
+    stalwartFetch();
+    expect(await useAuthStore.getState().login(SERVER, 'alice@example.com', 'pw', undefined, true)).toBe(true);
+    await vi.waitFor(() => expect(useAuthStore.getState().primaryIdentity?.id).toBe('id-3'));
+    expect(useAuthStore.getState().identities.map((identity) => identity.id)).toEqual(['id-3', 'id-1', 'id-2']);
+    expect(useIdentityStore.getState().preferredPrimaryId).toBe('id-3');
+    expect(useIdentityStore.getState().preferredPrimaryAccountId).toBe(accountId);
   });
 
   it('logout revokes the refresh token where the mail server advertises revocation', async () => {

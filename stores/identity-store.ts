@@ -102,12 +102,11 @@ export const useIdentityStore = create<IdentityStore>()(
       name: 'identity-storage',
       // Only persist sub-addressing data, not identities (they're server-side).
       // The default sender identity (`preferredPrimaryId`) is the per-account
-      // value for the *active* account; it is kept here purely as a local
-      // fallback so the choice survives a reload when settings sync is off.
-      // The durable, cross-device, exportable source of truth is the synced
-      // settings store, keyed per account (`preferredIdentityIds`), which is
-      // re-applied via applyPreferredIdentity() once server settings load and
-      // overrides this value per account (issue #507).
+      // value for the *active* account; it is kept here only while signed in,
+      // as the browser-local fallback. The durable, cross-device source of
+      // truth is the account's private Inbox metadata (`preferred-identity`,
+      // stores/identity-preference), read on sign-in and cleared on sign-out
+      // (#507, #2691).
       partialize: (state) => ({
         subAddress: state.subAddress,
         preferredPrimaryId: state.preferredPrimaryId,

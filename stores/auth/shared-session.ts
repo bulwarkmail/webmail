@@ -105,7 +105,7 @@ export function sharedSessionActions(set: AuthSet, get: AuthGet): Pick<AuthState
       initializeFeatureStores(client);
       let loaded: ReturnType<typeof loadIdentities> = { identities: [], primaryIdentity: null };
       try {
-        loaded = loadIdentities(await client.getIdentities(), account.username);
+        loaded = loadIdentities(await client.getIdentities(), account.username, account.id);
       } catch (error) {
         debug.error('Failed to load identities in a pop-out:', error);
       }

@@ -874,10 +874,10 @@ export function createSettingsSyncActions(set: SetSettings, get: GetSettings, de
           syncLog('Settings loaded from server successfully');
           outcome = 'copy';
           void settingsHooks.onSettingsSync.emit({ direction: 'pulled' });
-          // The per-account preferred sender identity (#507) is re-applied by
-          // applyPreferredIdentity() in auth-store, invoked from the
-          // loadFromServer().finally() of every login / switch / restore path,
-          // so no extra hook is needed here.
+          // The per-account preferred sender identity (#507, #2691) is
+          // re-applied from the account's private metadata and this browser's
+          // copy by resumeSettingsSync() in auth-store, invoked on every
+          // login / switch / restore path, so no extra hook is needed here.
           return true;
         }
         return false;
