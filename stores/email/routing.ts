@@ -133,6 +133,12 @@ export function mailboxesInView(state: Pick<EmailStore, 'viewingAccountId' | 'ac
   return state.mailboxes;
 }
 
+/** mailboxesInView and, for a browsed login, the shared folders it reaches, which are kept apart: where a folder is looked up by its id. */
+export function foldersInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'accountSharedMailboxes' | 'mailboxes'>): Mailbox[] {
+  const shared = state.viewingAccountId ? state.accountSharedMailboxes[state.viewingAccountId] : undefined;
+  return shared ? [...mailboxesInView(state), ...shared] : mailboxesInView(state);
+}
+
 /** The ids of the Trash folders of the login on screen (mailboxesInView). */
 export function trashIdsInView(state: Pick<EmailStore, 'viewingAccountId' | 'accountMailboxes' | 'mailboxes'>): Set<string> {
   return trashIds(mailboxesInView(state));

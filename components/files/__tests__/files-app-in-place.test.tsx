@@ -32,6 +32,7 @@ vi.mock('@/hooks/use-sidebar-apps', () => ({
 const { FilesApp } = await import('@/components/files/files-app');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useFileStore } = await import('@/stores/file-store');
+const { registerPartialCatalog } = await import('@/i18n/catalog-ready');
 const { TRASH_LOCATION, TRASH_FOLDER_NAME } = await import('@/lib/files-trash');
 
 const T = '2026-09-01T08:00:00Z';
@@ -299,5 +300,18 @@ describe('deleting for good, in the trash', () => {
     expect(await screen.findByText('empty_trash_message')).toBeInTheDocument();
     expect(popup()).toBeNull();
     await row('old.txt');
+  });
+
+  it("asks nothing once another login's files are open", async () => {
+    await openTrash();
+    const other = { ...useFileStore.getState().client, destroyFileNodes: vi.fn(async (ids: string[]) => ({ destroyed: ids, notDestroyed: {} })) };
+    let textsCame = () => {};
+    const ready = registerPartialCatalog(() => new Promise((resolve) => { textsCame = () => { ready(); resolve(true); }; }));
+    fireEvent.click(screen.getByRole('button', { name: 'empty_trash' }));
+    await act(async () => { useFileStore.getState().initClient(other as never, 'login-b'); });
+    await act(async () => { textsCame(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText('empty_trash_message')).toBeNull();
+    expect(popup()).toBeNull();
   });
 });

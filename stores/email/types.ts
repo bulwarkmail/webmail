@@ -636,7 +636,11 @@ export interface EmailStore {
   ) => Promise<void>;
   /** Reparents several folders at once; resolves with the ids the server refused. */
   moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null, change?: FolderChange) => Promise<string[]>;
-  emptyMailbox: (client: IJMAPClient, mailboxId: string, confirmedChildren?: Mailbox[], confirmedCount?: number) => Promise<boolean>;
+  /**
+   * Empties the folder a question was about (`asked`: as it was at the click). Throws FolderTreeChanged, with nothing emptied, when the
+   * login or the folder isn't the one asked about any more, also once the plugins were asked.
+   */
+  emptyMailbox: (client: IJMAPClient, mailboxId: string, asked: FolderToEmpty) => Promise<boolean>;
   /** How many messages were marked read; null when a plugin stopped it. */
   markMailboxAsRead: (client: IJMAPClient, mailboxId: string, change?: FolderChange) => Promise<number | null>;
   /** Every unread message in the account; null when a plugin stopped it. */
@@ -706,6 +710,20 @@ export type MoveFolders =
 export interface ListRow {
   key: string;
   members: string[];
+}
+
+/** What a question about emptying a folder was about, as it was at the click. */
+export interface FolderToEmpty {
+  /** The login whose folder it is, as viewingAccountId says it: null for the active one. */
+  login: string | null;
+  /** The login that was active then: another one's list has other folders under the same ids. */
+  activeLogin: string | null;
+  folder: Mailbox;
+  /** The folders below a Trash, and the messages in it, that the question named. */
+  children: Mailbox[];
+  count: number;
+  /** What the person said yes to: into the Trash, or gone for good. The setting can change while the question is open. */
+  toTrash: boolean;
 }
 
 /** Whose folders a change is for, when not those of the login whose folder is open. */

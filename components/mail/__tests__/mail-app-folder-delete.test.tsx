@@ -247,7 +247,34 @@ it('empties a folder from its menu by opening it and asking above its list', asy
   expect(question.closest('nav')).toBeNull();
   expect(screen.queryByRole('alertdialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
-  await waitFor(() => expect(emptyMailbox).toHaveBeenCalledExactlyOnceWith(client, 'other'));
+  await waitFor(() => expect(emptyMailbox).toHaveBeenCalledExactlyOnceWith(client, 'other', expect.objectContaining({ login: null, count: 4 })));
+});
+
+it('leaves another login when emptying an active-login folder with the same id from the folder list', async () => {
+  withFolders((boxes) => boxes.map((mb) => (mb.id === 'other' ? { ...mb, totalEmails: 4 } : mb)));
+  const moveMailboxContents = vi.fn().mockResolvedValue(4);
+  Object.assign(client, { moveMailboxContents });
+  useEmailStore.setState({
+    emptyMailbox: useEmailStore.getInitialState().emptyMailbox,
+    viewingAccountId: 'other-login',
+    accountMailboxes: { 'other-login': [box('other', 'Other', { totalEmails: 9 })] },
+  } as never);
+  await renderMail('other');
+  fireEvent.contextMenu(row('other')!, { clientX: 20, clientY: 20 });
+  fireEvent.click(await screen.findByTestId('mailbox-empty-folder'));
+  await screen.findByRole('group', { name: 'mail_p2_folders.empty_folder_confirm_trash' });
+  expect(useEmailStore.getState().viewingAccountId).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'mail_p2_folders.empty_folder_move' }));
+  await waitFor(() => expect(moveMailboxContents).toHaveBeenCalledExactlyOnceWith('other', 'trash', undefined, false));
+});
+
+it('hides Empty Spam in the All Spam merged view', async () => {
+  useEmailStore.setState({ isUnifiedView: true, unifiedRole: 'junk', selectedMailbox: 'unified:junk' } as never);
+  render(<><MailApp /><ToastSurface /></>);
+  await waitFor(() => expect(screen.getByTestId('mail-folder-menu')).toBeTruthy());
+  fireEvent.click(screen.getByTestId('mail-folder-menu'));
+  await screen.findByRole('menuitem', { name: 'refresh' });
+  expect(screen.queryByTestId('mail-empty-folder')).toBeNull();
 });
 it('names a new subfolder in its unfolded parent', async () => {
   const createMailbox = vi.fn().mockResolvedValue(true);

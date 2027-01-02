@@ -30,7 +30,7 @@ import { nextSendTime, scheduledShownTotal, withoutHeldSend } from "@/lib/held-s
 import { resumeHeldAnswers } from "@/lib/outgoing/held-answers";
 
 import { MobileHeader } from "@/components/layout/mobile-header";
-import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, crossViewForId, customViewName, isCustomView, isUnifiedMailboxId } from "@/lib/jmap/types";
+import { ThreadGroup, Email, Mailbox, UNIFIED_MAILBOX_IDS, UNIFIED_ROLE_BY_ID, crossViewForId, customViewName, isCustomView } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
 import { useShallow } from "zustand/react/shallow";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -40,7 +40,7 @@ import { useEmailStore } from "@/stores/email-store";
 import { captureOpenFolder, hasOldRows, type OpenFolder } from "@/stores/email/list-requests";
 import { reloadCurrentEmailList } from "@/stores/email/reload-list";
 import { messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
-import { resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
+import { foldersInView, resolveEmailBlobContext, emailWriteSource, moveFoldersFor } from "@/stores/email/routing";
 import { buildUnifiedAccountClients, unifiedScopeOptions } from "@/stores/email/account-clients";
 import { type EmailBlobContext, type ListRow } from "@/stores/email/types";
 import { useMoveFolders, useMoveUnavailableHint } from "@/hooks/use-move-folders";
@@ -602,10 +602,8 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // While another login's list isn't loaded there are none: folder ids
   // repeat across logins, and the active login's list names other folders.
   const viewMailboxes = useMemo(
-    () => (viewingAccountId
-      ? (accountMailboxes[viewingAccountId] ?? (viewingAccountId === activeAccountId ? mailboxes : []))
-      : mailboxes),
-    [viewingAccountId, accountMailboxes, mailboxes, activeAccountId],
+    () => foldersInView({ viewingAccountId, accountMailboxes, accountSharedMailboxes, mailboxes }),
+    [viewingAccountId, accountMailboxes, accountSharedMailboxes, mailboxes],
   );
   // "Move to" for the open message offers the folders of the login it is in
   // (moveFoldersFor); none, with the reason, while those can't be had.
@@ -1332,8 +1330,11 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   const conversationRole = viewMailboxes.find(m => m.id === selectedMailbox)?.role ?? (isUnifiedView ? (unifiedRole ?? undefined) : undefined);
   const conversationInJunk = conversationRole === 'junk';
   const conversationSpamApplicable = !['sent', 'drafts', 'scheduled'].includes(conversationRole || '');
-  // Emptying is offered where it is the usual thing to do: Spam and Trash.
-  const folderIsEmptyable = conversationRole === 'junk' || conversationRole === 'trash';
+  // Emptying is offered where it is the usual thing to do: Spam and Trash
+  // (merged views only support All Trash).
+  const folderIsEmptyable = isUnifiedView
+    ? unifiedRole === 'trash'
+    : (conversationRole === 'junk' || conversationRole === 'trash');
   // Stable handlers for the list header's folder ⋮, so it (memoized) doesn't
   // re-render with every render of the mail app; they read the latest state.
   const folderMenuLatest = useRef({ markRead: () => {}, markAllRead: () => {}, empty: () => {} });
@@ -1866,7 +1867,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
     sharingMailbox, setSharingMailboxId, supportsMailboxSharing,
   } = useFolderActions({
     client, mailboxes: viewMailboxes, selectedMailbox, ask, buildPopulatedUnifiedAccounts, showListOnPhone,
-    openFolder: (mailboxId) => (isEmbedded && !isUnifiedMailboxId(mailboxId) ? handleAccountMailboxSelect(null, mailboxId) : handleMailboxSelect(mailboxId)),
+    openFolder: handleLinkedFolderSelect,
     beforeLeaveList: leaveListAfterComposer,
   });
 

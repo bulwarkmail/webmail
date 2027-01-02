@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 import { useEmailStore } from '@/stores/email-store';
 import { placesAsShown } from '@/lib/__tests__/helpers/places';
 import { useAuthStore } from '@/stores/auth-store';
@@ -701,7 +702,7 @@ describe('plugin mailbox hooks', () => {
       emailHooks.onBeforeMailboxEmpty.register('t', before);
       emailHooks.onMailboxEmpty.register('t', after);
 
-      expect(await useEmailStore.getState().emptyMailbox(client, 'junk')).toBe(true);
+      expect(await useEmailStore.getState().emptyMailbox(client, 'junk', folderToEmpty(useEmailStore.getState(), 'junk'))).toBe(true);
 
       expect(before).toHaveBeenCalledWith({ mailboxId: 'junk', role: 'junk' });
       expect(after).toHaveBeenCalledWith({ mailboxId: 'junk', role: 'junk', count: 7 });
@@ -712,7 +713,7 @@ describe('plugin mailbox hooks', () => {
       emailHooks.onBeforeMailboxEmpty.register('t', () => false);
       emailHooks.onMailboxEmpty.register('t', after);
 
-      expect(await useEmailStore.getState().emptyMailbox(client, 'junk')).toBe(false);
+      expect(await useEmailStore.getState().emptyMailbox(client, 'junk', folderToEmpty(useEmailStore.getState(), 'junk'))).toBe(false);
 
       expect(client.emptyMailbox).not.toHaveBeenCalled();
       expect(useEmailStore.getState().mailboxes.find(m => m.id === 'junk')?.totalEmails).toBe(7);

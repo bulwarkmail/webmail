@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 import { JMAPClient } from '@/lib/jmap/client';
 import { emailKeyFor, threadKeyFor } from '@/lib/thread-utils';
 import { clearAllHooks, emailHooks } from '@/lib/plugin-hooks';
@@ -1278,6 +1279,7 @@ describe('empty folder', () => {
     return {
       emptyMailbox: vi.fn().mockResolvedValue(0),
       moveMailboxContents: vi.fn().mockResolvedValue(0),
+      getMailboxes: async () => useEmailStore.getState().mailboxes,
     } as unknown as IJMAPClient;
   }
 
@@ -1311,7 +1313,7 @@ describe('empty folder', () => {
     });
 
     it('moves an ordinary folder into the trash instead of destroying it', async () => {
-      await useEmailStore.getState().emptyMailbox(client, 'news');
+      await useEmailStore.getState().emptyMailbox(client, 'news', folderToEmpty(useEmailStore.getState(), 'news'));
 
       expect(client.moveMailboxContents).toHaveBeenCalledWith('news', 'trash', undefined, false);
       expect(client.emptyMailbox).not.toHaveBeenCalled();
@@ -1322,20 +1324,20 @@ describe('empty folder', () => {
     it('marks the mail read on the way when the user deletes with "trash and read"', async () => {
       useSettingsStore.setState({ deleteAction: 'trash-and-read' } as never);
 
-      await useEmailStore.getState().emptyMailbox(client, 'news');
+      await useEmailStore.getState().emptyMailbox(client, 'news', folderToEmpty(useEmailStore.getState(), 'news'));
 
       expect(client.moveMailboxContents).toHaveBeenCalledWith('news', 'trash', undefined, true);
       expect(counts('trash')).toEqual({ total: 15, unread: 1 });
     });
 
     it('moves a shared folder into the owner account trash', async () => {
-      await useEmailStore.getState().emptyMailbox(client, 'owner-x:x-lists');
+      await useEmailStore.getState().emptyMailbox(client, 'owner-x:x-lists', folderToEmpty(useEmailStore.getState(), 'owner-x:x-lists'));
 
       expect(client.moveMailboxContents).toHaveBeenCalledWith('x-lists', 'x-trash', 'owner-x', false);
     });
 
     it.each(['trash', 'junk'])('still permanently empties %s', async (mailboxId) => {
-      await useEmailStore.getState().emptyMailbox(client, mailboxId);
+      await useEmailStore.getState().emptyMailbox(client, mailboxId, folderToEmpty(useEmailStore.getState(), mailboxId));
 
       expect(client.emptyMailbox).toHaveBeenCalledWith(mailboxId, undefined);
       expect(client.moveMailboxContents).not.toHaveBeenCalled();
@@ -1354,7 +1356,7 @@ describe('empty folder', () => {
       };
       const rows = [reader];
       const authoritativeCounts = { totalEmails: 1, unreadEmails: 1, totalThreads: 1, unreadThreads: 1 };
-      const getMailboxes = vi.fn().mockResolvedValue([{ ...trash, id: 'x-trash', ...authoritativeCounts }]);
+      const getMailboxes = vi.fn().mockResolvedValue([{ ...trash, id: 'x-trash', ...authoritativeCounts }]).mockResolvedValueOnce([{ ...trash, id: 'x-trash' }]);
       const destroy = Promise.withResolvers<number>();
       const partial = new IncompleteDeleteError({
         destroyedIds: ['destroyed-message'], notDestroyed: { 'refused-message': { type: 'forbidden' } },
@@ -1365,9 +1367,9 @@ describe('empty folder', () => {
 
       useAuthStore.setState({ client, activeAccountId: 'a' });
       useEmailStore.setState({ selectedMailbox: trash.id, mailboxes: [trash, opened] });
-      const completion = useEmailStore.getState().emptyMailbox(client, trash.id);
+      const completion = useEmailStore.getState().emptyMailbox(client, trash.id, folderToEmpty(useEmailStore.getState(), trash.id));
       try {
-        expect(client.emptyMailbox).toHaveBeenCalledExactlyOnceWith('x-trash', 'owner-x');
+        await vi.waitFor(() => expect(client.emptyMailbox).toHaveBeenCalledExactlyOnceWith('x-trash', 'owner-x'));
         useEmailStore.getState().selectMailbox(opened.id);
         useEmailStore.setState({ emails: rows, selectedEmail: reader });
 
@@ -1380,7 +1382,7 @@ describe('empty folder', () => {
         expect(state.emails).toBe(rows);
         expect(state.selectedEmail).toBe(reader);
         expect(state.mailboxes).toEqual([{ ...trash, ...authoritativeCounts }, opened]);
-        expect(getMailboxes).toHaveBeenCalledExactlyOnceWith('owner-x');
+        expect(getMailboxes.mock.calls).toEqual([['owner-x'], ['owner-x']]);
       } finally {
         destroy.resolve(0);
         useAuthStore.setState(auth, true);
@@ -1395,7 +1397,7 @@ describe('empty folder', () => {
       const getMailboxes = vi.fn(() => {
         countersStarted.resolve();
         return counters.promise;
-      });
+      }).mockImplementationOnce(async () => [trashA]);
       const getEmails = vi.fn(() => page.promise);
       const clientB = { getEmails } as unknown as IJMAPClient;
       const row = (id: string): Email => ({
@@ -1418,11 +1420,11 @@ describe('empty folder', () => {
       vi.mocked(client.emptyMailbox).mockRejectedValueOnce(partial);
       useAuthStore.setState({ client, activeAccountId: 'a' });
       useEmailStore.setState({ selectedMailbox: 'trash', mailboxes: [trashA], emails: [deleted, refused], selectedEmail: refused });
-      const completing = useEmailStore.getState().emptyMailbox(client, 'trash').catch((error: unknown) => error);
+      const completing = useEmailStore.getState().emptyMailbox(client, 'trash', folderToEmpty(useEmailStore.getState(), 'trash')).catch((error: unknown) => error);
       let loadingB: Promise<void> | undefined;
       try {
         await countersStarted.promise;
-        expect(getMailboxes).toHaveBeenCalledExactlyOnceWith(undefined);
+        expect(getMailboxes.mock.calls).toEqual([[undefined], [undefined]]);
         expect(useEmailStore.getState().emails).toEqual([refused]);
 
         clearAllStores();
@@ -1467,7 +1469,7 @@ describe('empty folder', () => {
       useAuthStore.setState({ client, activeAccountId: 'a' });
       useEmailStore.setState({ emails: [moved, refused], selectedEmail: moved, totalEmails: 2 });
       try {
-        await expect(useEmailStore.getState().emptyMailbox(client, 'news')).rejects.toBe(partial);
+        await expect(useEmailStore.getState().emptyMailbox(client, 'news', folderToEmpty(useEmailStore.getState(), 'news'))).rejects.toBe(partial);
 
         const state = useEmailStore.getState();
         expect(state.emails.map(e => e.id)).toEqual(['refused']);
@@ -1482,7 +1484,7 @@ describe('empty folder', () => {
     it('destroys when the user chose permanent deletion', async () => {
       useSettingsStore.setState({ deleteAction: 'permanent' } as never);
 
-      await useEmailStore.getState().emptyMailbox(client, 'news');
+      await useEmailStore.getState().emptyMailbox(client, 'news', folderToEmpty(useEmailStore.getState(), 'news'));
 
       expect(client.emptyMailbox).toHaveBeenCalledWith('news', undefined);
       expect(client.moveMailboxContents).not.toHaveBeenCalled();
@@ -1493,7 +1495,7 @@ describe('empty folder', () => {
         mailboxes: useEmailStore.getState().mailboxes.filter(mb => mb.id !== 'trash'),
       });
 
-      await expect(useEmailStore.getState().emptyMailbox(client, 'news')).rejects.toThrow(/Trash/);
+      await expect(useEmailStore.getState().emptyMailbox(client, 'news', folderToEmpty(useEmailStore.getState(), 'news'))).rejects.toThrow(/Trash/);
       expect(client.emptyMailbox).not.toHaveBeenCalled();
       expect(client.moveMailboxContents).not.toHaveBeenCalled();
       expect(counts('news')).toEqual({ total: 12, unread: 5 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 import { useEmailStore } from '../email-store';
 import { applyDesktopServerPolicy, useAuthStore } from '../auth-store';
 import { useSettingsStore } from '../settings-store';
@@ -124,7 +125,7 @@ describe('the folder of a login whose client is gone stays open in the sidebar',
   });
 
   it('Empty folder on its Deleted Items does not empty the active login\'s', async () => {
-    await attempt(() => useEmailStore.getState().emptyMailbox(asClient(), 'b'));
+    await attempt(() => useEmailStore.getState().emptyMailbox(asClient(), 'b', folderToEmpty(useEmailStore.getState(), 'b')));
     expect(writes(active)).toEqual([]);
   });
 

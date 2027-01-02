@@ -23,7 +23,8 @@ import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { emptyFolderMovesToTrash } from "@/stores/email/deletes";
-import { loginClient, resolveActionClient } from "@/stores/email/routing";
+import { captureOpenFolder } from "@/stores/email/list-requests";
+import { foldersInView, loginClient, resolveActionClient } from "@/stores/email/routing";
 import { invalidateUnifiedMailboxes } from "@/stores/email/account-clients";
 import { openMailImport } from "@/stores/mail-transfer-store";
 import { toast } from "@/stores/toast-store";
@@ -216,17 +217,22 @@ export function useFolderActions({
   const handleEmptyFolder = async (mailboxId: string, fromFolderList = false) => {
     if (!client) return;
     if (!fromFolderList && mailboxId === UNIFIED_MAILBOX_IDS.trash) return handleEmptyUnifiedMailbox('trash');
-    if (!folderOf(mailboxId, fromFolderList)) return;
+    // Whose folder it is, as it is at the click: closing a draft takes time, and ids repeat between logins.
     const epoch = currentStoreEpoch();
+    const login = fromFolderList ? null : emailStore.getState().viewingAccountId;
+    const activeLogin = useAuthStore.getState().activeAccountId;
+    const foldersNow = () => (fromFolderList ? emailStore.getState().mailboxes : foldersInView(emailStore.getState()));
+    if (!foldersNow().some((mb) => mb.id === mailboxId)) return;
     await beforeLeaveList(async () => {
-      if (currentStoreEpoch() !== epoch) return;
+      const storeState = emailStore.getState();
+      if (currentStoreEpoch() !== epoch || (!fromFolderList && storeState.viewingAccountId !== login)) return;
       const liveClient = useAuthStore.getState().client ?? client;
-      const mailbox = folderOf(mailboxId, fromFolderList);
+      const folders = foldersNow();
+      const mailbox = folders.find((mb) => mb.id === mailboxId);
       if (!liveClient || !mailbox) return;
       // "Empty Trash", with how many messages go (p2-14); any other folder
       // by its name too (#1785).
       // The other login's folder can have the same id, and another number of messages.
-      const storeState = emailStore.getState();
       const onScreen = storeState.selectedMailbox === mailboxId && isPlainFolder(storeState) && !(fromFolderList && isOtherLoginShown());
       const folderName = localizeMailboxName(mailbox.role, mailbox.name, (k) => t(`sidebar.mailboxes.${k}`));
       const emptyCount = Math.max(
@@ -234,17 +240,14 @@ export function useFolderActions({
         onScreen ? storeState.totalEmails : 0,
         onScreen ? storeState.emails.length : 0,
       );
-      const opened = !fromFolderList || bringUp(mailboxId, onScreen);
-      const folders = fromFolderList
-        ? storeState.mailboxes
-        : (storeState.viewingAccountId
-          ? [...(storeState.accountMailboxes[storeState.viewingAccountId] ?? []), ...(storeState.accountSharedMailboxes[storeState.viewingAccountId] ?? [])]
-          : storeState.mailboxes);
-      const children = trashChildren(mailbox, folders.length ? folders : mailboxes);
-      const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, emptyFolderMovesToTrash(mailbox), folderName);
+      if (fromFolderList) bringUp(mailboxId, onScreen);
+      const { stillOpen } = captureOpenFolder(emailStore.getState);
+      const children = trashChildren(mailbox, folders);
+      const toTrash = emptyFolderMovesToTrash(mailbox);
+      const prompt = emptyFolderPrompt({ ...mailbox, totalEmails: emptyCount }, toTrash, folderName);
       if (!isFullCatalogReady()) await waitForFullCatalog();
-      // Another folder was opened meanwhile: the question went with this one.
-      if (currentStoreEpoch() !== epoch || (opened && emailStore.getState().selectedMailbox !== mailboxId)) return;
+      // Another folder was opened meanwhile, maybe another login's with this id: the question went with this one.
+      if (currentStoreEpoch() !== epoch || !stillOpen()) return;
       const confirmed = await ask.confirm({
         at: listPlace(mailboxId),
         title: t(prompt.title, prompt.values),
@@ -255,14 +258,14 @@ export function useFolderActions({
         confirmText: t(prompt.confirm),
         variant: "destructive",
       });
-      if (!confirmed || currentStoreEpoch() !== epoch) return;
+      if (!confirmed) return;
 
       try {
-        const emptied = mailbox.role === 'trash'
-          ? await emptyMailbox(liveClient, mailboxId, children, emptyCount) : await emptyMailbox(liveClient, mailboxId);
+        const emptied = await emptyMailbox(liveClient, mailboxId, { login, activeLogin, folder: mailbox, children, count: emptyCount, toTrash });
         if (emptied && currentStoreEpoch() === epoch) toast.success(t('mailbox_context_menu.toast_emptied'));
       } catch (error) {
-        if (currentStoreEpoch() === epoch) toast.error(t(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
+        if (error instanceof FolderTreeChanged) toast.error(t('mailbox_context_menu.tree_changed'));
+        else if (currentStoreEpoch() === epoch) toast.error(t('mailbox_context_menu.toast_error_empty'));
       }
     });
   };

@@ -18,7 +18,7 @@ import { useFileStore } from "@/stores/file-store";
 import { useIsMobile } from "@/hooks/use-media-query";
 import { useIsEmbedded } from "@/hooks/use-is-embedded";
 import { useMountainViewShell } from "@/hooks/use-mountain-view-shell";
-import { useAskInPlace } from "@/components/ui/ask-in-place";
+import { useAskForDrive } from "@/components/files/use-ask-for-drive";
 import { useWopiStatus, canWopiOpen } from "@/hooks/use-wopi-status";
 import { useFilesDocuments } from "./use-files-documents";
 
@@ -123,7 +123,7 @@ export function useFilesShell({ linkSegments: routeSegments }: FilesAppProps) {
   // Back at the choice of accounts by the user's own click: nothing opens by itself then.
   const [choosingLogin, setChoosingLogin] = useState(false);
 
-  const ask = useAskInPlace();
+  const ask = useAskForDrive();
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [previewFile, setPreviewFile] = useState<string | null>(null);
   // A file with no preview and no editor: its icon, size and Download (pim-16).

@@ -10,7 +10,7 @@ import { TableHeader, gridStyle } from "./list-rows/table-header";
 import { useListboxFocus, ROW_KEY_ATTR } from "./list-a11y";
 import { useListHeadHint } from "./use-list-head-hint";
 import { isAllFoldersSearchScope } from "@/lib/search-scope-folders";
-import { isInAccountOf, sourceMailboxes } from "@/stores/email/routing";
+import { foldersInView, isInAccountOf, sourceMailboxes } from "@/stores/email/routing";
 import { MissingAccountsNotice } from "./missing-accounts-notice";
 import { useStableHandlers } from "@/hooks/use-stable-handlers";
 import type { Attachment } from "@/lib/jmap/types";
@@ -71,7 +71,7 @@ import { emailKeyFor, groupEmailsByThread, sortThreadGroups, threadKeyFor, getTh
 import { actionKeyFor } from "@/lib/mail-origin";
 import { messageMatcher, singleEmailMatcher } from "@/stores/email/row-patches";
 import { listRowWhere } from "@/stores/email/row-where";
-import { hasOldRows } from "@/stores/email/list-requests";
+import { captureOpenFolder, hasOldRows } from "@/stores/email/list-requests";
 import { rowMessages } from "@/lib/conversation-row";
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useMenuTarget } from "@/hooks/use-menu-target";
@@ -328,6 +328,7 @@ export const EmailList = memo(function EmailList({
     isLoadingMore,
     mailboxes,
     accountMailboxes,
+    accountSharedMailboxes,
     viewingAccountId,
     selectedMailbox,
     emptyMailbox,
@@ -357,6 +358,7 @@ export const EmailList = memo(function EmailList({
     isLoadingMore: state.isLoadingMore,
     mailboxes: state.mailboxes,
     accountMailboxes: state.accountMailboxes,
+    accountSharedMailboxes: state.accountSharedMailboxes,
     viewingAccountId: state.viewingAccountId,
     selectedMailbox: state.selectedMailbox,
     emptyMailbox: state.emptyMailbox,
@@ -385,10 +387,8 @@ export const EmailList = memo(function EmailList({
   // `selectedMailbox` in `state.mailboxes` would read the primary account's
   // folder count when viewing a secondary account (#2214).
   const viewMailboxes = useMemo(
-    () => (viewingAccountId
-      ? (accountMailboxes[viewingAccountId] ?? (viewingAccountId === activeAccountId ? mailboxes : []))
-      : mailboxes),
-    [viewingAccountId, accountMailboxes, mailboxes, activeAccountId],
+    () => foldersInView({ viewingAccountId, accountMailboxes, accountSharedMailboxes, mailboxes }),
+    [viewingAccountId, accountMailboxes, accountSharedMailboxes, mailboxes],
   );
 
   const handleRetry = useCallback(() => {
@@ -1156,7 +1156,12 @@ export const EmailList = memo(function EmailList({
       inPlainFolder ? emails.length : 0,
     );
     const prompt = emptyFolderPrompt({ ...currentMailbox, totalEmails: emptyCount }, false);
+    // Whose folder it is, and what is in it: as it is at the click, before anything is waited for.
+    const asked = { login: viewingAccountId, activeLogin: useAuthStore.getState().activeAccountId, folder: currentMailbox, children: childrenInTrash, count: emptyCount, toTrash: false };
+    const { stillOpen } = captureOpenFolder(emailStore.getState);
     if (!isFullCatalogReady()) await waitForFullCatalog();
+    // Another folder was opened meanwhile, maybe another login's with this id: the question went with this one.
+    if (currentStoreEpoch() !== epoch || !stillOpen()) return;
     const confirmed = await ask.confirm({
       at: listPlace(selectedMailbox),
       title: tRoot(prompt.title, prompt.values),
@@ -1167,14 +1172,14 @@ export const EmailList = memo(function EmailList({
       confirmText: tRoot(prompt.confirm),
       variant: "destructive",
     });
-    if (!confirmed || currentStoreEpoch() !== epoch) return;
+    if (!confirmed) return;
 
     setIsProcessing(true);
     try {
-      if (currentMailbox.role === 'trash') await emptyMailbox(client, currentMailbox.id, childrenInTrash, emptyCount);
-      else await emptyMailbox(client, currentMailbox.id);
+      await emptyMailbox(client, asked.folder.id, asked);
     } catch (error) {
-      if (currentStoreEpoch() === epoch) toast.error(tRoot(error instanceof FolderTreeChanged ? 'mailbox_context_menu.tree_changed' : 'mailbox_context_menu.toast_error_empty'));
+      if (error instanceof FolderTreeChanged) toast.error(tRoot('mailbox_context_menu.tree_changed'));
+      else if (currentStoreEpoch() === epoch) toast.error(tRoot('mailbox_context_menu.toast_error_empty'));
     } finally {
       later(() => setIsProcessing(false), 500);
     }
