@@ -53,11 +53,11 @@ export interface PhoneConversationProps {
   handleSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleUndoSpamRow: (email: Email, conversation?: Email[]) => Promise<void>;
   handleMobileBack: () => void;
-  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email) => Promise<void>;
+  handleMoveToMailbox: (emailId: string, mailboxId: string, emailKey?: string | undefined, picked?: Email, onUndone?: () => void) => Promise<boolean>;
   handleReply: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyAll: (draftText?: string | undefined, email?: Email | null) => Promise<void>;
   handleReplyWithAttachments: (all: boolean, email?: Email | null) => Promise<void>;
-  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email) => Promise<void>;
+  handleSetTag: (emailId: string, tagId: string | null, emailKey?: string | undefined, conversation?: Email[] | undefined, picked?: Email, onUndone?: () => void) => Promise<boolean>;
   handleTogglePinned: (emailToPin: Email) => Promise<void>;
   handleUndoSpam: (emailToRestore?: Email | null) => Promise<void>;
   isLoadingConversation: boolean;
@@ -65,6 +65,7 @@ export interface PhoneConversationProps {
   mailboxes: Mailbox[];
   markAsRead: (client: IJMAPClient, emailId: string, read: boolean, emailKey?: string | undefined, source?: EmailActionSource | undefined) => Promise<boolean>;
   markReadWithUndo: (target: Email | Email[], read: boolean) => Promise<void>;
+  reloadPhoneConversation: (thread: ThreadGroup, source: EmailBlobContext, openSeq: number) => Promise<void>;
   reportDraftOpenFailure: (error: unknown) => void;
   selectedMailbox: string;
   setConversationEmails: React.Dispatch<React.SetStateAction<Email[]>>;
@@ -82,9 +83,11 @@ export function renderPhoneConversation(get: StoreGet, {
   handleDownloadConversationAttachment, handleEditDraft, handleForward, handleForwardAsAttachment,
   handleMarkAsSpam, handleSpamRow, handleUndoSpamRow, handleMobileBack, handleMoveToMailbox, handleReply, handleReplyAll, handleReplyWithAttachments, handleSetTag,
   handleTogglePinned, handleUndoSpam, isLoadingConversation, isUnifiedView, mailboxes, markAsRead,
-  markReadWithUndo, reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx,
+  markReadWithUndo, reloadPhoneConversation, reportDraftOpenFailure, selectedMailbox, setConversationEmails, tComposeUx,
   toastUpdateFailure, toggleStarWithUndo, unifiedRole,
 }: PhoneConversationProps) {
+  const target = conversationThread.latestEmail;
+  const offered = moveFoldersFor(get, [target]);
   return (
     <ThreadConversationView
       thread={conversationThread}
@@ -118,6 +121,25 @@ export function renderPhoneConversation(get: StoreGet, {
           ));
         });
       }}
+      // Move and Tag in a message's ⋮ (#2703): the same action as the list's
+      // menu for this one message, then reload the conversation from the server.
+      onMoveMessage={conversationBlobSource && !offered.unavailable ? (email, mailboxId) => {
+        const openSeq = conversationOpenSeqRef.current;
+        const stays = conversationEmails.some((e) => e.id !== email.id && !e.keywords?.$draft);
+        const reload = () => void reloadPhoneConversation(conversationThread, conversationBlobSource, openSeq);
+        void handleMoveToMailbox(email.id, mailboxId, actionKeyFor(email), email, reload).then((moved) => {
+          if (!moved) return;
+          if (!stays && openSeq === conversationOpenSeqRef.current) handleMobileBack();
+          else reload();
+        });
+      } : undefined}
+      onSetMessageTag={conversationBlobSource ? (email, tagId) => {
+        const openSeq = conversationOpenSeqRef.current;
+        const reload = () => void reloadPhoneConversation(conversationThread, conversationBlobSource, openSeq);
+        void handleSetTag(email.id, tagId, actionKeyFor(email), undefined, email, reload).then((tagged) => {
+          if (tagged) reload();
+        });
+      } : undefined}
       // Delete in a message's ⋮ (#2124): the rest of the conversation stays
       // open, unless that was its last message.
       onDeleteMessage={conversationBlobSource ? (email) => {
@@ -153,10 +175,7 @@ export function renderPhoneConversation(get: StoreGet, {
       // message. What takes it out of the folder goes back to the
       // list first, which then shows what is left.
       actions={(() => {
-        const target = conversationThread.latestEmail;
         const leaving = (run: () => unknown) => () => { handleMobileBack(); void run(); };
-        // The folders of the conversation's own login (moveFoldersFor).
-        const offered = moveFoldersFor(get, [target]);
         // What its row in the list stands for (#1885).
         const members = disableThreading ? [] : conversationInList(target, activeEmails);
         return {

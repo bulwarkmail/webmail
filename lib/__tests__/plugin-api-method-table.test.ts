@@ -208,6 +208,7 @@ const METHODS: Record<string, [permission: string | null, privilegedOnly: boolea
   'toast.warning': [null, false, null],
   'ui.alert': [null, false, null],
   'ui.closeNotice': ['ui:notices', false, null],
+  'ui.closePage': ['ui:app-page', false, null],
   'ui.confirm': [null, false, null],
   'ui.downloadFile': ['ui:download-file', false, null],
   'ui.openCalendar': [null, false, 'open-calendar'],

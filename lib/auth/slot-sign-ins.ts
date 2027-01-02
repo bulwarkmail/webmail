@@ -11,7 +11,7 @@ import { mainWindowStorage } from '@/lib/popout/window-role';
 export const SLOT_SIGN_INS_KEY = 'account-sign-ins';
 
 export type SlotHolder = Pick<AccountEntry, 'id' | 'cookieSlot' | 'awaitingSignIn'>
-  & Partial<Pick<AccountEntry, 'serverUrl' | 'username' | 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId'>>;
+  & Partial<Pick<AccountEntry, 'serverUrl' | 'username' | 'authMode' | 'rememberMe' | 'providerSession' | 'signedInAt' | 'signInId' | 'impersonated'>>;
 
 /** The well-formed entries of a stored list; null when it is none. */
 export function slotHolders(entries: unknown): SlotHolder[] | null {
@@ -26,6 +26,25 @@ export function slotSignIns(): SlotHolder[] {
     return slotHolders(JSON.parse(mainWindowStorage().getItem(SLOT_SIGN_INS_KEY) ?? '[]')) ?? [];
   } catch {
     return [];
+  }
+}
+
+/** Where the account store keeps its list (stores/account-store.ts). */
+const ACCOUNT_LIST_KEY = 'account-registry';
+
+/**
+ * The account list as stored. Every tab writes what it changes there and none
+ * reads it back while it runs: what another tab did since this page loaded
+ * shows only here. Null when there is none or it can't be read; the caller then goes
+ * by the list in memory.
+ */
+export function storedAccounts(): SlotHolder[] | null {
+  try {
+    const raw = mainWindowStorage().getItem(ACCOUNT_LIST_KEY);
+    if (!raw) return null;
+    return slotHolders((JSON.parse(raw) as { state?: { accounts?: unknown } } | null)?.state?.accounts);
+  } catch {
+    return null;
   }
 }
 

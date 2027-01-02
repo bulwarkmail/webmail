@@ -14,6 +14,7 @@ import { mentionFromLink } from "@/lib/recipient-mentions";
 import { setupQuoteCollapse } from "@/lib/quote-collapse";
 import { applyMailTextSize } from "@/lib/mail-reading";
 import { pauseAnimatedImages } from "@/lib/animated-images";
+import type { CidPart } from "@/lib/cid-part-link";
 import { EMAIL_DARK_CANVAS, applyEmailDarkMode, readSurfaceColor } from "@/lib/email-dark-mode";
 import { measureEmailFrameHeight } from "@/lib/email-frame-height";
 import { createFrameSizer } from "@/lib/email-frame-sizer";
@@ -55,6 +56,8 @@ interface EmailBodyFrameProps {
   selectionMenu: Pick<ReturnType<typeof useReaderSelectionMenu>, 'openRef'>;
   /** A click on a link at one of the message's own parts (a blob: URL, useCidBlobUrls). */
   onCidLink: (href: string) => void;
+  /** Those parts by their blob: URL, to read an inline picture's bytes from. */
+  cidParts: ReadonlyMap<string, CidPart>;
   /** The selected text as it changes. */
   onSelection?: (text: string) => void;
   /** An @mention link clicked in the body; null when a press elsewhere in the body closes its card. */
@@ -100,6 +103,7 @@ export function EmailBodyFrame({
   downloadsOffRef,
   selectionMenu,
   onCidLink,
+  cidParts,
   onSelection,
   onMention,
   onReady,
@@ -199,7 +203,9 @@ export function EmailBodyFrame({
         // Animated images as a still frame with a Play button. Before the
         // link gate below: its click listener has to see the button first.
         if (readingRef.current.pauseImages) {
-          pauseAnimatedImages(doc, { play: t('play_animation'), pause: t('pause_animation') });
+          pauseAnimatedImages(doc, { play: t('play_animation'), pause: t('pause_animation') }, {
+            blobOf: (url) => cidParts.get(url)?.blob,
+          });
         }
       });
 
@@ -352,13 +358,19 @@ export function EmailBodyFrame({
         resizeObserver.observe(doc.body);
         // Re-fit when the iframe itself changes width. Height-only changes are
         // our own applyHeight writing back, so they're ignored - re-entering on
-        // those would spin the observer.
-        let lastFrameWidth = iframe.clientWidth;
+        // those would spin the observer. Read width from the observer entry so
+        // we never force a layout on the outer document via iframe.clientWidth.
+        let lastFrameWidth: number | null = null;
         frameSizeObserverRef.current?.disconnect();
-        const frameObserver = new ResizeObserver(() => {
+        const frameObserver = new ResizeObserver((entries) => {
           if (iframe.contentDocument !== doc) return;
-          if (iframe.clientWidth === lastFrameWidth) return;
-          lastFrameWidth = iframe.clientWidth;
+          const nextWidth = Math.round(entries[entries.length - 1]?.contentRect.width ?? 0);
+          if (lastFrameWidth === null) {
+            lastFrameWidth = nextWidth;
+            return;
+          }
+          if (nextWidth === lastFrameWidth) return;
+          lastFrameWidth = nextWidth;
           applyHeight(true);
         });
         frameObserver.observe(iframe);
@@ -459,7 +471,7 @@ export function EmailBodyFrame({
       // Cross-origin restrictions - iframe will still display content
     }
     reveal(iframe);
-  }, [frameRef, recolorDark, ownDarkStyles, remoteContentAllowed, emailId, t, onCidLink, onSelection, onMention, selectionMenu.openRef, downloadsOffRef, reveal]);
+  }, [frameRef, recolorDark, ownDarkStyles, remoteContentAllowed, emailId, t, onCidLink, cidParts, onSelection, onMention, selectionMenu.openRef, downloadsOffRef, reveal]);
 
   // Wire up the iframe as soon as its sandboxed document has parsed, rather than
   // waiting for the iframe 'load' event. 'load' also waits on every subresource,

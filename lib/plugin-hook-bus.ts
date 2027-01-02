@@ -491,34 +491,37 @@ export class HookBus<T extends (...args: any[]) => any> {
    * For "before" hooks whose handlers may stop an action (return `false`) or
    * change what it does (return a value). Handlers run once each, in order,
    * with the intercept budget; `accept` turns a return value into the next
-   * value, or returns undefined to ignore it. A handler that throws or runs
-   * out of time is skipped (fail open), and counts as a failure like any
-   * other hook error. `skipPluginId` leaves one plugin's handlers out (a
-   * plugin opening a link itself isn't asked about it again).
+   * value, or returns undefined to ignore it. A fail-closed bus needs an accepted
+   * value from each handler. Other buses skip handlers that fail. Skip plugins
+   * that have their own handler for this action elsewhere.
    */
   async interceptWithValue<V>(
     initial: V,
     accept: (result: unknown, current: V) => V | undefined,
-    opts: { timeoutMs?: number; skipPluginId?: string } = {},
+    opts: { timeoutMs?: number; skipPluginId?: string; skipPluginIds?: readonly string[] } = {},
   ): Promise<{ allowed: false } | { allowed: true; value: V }> {
     const budget = opts.timeoutMs ?? Math.max(this.timeoutMs, INTERCEPT_TIMEOUT_MS);
     let value = initial;
     for (const { pluginId, handler } of this.handlers) {
-      if (pluginId === opts.skipPluginId) continue;
-      if (pluginErrorTracker.isDisabled(pluginId)) continue;
+      if (pluginId === opts.skipPluginId || opts.skipPluginIds?.includes(pluginId)) continue;
+      if (pluginErrorTracker.isDisabled(pluginId)) {
+        if (this.opts.failClosed) return { allowed: false };
+        continue;
+      }
       let result: unknown;
       try {
         result = await withTimeout(pluginId, (handler as (v: V) => unknown)(value), budget);
       } catch (err) {
         this.noteError(pluginId, err);
+        if (this.opts.failClosed) return { allowed: false };
         continue;
       }
       if (result === false) {
         if (!this.opts.silentVeto) vetoNotifier?.(pluginId);
         return { allowed: false };
       }
-      if (result === undefined || result === null || result === true) continue;
-      const next = accept(result, value);
+      const next = result === undefined || result === null || result === true ? undefined : accept(result, value);
+      if (next === undefined && this.opts.failClosed) return { allowed: false };
       if (next !== undefined) value = next;
     }
     return { allowed: true, value };

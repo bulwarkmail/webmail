@@ -37,7 +37,7 @@ import { embedSignatureImages, hasMarkedSignatureImage, linkedForSigning, SIGNAT
 import { inlineSignatureImages, SIGNATURE_IMAGE_SOURCE } from "@/lib/data-images";
 import { addBodyMediaToAttachments } from "./body-media-attachments";
 import { isThreadingMessageId, stripMessageIdBrackets } from "@/lib/email-threading";
-import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
+import { type EnvelopeAddress, NoLongerScheduledError, RecipientsRejectedError, SUBMISSION_PRUNE_INTERVAL_MS, SUBMISSION_ROOM_RECHECK_MS, SUBMISSION_SCAN_MAX_PAGES, SendUnconfirmedError, SubmissionQuotaError, type SubmissionSendOptions, createDelayedSubmissionEnvelope, recipientMailbox, requestNeverRan, submissionFailure, deliveryStatusCall, generateMessageId, identityEmailIsSubAddressOf, identityEmailIsWildcardFor, identityEmailMatchesExactly, isSmimeEmail, normalizeEnvelopeRecipients, prunableSubmissionIds, readSubmissionDestroy, rejectedRecipients, rescheduledEnvelope, sendMethodErrors, submissionCreateError, submissionDestroyCall, submissionEnvelopeParameters, takeDeliveryStatus } from "./email-submission";
 import { HOLD_BEYOND_ANY_LIMIT, ScheduleTooLateError, type SubmissionCapability, parseHoldLimit } from "./submission-limits";
 import { mailboxIdsReplacement } from "./mailbox-wire";
 import { utcDate } from '@/lib/utc-date';
@@ -270,9 +270,9 @@ export class SubmissionSteps {
       // "Name <addr>" must be split into the two JMAP fields: storing the whole
       // mailbox as the address makes the server treat the display name as part
       // of the addr-spec, and the draft goes out to `Name<addr` (#672).
-      to: to.map((recipient) => splitMailbox(recipient)),
-      cc: cc?.length ? cc.map((recipient) => splitMailbox(recipient)) : undefined,
-      bcc: bcc?.length ? bcc.map((recipient) => splitMailbox(recipient)) : undefined,
+      to: to.map(recipientMailbox),
+      cc: cc?.length ? cc.map(recipientMailbox) : undefined,
+      bcc: bcc?.length ? bcc.map(recipientMailbox) : undefined,
       subject,
       keywords: { ...outgoingKeywordMap(options?.keywords), [KEYWORD_SEEN]: true, [KEYWORD_DRAFT]: true },
       mailboxIds: { [draftsMailbox.id]: true },
@@ -545,12 +545,12 @@ export class SubmissionSteps {
     const emailCreate: Record<string, unknown> = {
       from: [{ ...(sanitizedFromName ? { name: sanitizedFromName } : {}), email: senderEmail }],
       replyTo: identityReplyTo?.length ? identityReplyTo : undefined,
-      to: to.map((recipient) => splitMailbox(recipient)),
+      to: to.map(recipientMailbox),
       // RFC 5322 §3.6.3: To/Cc carry an address-list (non-empty). Sending
       // cc:[] makes the server emit a literal `Cc:` header with no addresses,
       // which is malformed and a spam signal. Omit the field when empty.
-      cc: cc?.length ? cc.map((recipient) => splitMailbox(recipient)) : undefined,
-      bcc: bcc?.length ? bcc.map((recipient) => splitMailbox(recipient)) : undefined,
+      cc: cc?.length ? cc.map(recipientMailbox) : undefined,
+      bcc: bcc?.length ? bcc.map(recipientMailbox) : undefined,
       subject,
       messageId: [options?.messageId ?? generateMessageId(senderEmail)],
       inReplyTo: normalizedInReplyTo?.length ? normalizedInReplyTo : undefined,
@@ -1233,17 +1233,23 @@ export class SubmissionSteps {
    * identity among the member's own identities, so the send then silently went
    * through the member's account and its Sent copy landed there.
    *
-   * Order: an account named exactly `fromEmail`; then an account that owns an
-   * identity for the address - exact, then sub-address, then wildcard, and a
-   * delegated (group/shared) account before the primary one, since the
-   * primary may merely mirror the group's identity; else the primary account.
-   * A sub-address of the member's own address stays theirs even when a
-   * shared catch-all account has a wildcard identity for the domain.
+   * Order: an account named exactly `fromEmail` (only the own account or one
+   * that can submit - a group principal without the submission capability
+   * must send through the submission account and its matching identity,
+   * #2734); then an account that owns an identity for the address - exact,
+   * then sub-address, then wildcard, and a delegated (group/shared) account
+   * before the primary one, since the primary may merely mirror the group's
+   * identity; else the primary account. A sub-address of the member's own
+   * address stays theirs even when a shared catch-all account has a wildcard
+   * identity for the domain.
    */
   async resolveSendAccountId(fromEmail?: string): Promise<string> {
     if (!fromEmail) return this.c.accountId;
     const from = splitMailbox(fromEmail).email.toLowerCase();
-    const named = Object.keys(this.c.accounts).find(id => this.c.accounts[id]?.name?.toLowerCase() === from);
+    const named = Object.keys(this.c.accounts).find(id =>
+      this.c.accounts[id]?.name?.toLowerCase() === from
+      && (id === this.c.accountId || !!this.c.session?.accounts?.[id]?.accountCapabilities?.['urn:ietf:params:jmap:submission']),
+    );
     if (named) return named;
 
     const delegated = Object.keys(this.c.accounts).filter(id =>

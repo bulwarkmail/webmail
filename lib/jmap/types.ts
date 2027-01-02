@@ -2,7 +2,8 @@ import type { JmapShareNotification } from './core/notifications';
 import type { JmapEmailAddress, JmapIdentity, JmapVacationResponse } from './core/identities';
 import type { JmapDeliveryStatus, JmapEmailSubmission } from './core/submission';
 import type { JmapFileNode, JmapFileNodeRights, JmapFileNodeType } from './core/files';
-import type { JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapTask } from './core/calendars';
+import type { JcalProperty, JmapCalendar, JmapCalendarAbsoluteTrigger, JmapCalendarEvent, JmapCalendarEventAlert, JmapCalendarEventFilter, JmapCalendarEventNotification, JmapCalendarLink, JmapCalendarLocation, JmapCalendarNDay, JmapCalendarOffsetTrigger, JmapCalendarParticipant, JmapCalendarParticipantIdentity, JmapCalendarRecurrenceRule, JmapCalendarRelation, JmapCalendarRights, JmapTask, JmapTaskICalendar } from './core/calendars';
+export type { JcalProperty, JmapTaskICalendar };
 import type { JmapEmail, JmapEmailBodyPart, JmapEmailBodyValue, JmapMailbox, JmapMailboxRights, JmapThread } from './core/mail';
 import type { JmapBusyPeriod, JmapPrincipal } from './core/principals';
 import type { JmapAddressBook, JmapAddressBookRights, JmapContactCardProperties, JmapContactName, JmapContactPhone, JmapContactOnlineService, JmapContactAddress, JmapContactMedia, JmapContactAnniversary, JmapContactPersonalInfo, JmapContactRelation, JmapNameComponent, JmapAddressComponent, JmapPartialDate, JmapTimestamp, JmapAnniversaryDate } from './core/contacts';
@@ -469,6 +470,9 @@ export interface Calendar extends JmapCalendar {
   // names only VTODO, or it was made here for tasks alone. A tasks-only
   // calendar without it just holds no event yet.
   refusesEvents?: boolean;
+  // True when the calendar's CalDAV component set leaves out VTODO, so the
+  // server refuses tasks in it.
+  refusesTasks?: boolean;
   // True for a calendar made here to hold tasks ("Tasks", or "Events and
   // tasks"). The server doesn't say which components a calendar takes, so
   // while such a calendar is empty nothing else tells it from an events

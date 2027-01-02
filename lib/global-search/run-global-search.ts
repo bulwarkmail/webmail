@@ -26,6 +26,8 @@ export interface RunGlobalSearchOptions {
   timeoutMs?: number;
   /** False skips the local pass (the search tab re-runs the server only). */
   includeLocal?: boolean;
+  /** Reference instant pinned when the search started, so pagination keeps the same relative cutoff. */
+  asOf?: Date;
 }
 
 export const DEFAULT_SEARCH_CONCURRENCY = 4;
@@ -38,7 +40,7 @@ export function hasRemoteQuery(parsed: ParsedQuery, kind: SearchKind): boolean {
   const { mail } = parsed;
   return Boolean(mail.from || mail.to || mail.subject || mail.body
     || mail.hasAttachment !== null || mail.isUnread !== null || mail.isStarred !== null || mail.untagged
-    || mail.dateAfter || mail.dateBefore || parsed.mailboxRole);
+    || mail.dateAfter || mail.dateBefore || mail.olderThan || parsed.mailboxRole);
 }
 
 function snapshot(outcome: SearchOutcome): SearchOutcome {
@@ -66,6 +68,7 @@ export async function runGlobalSearch(options: RunGlobalSearchOptions): Promise<
     concurrency = DEFAULT_SEARCH_CONCURRENCY,
     timeoutMs = DEFAULT_SEARCH_TIMEOUT_MS,
     includeLocal = true,
+    asOf,
   } = options;
   const accounts = options.accounts.filter((account) => accountMatches(parsed.account, account));
   const outcome = emptyOutcome();
@@ -108,12 +111,15 @@ export async function runGlobalSearch(options: RunGlobalSearchOptions): Promise<
     });
     try {
       const result = await Promise.race([
-        provider.remote(parsed, account, { limit: remoteLimit, signal: controller.signal }),
+        provider.remote(parsed, account, { limit: remoteLimit, signal: controller.signal, asOf }),
         aborted,
       ]);
       if (signal.aborted) return;
       outcome.hits[kind] = rankHits(mergeHits(outcome.hits[kind], result.hits), parsed);
       if (result.hasMore) outcome.status[kind].hasMore = true;
+      if (result.error) {
+        outcome.status[kind].errors.push({ localAccountId: account.localAccountId, accountLabel: account.label, message: errorMessage(result.error) });
+      }
     } catch (error) {
       if (signal.aborted) return;
       const timedOut = controller.signal.aborted;

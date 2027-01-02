@@ -13,8 +13,8 @@ import {
   type KeywordDefinition,
   type KeywordVisibility,
 } from '@/stores/settings-keywords';
-import { emailKeywordsChosenPatch } from '@/stores/settings-policy';
-import { useSettingsStore } from '@/stores/settings-store';
+import { changeOwnTags, ownTags } from '@/stores/own-tags';
+import { tagPolicy } from '@/stores/tag-policy';
 import { keywordPointer } from '../jmap/patch-pointer';
 import { DEFAULT_KEYWORD_SCAN_LIMIT } from '../jmap/email-list';
 import { isServerSetKeyword } from '../jmap/server-keywords';
@@ -279,8 +279,14 @@ function assertKeywordIdArray(value: unknown, method: string): string[] {
   return value;
 }
 
+/** Changes the active login's own tags for a plugin. The change is worked out on the list being replaced. */
+function changePluginTags(method: string, change: (tags: KeywordDefinition[]) => KeywordDefinition[]): void {
+  if (!tagPolicy().allowed) throw new Error(`${method}: the administrator sets the tags`);
+  if (!changeOwnTags(change)) throw new Error(`${method}: the account has no room for more tags`);
+}
+
 function doKeywordsList(): KeywordDefinition[] {
-  return useSettingsStore.getState().emailKeywords.map((keyword) => ({ ...keyword }));
+  return ownTags().map((keyword) => ({ ...keyword }));
 }
 
 /** Whether keywords.update and keywords.remove may touch this definition: only the plugin's own. */
@@ -290,7 +296,7 @@ function isOwnKeyword(plugin: InstalledPlugin, keyword: KeywordDefinition): bool
 
 function doKeywordsAdd(plugin: InstalledPlugin, value: unknown): { added: KeywordDefinition[]; skipped: string[] } {
   const definitions = assertKeywordDefinitionArray(value);
-  const existing = useSettingsStore.getState().emailKeywords;
+  const existing = ownTags();
   const known = new Set(existing.map((keyword) => keyword.id.toLowerCase()));
   const takenColors = new Set(existing.map((keyword) => keyword.color));
   const added: KeywordDefinition[] = [];
@@ -309,13 +315,8 @@ function doKeywordsAdd(plugin: InstalledPlugin, value: unknown): { added: Keywor
   }
 
   if (added.length > 0) {
-    // One atomic append keeps concurrent plugin calls from partially
-    // overwriting the list and triggers the normal persist/settings-sync path.
     // A plugin's tags make the list chosen, so no admin default wipes them.
-    useSettingsStore.setState((state) => ({
-      emailKeywords: [...state.emailKeywords, ...added],
-      ...emailKeywordsChosenPatch(state),
-    }));
+    changePluginTags('keywords.add', (tags) => [...tags, ...added]);
   }
 
   return { added: added.map((keyword) => ({ ...keyword })), skipped };
@@ -326,19 +327,17 @@ function doKeywordsUpdate(plugin: InstalledPlugin, value: unknown): { updated: K
   const byId = new Map(patches.map((patch) => [patch.id.toLowerCase(), patch]));
   let updated: KeywordDefinition[] = [];
 
-  // Read and write in one functional update, as reorder does, so a concurrent
-  // settings write is not overwritten by a list built from an older state.
-  useSettingsStore.setState((state) => {
+  changePluginTags('keywords.update', (tags) => {
     updated = [];
-    const emailKeywords = state.emailKeywords.map((keyword) => {
+    const next = tags.map((keyword) => {
       const patch = isOwnKeyword(plugin, keyword) ? byId.get(keyword.id.toLowerCase()) : undefined;
       if (!patch) return keyword;
       // The id is what the messages carry, so it never changes here.
-      const next = { ...keyword, ...patch, id: keyword.id };
-      updated.push(next);
-      return next;
+      const changed = { ...keyword, ...patch, id: keyword.id };
+      updated.push(changed);
+      return changed;
     });
-    return updated.length > 0 ? { emailKeywords, ...emailKeywordsChosenPatch(state) } : state;
+    return updated.length > 0 ? next : tags;
   });
 
   const done = new Set(updated.map((keyword) => keyword.id.toLowerCase()));
@@ -353,14 +352,14 @@ function doKeywordsRemove(plugin: InstalledPlugin, value: unknown): { removed: s
 
   // Drops the definitions only, as Settings → Tags does; the keywords on
   // messages stay (jmap.setKeywords removes those, with email:write).
-  useSettingsStore.setState((state) => {
+  changePluginTags('keywords.remove', (tags) => {
     removed = [];
-    const emailKeywords = state.emailKeywords.filter((keyword) => {
+    const left = tags.filter((keyword) => {
       const drop = isOwnKeyword(plugin, keyword) && wanted.has(keyword.id.toLowerCase());
       if (drop) removed.push(keyword.id);
       return !drop;
     });
-    return removed.length > 0 ? { emailKeywords, ...emailKeywordsChosenPatch(state) } : state;
+    return removed.length > 0 ? left : tags;
   });
 
   const done = new Set(removed.map((id) => id.toLowerCase()));
@@ -388,11 +387,7 @@ function doKeywordsReorder(value: unknown, rawOptions?: unknown): KeywordDefinit
   const normalizeId = (id: string) => caseSensitive ? id : id.toLowerCase();
   let result: KeywordDefinition[] = [];
 
-  // Validate and reorder against the state being replaced. Keeping the read
-  // inside the functional update prevents a concurrent settings write from
-  // being overwritten by a reorder built from an older label list.
-  useSettingsStore.setState((state) => {
-    const existing = state.emailKeywords;
+  changePluginTags('keywords.reorder', (existing) => {
     if (value.length !== existing.length) {
       throw new Error('keywords.reorder: ids must contain every existing label exactly once');
     }
@@ -420,7 +415,7 @@ function doKeywordsReorder(value: unknown, rawOptions?: unknown): KeywordDefinit
     // Reuse the existing definitions verbatim so ordering cannot change a
     // label's name, colour, visibility, id casing, or any future metadata.
     result = reordered;
-    return { emailKeywords: reordered, ...emailKeywordsChosenPatch(state) };
+    return reordered;
   });
   return result.map((keyword) => ({ ...keyword }));
 }

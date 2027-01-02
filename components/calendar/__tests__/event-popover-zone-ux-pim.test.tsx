@@ -54,6 +54,20 @@ describe('event popover', () => {
       .toBe('zone_times:{"times":"Fri 08:00–09:00","zone":"Tokyo","local":"18:00–19:00"}');
   });
 
+  // #2749: a flight, 10:00 in New York to 22:00 in London.
+  it('shows the start and the end on their own zone clocks', () => {
+    popover(event({ endTimeZone: 'Europe/London', duration: 'PT7H', utcEnd: '2026-11-05T22:00:00Z' }));
+    expect(screen.getByTestId('event-zone-times').textContent)
+      .toBe('zone_times:{"times":"10:00 New York – 22:00","zone":"London","local":"16:00–23:00"}');
+  });
+
+  it('shows an end zone to a user in the start zone', () => {
+    useSettingsStore.setState({ timeZone: 'America/New_York' });
+    popover(event({ endTimeZone: 'Europe/London', duration: 'PT7H', utcEnd: '2026-11-05T22:00:00Z' }));
+    expect(screen.getByTestId('event-zone-times').textContent)
+      .toBe('zone_times:{"times":"10:00 New York – 22:00","zone":"London","local":"10:00–17:00"}');
+  });
+
   it('shows the plain times for an event on the user clock, an all-day and a floating one', () => {
     popover(event({ timeZone: 'Europe/Berlin', start: '2026-11-05T16:00:00' }));
     popover(event({ id: 'e2', showWithoutTime: true, timeZone: null, start: '2026-11-05T00:00:00', duration: 'P1D' }));

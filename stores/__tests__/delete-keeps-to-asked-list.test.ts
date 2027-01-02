@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import { DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
 import { mailOrigin, markOrigin } from '@/lib/mail-origin';
+import { bumpStoreEpoch } from '@/lib/store-epoch';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { placesAsShown } from '@/lib/__tests__/helpers/places';
@@ -86,6 +87,23 @@ describe('a delete', () => {
     await useEmailStore.getState().batchDelete(client as never, undefined, foreverDelete([useEmailStore.getState().emails[0]]));
     expect(client.batchMoveEmails).toHaveBeenCalledTimes(1);
     expect(shown()).toEqual([['a', 'b', 'c'], 'b', ['c'], true]);
+  });
+
+  it.each([
+    ['moved to the Trash', 'work', 'batchMoveEmails'],
+    ['taken out of the Trash', 'trash', 'removeEmailsFromMailbox'],
+  ] as const)('of messages %s that fails says why to its caller, and not in what is on screen by then', async (_what, from, method) => {
+    const row = from === 'trash' ? message('a', 'trash', 'inbox') : message('a', 'work');
+    const failAfter = async (then: () => void) => {
+      useEmailStore.setState({ selectedMailbox: from, emails: [row], error: null });
+      client[method].mockImplementationOnce(async () => { then(); throw new Error('refused'); });
+      const report = foreverDelete([]);
+      expect(await useEmailStore.getState().batchDelete(client as never, new Set(['a']), report)).toBe(false);
+      return [report.failure === undefined ? null : 'told', useEmailStore.getState().error];
+    };
+    expect(await failAfter(() => { openOther('team:inbox'); useEmailStore.setState({ error: 'its own' }); })).toEqual(['told', 'its own']);
+    // The next login's screen has nothing to do with it.
+    expect(await failAfter(() => { bumpStoreEpoch(); useEmailStore.setState({ error: 'its own' }); })).toEqual([null, 'its own']);
   });
 
   it('leaves it as it is after one message, too', async () => {

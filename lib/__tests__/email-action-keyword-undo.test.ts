@@ -90,6 +90,19 @@ describe('undo for read, flag and tag changes', () => {
     undoLatest();
     await vi.waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain("Couldn't undo"));
   });
+
+  it('does not confirm or call onUndone when a plugin vetoes the undo', async () => {
+    patchEmailKeywords.mockResolvedValue(false);
+    const onUndone = vi.fn();
+    recordQuietUndo('Email tagged', undoKeywordAction(
+      useEmailStore.getState, client, [{ id: 'x', key: 'x', changes: { '$label:work': false } }], labels, onUndone,
+    ));
+    undoLatest();
+    await vi.waitFor(() => expect(patchEmailKeywords).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(onUndone).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
 });
 
 // #460: tagging a conversation row writes the tag on every message of the

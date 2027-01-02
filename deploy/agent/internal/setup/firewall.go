@@ -2,10 +2,13 @@ package setup
 
 import (
 	"bufio"
+	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/bulwarkmail/webmail/deploy/agent/internal/layout"
 )
 
 // FirewallPorts are the TCP ports setup opens: the SSH ports always, 80
@@ -44,6 +47,22 @@ func WebPorts(local bool) []string {
 		return nil
 	}
 	return []string{"80/tcp", "443/tcp"}
+}
+
+// ProxyRules are the ufw rules that let proxies on other machines reach
+// Caddy, in the words `ufw show added` prints them.
+func ProxyRules(trusted []string) []string {
+	var out []string
+	for _, t := range trusted {
+		out = append(out, fmt.Sprintf("from %s to any port %d proto tcp", t, layout.ProxyCheckPort))
+	}
+	return out
+}
+
+// closedByUninstall reports the rules uninstall removes also when ufw was
+// on before setup: all but SSH's.
+func closedByUninstall(rule string) bool {
+	return rule == "80/tcp" || rule == "443/tcp" || strings.HasPrefix(rule, "from ")
 }
 
 var sshdPortRe = regexp.MustCompile(`(?m)^port ([0-9]+)$`)

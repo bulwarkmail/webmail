@@ -65,6 +65,35 @@ export function useReaderConversation({
     && mvConversationResult?.source.accountId === mvBlobSource.accountId
     && mvConversationResult?.threadId === mvConversationThreadId
     ? mvConversationResult.emails : null;
+  const fetchMvConversation = async (
+    ref: Email, threadClient: NonNullable<typeof client>, accountId: string | undefined, order: number,
+  ): Promise<Email[] | null | undefined> => {
+    try {
+      const thread = await threadClient.getThread(ref.threadId, accountId);
+      if (!thread) return undefined;
+      const ids = thread.emailIds ?? [];
+      if (ids.length < 2) {
+        conversationDraftsRef.current = { threadId: ref.threadId, emailKey: emailKeyFor(ref), order, drafts: [] };
+        return null;
+      }
+      const emails = await threadClient.getSomeEmails(ids, accountId);
+      // Carry the open message's source stamps, so opening one of these
+      // in a merged view reaches the right account.
+      for (const e of emails) Object.assign(e, sourceStamps(ref));
+      const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
+      const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
+      conversationDraftsRef.current = {
+        threadId: ref.threadId, emailKey: emailKeyFor(ref), order,
+        drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
+      };
+      return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()))
+        .filter((e) => e.id === ref.id || (!e.keywords?.$draft && !hiddenKeysRef.current.has(emailKeyFor(e))))
+        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+    } catch {
+      return undefined;
+    }
+  };
+
   // Fetches the conversation around `ref`, oldest first. Opening a message
   // starts this next to the message fetch, and the effect below picks up that
   // same request rather than sending a second one.
@@ -82,32 +111,14 @@ export function useReaderConversation({
       && pending.order > draftsChangedRef.current.order) return pending.promise;
     const startedAt = Date.now();
     const order = nextInOrder();
-    const promise = (async () => {
-      const thread = await threadClient.getThread(ref.threadId, accountId);
-      const ids = thread?.emailIds ?? [];
-      if (ids.length < 2) {
-        if (thread) conversationDraftsRef.current = { threadId: ref.threadId, emailKey: emailKeyFor(ref), order, drafts: [] };
-        return null;
-      }
-      const emails = await threadClient.getSomeEmails(ids, accountId);
-      // Carry the open message's source stamps, so opening one of these
-      // in a merged view reaches the right account.
-      for (const e of emails) Object.assign(e, sourceStamps(ref));
-      const scheduledSubmissionByEmailId = emailStore.getState().scheduledSubmissionByEmailId;
-      const annotated = annotateScheduledEmails(emailStore.getState, emails, scheduledSubmissionByEmailId);
-      conversationDraftsRef.current = {
-        threadId: ref.threadId, emailKey: emailKeyFor(ref), order,
-        drafts: annotated.filter((e) => e.id !== ref.id && e.keywords?.$draft),
-      };
-      return withoutTrashed(annotated, annotated.find((e) => e.id === ref.id) ?? ref, trashIdsInView(emailStore.getState()))
-        .filter((e) => e.id === ref.id || (!e.keywords?.$draft && !hiddenKeysRef.current.has(emailKeyFor(e))))
-        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
-    })().catch(() => null);
+    const promise = fetchMvConversation(ref, threadClient, accountId, order).then((res) => res ?? null);
     mvConversationLoadRef.current = { client: threadClient, accountId, threadId: ref.threadId, emailId: ref.id, startedAt, order, promise };
     return promise;
   };
 
+  const reloadSeqRef = useRef(0);
   useEffect(() => {
+    ++reloadSeqRef.current;
     const settled = mvConversationSettledRef.current;
     mvConversationSettledRef.current = null;
     if (!mvConversationThreadId || !client || !mvConversationRef) {
@@ -226,11 +237,39 @@ export function useReaderConversation({
       ...prev, emails: prev.emails.map(e => e.id === target.id ? patch(e) : e),
     } : prev);
   // The conversation an open fetched, with the bodies its cards loaded while
-  // the open was on its way: those cards ask only once. (#2010)
+  // the open was on its way: those cards ask only once, while fresher folders
+  // and keywords from the server win. (#2010)
   const withLoadedBodies = (emails: Email[], threadId: string) => (prev: typeof mvConversationResult) => {
     if (!prev || prev.threadId !== threadId) return emails;
     const loaded = new Map(prev.emails.filter((e) => e.bodyValues).map((e) => [emailKeyFor(e), e]));
-    return emails.map((e) => (e.bodyValues ? e : loaded.get(emailKeyFor(e)) ?? e));
+    return emails.map((e) => {
+      if (e.bodyValues) return e;
+      const old = loaded.get(emailKeyFor(e));
+      return old
+        ? { ...e, bodyValues: old.bodyValues, htmlBody: old.htmlBody, textBody: old.textBody, attachments: old.attachments, headers: old.headers, bodyStructure: old.bodyStructure }
+        : e;
+    });
+  };
+
+  // Reloads the conversation on screen from the server (after a per-message
+  // move, tag or Undo), keeping already-loaded card bodies, ignoring stale or
+  // failed reloads, and ignoring a reply if another conversation or account is
+  // open by then.
+  const reloadMvConversation = async (threadId: string, source: EmailBlobContext): Promise<Email[] | null | undefined> => {
+    if (!client || !source.client) return undefined;
+    const isSameOpen = () => {
+      const open = emailStore.getState().selectedEmail;
+      if (!open || open.threadId !== threadId) return false;
+      const openSource = resolveEmailBlobContext(emailStore.getState, open, client);
+      return openSource.client === source.client && openSource.accountId === source.accountId;
+    };
+    if (!isSameOpen()) return undefined;
+    const seq = ++reloadSeqRef.current;
+    mvConversationLoadRef.current = null;
+    const fresh = await fetchMvConversation(emailStore.getState().selectedEmail!, source.client, source.accountId, nextInOrder());
+    if (!mountedRef.current || seq !== reloadSeqRef.current || !isSameOpen() || fresh === undefined) return undefined;
+    setMvConversationResult((prev) => fresh ? { emails: withLoadedBodies(fresh, threadId)(prev), source, threadId } : null);
+    return fresh;
   };
 
   // An unfolded conversation message needs its body: the thread fetch above
@@ -274,7 +313,7 @@ export function useReaderConversation({
     }
   };
   return {
-    mvConversation, loadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
+    mvConversation, loadMvConversation, reloadMvConversation, echoSentReply, dropEcho, hideConversationEmail, restoreConversationEmail,
     withLoadedBodies, handleLoadConversationEmail, handleMarkConversationEmailRead, patchMvConversation,
   };
 }

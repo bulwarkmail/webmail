@@ -10,6 +10,8 @@ export interface NavItem {
   href: string;
   hidden?: boolean;
   badge?: number;
+  /** Its number asks for attention: red also under a theme that recolours counts. */
+  urgent?: boolean;
 }
 
 /** An entry of the rail that does not fit its height, as the More menu shows it (#1932). */

@@ -8,6 +8,7 @@ import {
 import { useSettingsStore } from '@/stores/settings-store';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { debug } from '@/lib/debug';
+import { IS_LITE } from '@/lib/lite';
 import { flushComposers } from '@/lib/compose-flush-registry';
 import { replaceWindowLocation, getPathPrefix, getLocaleFromPath } from '@/lib/browser-navigation';
 import { clearDesktopCertificateChoices, clearDesktopCrashFiles, clearKeystoreGrants } from '@/lib/desktop/keystore-grants';
@@ -17,11 +18,12 @@ import { accountRefusedByDesktopPolicy } from '@/lib/desktop/refused-accounts';
 import { clearAllPluginStorage, clearPluginStorageForAccount } from '@/lib/plugin-sandbox/storage-scope';
 import { broadcastSignOut, passSignOutGates, purgeSignedOutData, runBeforeSignOut, type SignOutCleanupOptions } from '@/lib/sign-out-cleanup';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
-import { forgetLoginLeftovers, forgetSignedOutTemplates } from '@/lib/login-leftovers';
+import { forgetLoginLeftovers, forgetSignedOutCopies } from '@/lib/login-leftovers';
+import { scrubWorkerPushStateFor } from '@/lib/pwa-notify/worker-state';
 import { useSearchHistoryStore } from '@/stores/search-history-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { authHooks } from '@/lib/plugin-hooks';
-import { forgetStoreOwners, readEvicted, useOfflineStore } from '@/lib/offline/state';
+import { forgetStoreOwners, readEnabled, readEvicted, storeHasWaiting } from '@/lib/offline/state';
 import type { AuthState, AuthSet, AuthGet, LogoutOptions, LogoutReason } from './types';
 import { closingSlots, clearReleasedSlots, clearSlotCredentials, clearAllCredentials, shouldEndProviderSession, pickEndSessionSlot } from './slot-credentials';
 import { clients } from './connected-clients';
@@ -94,10 +96,10 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
   }
   // A dropped account's data outlives anyone else's sign-out. The account that
   // signed out takes its own along when it leaves the registry.
-  purgeSignedOutData({ keepLocalStore: options.keepLocalStore || Object.keys(readEvicted()).length > 0 });
-  // An address with nothing kept for it has no reason to stay.
-  const { enabled } = useOfflineStore.getState();
-  forgetStoreOwners((account) => !enabled.includes(account));
+  purgeSignedOutData({ keepLocalStore: options.keepLocalStore || storeHasWaiting(), keepPushKeys: options.keepPushKeys });
+  // An address with nothing kept for it, and not listed for a sign-in, has no reason to stay.
+  const enabled = readEnabled();
+  forgetStoreOwners((account) => !enabled.includes(account) && !useAccountStore.getState().getAccountById(account));
   if (keptCalendarView) setCalendarViewAside(keptCalendarView);
   // Other tabs still hold the accounts' mail in memory.
   broadcastSignOut();
@@ -110,12 +112,30 @@ function performFullLogout(set: AuthSet, options: SignOutCleanupOptions & { acti
  */
 export const LOGOUT_HOOK_BUDGET_MS = 2000;
 
+/** Scrubs the leaving login's entries from the worker's push cache before any network wait. */
+function scrubWorkerPushStateOnSignOut(accountId: string, account: AccountEntry | null | undefined): Promise<void> {
+  if (!account) return Promise.resolve();
+  const staying = useAccountStore.getState().accounts.filter((entry) => entry.id !== accountId && !entry.awaitingSignIn);
+  return scrubWorkerPushStateFor({
+    account: accountId,
+    leaving: { username: account.username, serverUrl: account.serverUrl },
+    staying,
+  }).catch(() => undefined);
+}
+
 /** Within the sign-out's budget: an unreachable server doesn't hold it up. */
-function endPushForSignOut(signingOut: Iterable<IJMAPClient>): Promise<void> {
+function endPushForSignOut(signingOut: Iterable<{ client?: IJMAPClient | null; loginId?: string | null }>): Promise<void> {
   return Promise.race([
     (async () => {
-      const { endWebPushForSignOut } = await import('@/lib/web-push');
-      for (const client of signingOut) await endWebPushForSignOut(client);
+      const push = await import('@/lib/web-push');
+      await Promise.all([...signingOut].map(async ({ client, loginId }) => {
+        if (client) {
+          if (loginId) await push.endWebPushForSignOut(client, loginId);
+          else await push.endWebPushForSignOut(client);
+        } else if (loginId) {
+          await push.dropWebPushRegistrationForLogin?.(loginId);
+        }
+      }));
     })().catch(() => undefined),
     new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_HOOK_BUDGET_MS)),
   ]);
@@ -157,7 +177,7 @@ function letGoOfActiveLogin(
   if (!demo) clearPluginStorageForAccount(accountId, { keepSettings: keepLocalData });
   if (!keepLocalData) {
     forgetLoginLeftovers(accountId);
-    forgetSignedOutTemplates(accountId);
+    forgetSignedOutCopies(accountId);
   }
 }
 
@@ -217,9 +237,20 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       // the offline outbox would be lost); an automatic one may not.
       if (userInitiated && !(await passSignOutGates(accountId ?? 'all'))) return;
 
+      // Scrub the leaving login's entries from the worker cache before any
+      // network wait (hooks or push unsubscribe) so a hanging server or relay
+      // cannot leave its address behind.
+      if (accountId && !wasDemoMode && !keepLocalData) {
+        await scrubWorkerPushStateOnSignOut(accountId, account);
+      }
+
       await beforeLogoutHooks(accountId ?? 'all', { keepLocalStore: keepLocalData, userInitiated });
       // A session that only ran out comes back with the next sign-in, push included.
-      if (state.client && !wasDemoMode && !keepLocalData) await endPushForSignOut([state.client]);
+      if ((state.client || accountId) && !wasDemoMode && !keepLocalData && !options?.deferBrowserPush) {
+        await endPushForSignOut([{ client: state.client, loginId: accountId }]);
+      } else if (state.client && !wasDemoMode && !keepLocalData && options?.deferBrowserPush) {
+        await endPushForSignOut([{ client: state.client, loginId: accountId }]);
+      }
       if (userInitiated) await flushComposers(LAST_SAVE_MS);
 
       // From here on nothing may renew this slot's session; the cleanup
@@ -285,21 +316,33 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         droppedAccounts.push(...dropRemainingAccounts());
       }
 
+      if (!wasDemoMode && !keepLocalData && !options?.deferBrowserPush) {
+        if (clients.size > 0) {
+          await endPushForSignOut([...clients.entries()].map(([loginId, client]) => ({ client, loginId })));
+        }
+        await Promise.race([
+          import('@/lib/web-push').then((push) => push.dropAllWebPushRegistrations()).catch(() => undefined),
+          new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_HOOK_BUDGET_MS)),
+        ]);
+      }
+
       // Full logout. The credentials are cleared before the page state:
       // once signed out, the pages' auth guards head for the login page and
       // would cut the cleanup short. Awaiting it also means the provider's
       // logout URL is known before navigating, and nothing is left to
-      // resume the session when the browser comes back. Nor may another
-      // tab's sign-in that this list doesn't know of: every tab signs out.
+      // resume the session when the browser comes back. With nobody left
+      // signed in, that is every slot the browser has cookies for, also one
+      // this list doesn't know of: every tab signs out.
       const endingSlot = released[0] ?? slot;
-      const otherSlots = new Set([slot, ...released, ...droppedAccounts.map((dropped) => dropped.cookieSlot), ...recordedSlots()]);
-      otherSlots.delete(endingSlot);
-      const [endSessionUrl] = wasDemoMode ? [null] : await Promise.all([
-        clearSlotCredentials(endingSlot, { endSession: endProviderSession && state.authMode === 'oauth' }),
-        ...[...otherSlots].map((other) => clearSlotCredentials(other)),
-      ]);
+      let endSessionUrl: string | null = null;
+      if (IS_LITE && !wasDemoMode) {
+        const slots = new Set([slot, ...released, ...droppedAccounts.map((dropped) => dropped.cookieSlot), ...recordedSlots()]);
+        await Promise.all([...slots].map((each) => clearSlotCredentials(each)));
+      } else if (!wasDemoMode) {
+        endSessionUrl = await clearAllCredentials(endProviderSession && state.authMode === 'oauth' ? endingSlot : null);
+      }
 
-      performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: accountId });
+      performFullLogout(set, { keepLocalStore: keepLocalData, keepPushKeys: options?.deferBrowserPush, activeAccountId: accountId });
 
       notifyParent('sso:logout', logoutParentPayload(options, userInitiated));
 
@@ -323,9 +366,11 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       for (const slot of released) closingSlots.add(slot);
       clearRefreshTimer(accountId);
       if (client) forgetCalendarSubscriptions(client);
-      // The login's push goes first: a client that disconnected has no account
-      // id and no API left to reach the server with.
-      const pushEnded = client && reason === 'explicit' ? endPushForSignOut([client]) : Promise.resolve();
+      // The login's worker cache and push go first: local cache cleanup runs
+      // before any network wait, and push needs the client before disconnect.
+      const pushEnded = reason === 'explicit'
+        ? scrubWorkerPushStateOnSignOut(accountId, account).then(() => endPushForSignOut([{ client, loginId: accountId }]))
+        : Promise.resolve();
       void pushEnded.finally(() => {
         try { client?.disconnect(); } catch { /* noop */ }
         return clearReleasedSlots(account, released);
@@ -339,7 +384,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       clearPluginStorageForAccount(accountId, { keepSettings: reason === 'evicted' && !account.impersonated });
       if (reason !== 'evicted') {
         forgetLoginLeftovers(accountId);
-        forgetSignedOutTemplates(accountId);
+        forgetSignedOutCopies(accountId);
       }
     },
 
@@ -357,11 +402,13 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
       if (!get().isDemoMode && !keepLocalData) {
         // Each connected login first, on a budget that one unreachable server can
         // use up. What's left, and whoever had no connection, only needs the relay.
-        await endPushForSignOut(clients.values());
-        await Promise.race([
-          import('@/lib/web-push').then((push) => push.dropAllWebPushRegistrations()).catch(() => undefined),
-          new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_HOOK_BUDGET_MS)),
-        ]);
+        await endPushForSignOut([...clients.entries()].map(([loginId, client]) => ({ client, loginId })));
+        if (!options?.deferBrowserPush) {
+          await Promise.race([
+            import('@/lib/web-push').then((push) => push.dropAllWebPushRegistrations()).catch(() => undefined),
+            new Promise<void>((resolve) => setTimeout(resolve, LOGOUT_HOOK_BUDGET_MS)),
+          ]);
+        }
       }
 
       if (userInitiated) await flushComposers(LAST_SAVE_MS);
@@ -395,7 +442,7 @@ export function signOutActions(set: AuthSet, get: AuthGet): Pick<AuthState, 'log
         if (keepLocalData && account.serverUrl !== DEMO_SERVER_URL) accountStore.requireSignIn(account.id);
         else accountStore.removeAccount(account.id, keepLocalData ? 'evicted' : 'explicit');
       }
-      performFullLogout(set, { keepLocalStore: keepLocalData, activeAccountId: signedOutActiveId });
+      performFullLogout(set, { keepLocalStore: keepLocalData, keepPushKeys: options?.deferBrowserPush, activeAccountId: signedOutActiveId });
 
       clearKeystoreGrants();
       clearDesktopCertificateChoices({ last: true });

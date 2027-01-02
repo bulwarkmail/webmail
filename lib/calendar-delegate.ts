@@ -16,7 +16,7 @@
  * themselves on their own copy.
  */
 
-import { calendarEmail } from '@/lib/calendar-address';
+import { calendarAddressKey, calendarEmail } from '@/lib/calendar-address';
 import type { Calendar, CalendarEvent, CalendarParticipant, Principal } from '@/lib/jmap/types';
 import { eventHasNoOwner } from '@/lib/calendar-editability';
 import { getUserParticipantId, isOrganizer } from '@/lib/calendar-participants';
@@ -26,7 +26,7 @@ type Status = CalendarParticipant['participationStatus'];
 /** The owner of a shared account, as Bulwark shows and matches it. */
 export interface AccountOwner {
   name: string;
-  /** Lower-case addresses the owner's participant may carry. */
+  /** The addresses the owner's participant may carry, as calendarAddressKey gives them. */
   emails: string[];
   isGroup: boolean;
 }
@@ -34,8 +34,8 @@ export interface AccountOwner {
 /** The owner from Principal/get, else from the session's account name. */
 export function accountOwnerOf(principal: Principal | null | undefined, accountName: string | undefined): AccountOwner | null {
   const emails = new Set<string>();
-  if (principal?.email) emails.add(principal.email.trim().toLowerCase());
-  if (accountName?.includes('@')) emails.add(accountName.trim().toLowerCase());
+  if (principal?.email) emails.add(calendarAddressKey(principal.email));
+  if (accountName?.includes('@')) emails.add(calendarAddressKey(accountName));
   if (emails.size === 0) return null;
   const name = principal?.description?.trim() || principal?.name?.trim() || accountName || [...emails][0];
   return { name, emails: [...emails], isGroup: principal?.type === 'group' };

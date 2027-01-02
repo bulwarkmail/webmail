@@ -103,6 +103,7 @@ export function undoKeywordAction(
   get: StoreGet, client: IJMAPClient | null | undefined,
   points: KeywordRestorePoint[],
   labels: UndoLabels,
+  onUndone?: () => void,
 ): UndoToastAction | undefined {
   if (!client || points.length === 0) return undefined;
   return {
@@ -121,8 +122,9 @@ export function undoKeywordAction(
         if (failed) {
           console.error("Failed to undo:", failed.reason);
           toast.error(labels.failed);
-        } else {
+        } else if (results.every((r) => r.status === "fulfilled" && r.value !== false)) {
           confirmUndone(labels.undone ?? labels.done);
+          onUndone?.();
         }
       })();
     },
@@ -309,11 +311,12 @@ export function toastWithUndo(title: string, undo: UndoToastAction | undefined, 
  * resolves `false` did nothing: a plugin vetoed it (and told the user why) or
  * there was nothing to act on, so there is no success to report. `undo` goes
  * on the success toast only: after a partial failure the list is reloaded and
- * the error says what stayed.
+ * the error says what stayed. `failure`: why this action failed, from the action
+ * itself; the store's error can be about a folder opened meanwhile.
  */
 export async function runBatchEmailAction(
   get: StoreGet, set: StoreSet, run: () => Promise<boolean | void>,
-  messages: { success?: string; successMessage?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean },
+  messages: { success?: string; successMessage?: string; error: string; describeError?: (error: unknown) => string | undefined; undo?: ToastAction; isCurrent?: () => boolean; failure?: () => string | undefined },
 ): Promise<void> {
   // An error left over from an earlier action is not this action's outcome.
   set({ error: null });
@@ -329,7 +332,7 @@ export async function runBatchEmailAction(
   }
   // `isCurrent` false: the view this action ran in is gone, so is its feedback.
   if (messages.isCurrent?.() === false) return;
-  const storeError = get().error;
+  const storeError = messages.failure ? messages.failure() : get().error;
   if (storeError) {
     toast.error(messages.error, storeError);
   } else if (ran !== false && messages.success) {

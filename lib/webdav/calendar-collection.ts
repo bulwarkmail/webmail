@@ -67,6 +67,16 @@ export async function mkCalendarCollection(opts: {
 
 /** Key prefix of the entries parseCalendarCollectionComponents adds by display name. */
 const NAME_KEY = '\u0000name:';
+/** Disjoint key builders for shared-owner entries so collection ids can never collide with display names. */
+const ownerIdKey = (owner: string, id: string) => `\u0000owner-id:${owner.toLowerCase()}\u0000${id}`;
+const ownerNameKey = (owner: string, name: string) => `\u0000owner-name:${owner.toLowerCase()}\u0000${name}`;
+
+/** Whether `path` matches `expected` in full, or as a suffix left after a reverse proxy strips its mount prefix. */
+function matchesFromRoot(path: string[], expected: string[], minLength: number): boolean {
+  if (path.length < minLength || path.length > expected.length) return false;
+  const offset = expected.length - path.length;
+  return path.every((segment, i) => segment === expected[offset + i]);
+}
 
 /** The PROPFIND waits in front of the calendar list, so it gets a short leash. */
 const COMPONENTS_TIMEOUT_MS = 10_000;
@@ -85,27 +95,24 @@ function davPathSegments(hrefOrUrl: string): string[] | null {
 
 /**
  * Parses CalDAV multistatus PROPFIND XML response and extracts the
- * supported-calendar-component-set for each collection, keyed by its path
- * segment, and once more by its display name where no other collection has
- * that name (see davComponentsFor).
+ * supported-calendar-component-set for each collection.
  *
- * `homePath` is the calendar home the PROPFIND asked for. Stalwart's Depth 1
- * listing of a home also holds the collections other accounts share with the
- * user (/dav/cal/team%40example.org/default/), which would clash with the
- * user's own by path and by name; with `homePath` only the home's own
- * collections are kept.
+ * Collections in `homePath` (or all collections when `homePath` is omitted)
+ * are keyed by their path segment and unique display name. Collections under
+ * any account owner segment (`/dav/cal/<owner>/<collection>/`) are also keyed
+ * under that owner so shared calendars can be matched without clashing with
+ * the login's own collections.
  */
 export function parseCalendarCollectionComponents(xml: string, homePath?: string): Record<string, CalendarComponentType[]> {
   const result: Record<string, CalendarComponentType[]> = {};
   if (!xml || typeof xml !== 'string') return result;
   const byName = new Map<string, CalendarComponentType[] | null>();
-  // Compared by its last two segments (cal/<user>): a reverse proxy may mount
-  // the server under a prefix that the server's own hrefs leave out. Decoded
-  // and in any case: the home carries the login as typed (Linus@Example.org),
-  // the server's hrefs its own spelling (linus%40example.org).
-  const homeKey = (segments: string[]) => segments.slice(-2).map((segment) => segment.toLowerCase());
+  const byOwnerName = new Map<string, Map<string, CalendarComponentType[] | null>>();
   const homeSegments = homePath === undefined ? null : davPathSegments(homePath);
-  const home = homeSegments ? homeKey(homeSegments) : undefined;
+  const homeLower = homeSegments && homeSegments.length >= 2
+    ? homeSegments.map((segment) => segment.toLowerCase())
+    : null;
+  const homeRoot = homeLower ? homeLower.slice(0, -1) : null;
 
   try {
     const doc = parseXmlData(xml);
@@ -122,10 +129,6 @@ export function parseCalendarCollectionComponents(xml: string, homePath?: string
 
       const segments = davPathSegments(hrefEl.textContent);
       if (!segments || segments.length === 0) continue;
-      if (home) {
-        const parent = homeKey(segments.slice(0, -1));
-        if (parent.length !== home.length || parent.some((segment, k) => segment !== home[k])) continue;
-      }
 
       const resTypeNode = resp.getElementsByTagNameNS('DAV:', 'resourcetype')[0];
       const hasCalendarType = Boolean(resTypeNode?.getElementsByTagNameNS('urn:ietf:params:xml:ns:caldav', 'calendar').length);
@@ -143,15 +146,44 @@ export function parseCalendarCollectionComponents(xml: string, homePath?: string
           comps.push(name as CalendarComponentType);
         }
       }
-      if (comps.length > 0) {
+      if (comps.length === 0) continue;
+
+      const displayName = resp.getElementsByTagNameNS('DAV:', 'displayname')[0]?.textContent?.trim();
+      const parentLower = segments.slice(0, -1).map((segment) => segment.toLowerCase());
+      const inHome = !homeLower || matchesFromRoot(parentLower, homeLower, 2);
+
+      if (inHome) {
         result[collectionId] = comps;
-        const displayName = resp.getElementsByTagNameNS('DAV:', 'displayname')[0]?.textContent?.trim();
         // A name two collections share identifies neither.
         if (displayName) byName.set(displayName, byName.has(displayName) ? null : comps);
+      }
+
+      if (segments.length >= 3) {
+        const parentRoot = parentLower.slice(0, -1);
+        const inCalendarRoot = homeRoot
+          ? matchesFromRoot(parentRoot, homeRoot, 1)
+          : (parentRoot[parentRoot.length - 1] === 'cal' && (parentRoot.length === 1 || (parentRoot.length === 2 && parentRoot[0] === 'dav')));
+        if (inCalendarRoot) {
+          const owner = segments[segments.length - 2].toLowerCase();
+          result[ownerIdKey(owner, collectionId)] = comps;
+          if (displayName) {
+            let ownerNames = byOwnerName.get(owner);
+            if (!ownerNames) {
+              ownerNames = new Map();
+              byOwnerName.set(owner, ownerNames);
+            }
+            ownerNames.set(displayName, ownerNames.has(displayName) ? null : comps);
+          }
+        }
       }
     }
     for (const [displayName, comps] of byName) {
       if (comps) result[NAME_KEY + displayName] = comps;
+    }
+    for (const [owner, ownerNames] of byOwnerName) {
+      for (const [displayName, comps] of ownerNames) {
+        if (comps) result[ownerNameKey(owner, displayName)] = comps;
+      }
     }
   } catch (error) {
     console.error('Failed to parse CalDAV calendar components XML:', error);
@@ -215,12 +247,23 @@ export async function fetchCalendarCollectionComponents(
  * mkCalendarCollection picks), not by the JMAP calendar id, and gives no
  * property linking the two; the display name is the link where it names one
  * collection and one calendar.
+ *
+ * When `ownerName` is given (for a shared account), only entries recorded
+ * under that owner's path segment are checked so a shared calendar can never
+ * match a collection in the login's own home.
  */
 export function davComponentsFor(
   calendar: { id: string; name?: string },
   davComponents: Record<string, CalendarComponentType[]>,
   calendars: Array<{ name?: string }>,
+  ownerName?: string,
 ): CalendarComponentType[] | undefined {
+  if (ownerName) {
+    const byId = davComponents[ownerIdKey(ownerName, calendar.id)];
+    if (byId) return byId;
+    if (!calendar.name || calendars.filter((c) => c.name === calendar.name).length !== 1) return undefined;
+    return davComponents[ownerNameKey(ownerName, calendar.name)];
+  }
   const byId = davComponents[calendar.id];
   if (byId) return byId;
   if (!calendar.name || calendars.filter((c) => c.name === calendar.name).length !== 1) return undefined;

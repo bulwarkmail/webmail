@@ -8,15 +8,16 @@
  */
 
 import { FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY } from '@/lib/files-login-lists';
+import { OWN_TAGS_KEY, joinOwnTags } from '@/lib/own-tags-storage';
 
 const TEMPLATES_KEY = 'account-templates';
 /**
- * File names and folders, the templates' texts, calendar subscriptions (their addresses are often
+ * File names and folders, the templates' texts, the names of tags, calendar subscriptions (their addresses are often
  * secret). They may be in no other place.
  */
 const OWN_KEYS = [
   FAVORITES_BY_LOGIN_KEY, RECENT_BY_LOGIN_KEY, 'files-favorites', 'files-recent-files',
-  TEMPLATES_KEY, 'template-storage', 'calendar-storage',
+  TEMPLATES_KEY, OWN_TAGS_KEY, 'template-storage', 'calendar-storage',
 ];
 /** What plugins store (notes on messages, for one): many small values, sealed as one per account. */
 const PLUGIN_VALUES_PREFIX = 'plugin:';
@@ -60,7 +61,7 @@ function partsOf(key: string, value: string): OwnPart[] {
     }
   }
   const json = parsed(value);
-  if (key === FAVORITES_BY_LOGIN_KEY || key === RECENT_BY_LOGIN_KEY) {
+  if (key === FAVORITES_BY_LOGIN_KEY || key === RECENT_BY_LOGIN_KEY || key === OWN_TAGS_KEY) {
     return isMap(json) ? Object.entries(json).map(([login, list]) => part(login, { [login]: list })) : whole(null);
   }
   if (key === TEMPLATES_KEY && isMap(json) && isMap(json.state) && isMap(json.state.personal)) {
@@ -115,6 +116,8 @@ export function joinOwnWork(key: string, older: string, newer: string): string {
   if (isBlank(key, older)) return newer;
   const [before, after] = [parsed(older), parsed(newer)];
   if (before === undefined || after === undefined) return newer;
+  // Joined entry by entry, a deleted tag would come back.
+  if (key === OWN_TAGS_KEY) return joinOwnTags(older, newer);
   const both = joined(before, after, !isPluginValue(key));
   // Read by the older version's rules: a store's migration takes what is newer already as it is.
   if (isMap(both) && isMap(before) && isMap(after) && typeof before.version === 'number' && typeof after.version === 'number') {

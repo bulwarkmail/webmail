@@ -15,7 +15,7 @@ export const WEB_APP_STARTS_PER_CLIENT = 10;
 export const WEB_APP_STARTS_IN_ALL = 1000;
 
 const startBudget = createFailureBudget({ name: 'web-app-start', clientMax: WEB_APP_STARTS_PER_CLIENT, globalMax: WEB_APP_STARTS_IN_ALL });
-const redeemBudget = createFailureBudget({ name: 'web-app-redeem', clientMax: 10, globalMax: Infinity });
+const redeemBudget = createFailureBudget({ name: 'web-app-redeem', clientMax: 10, widerMax: [40, 80], globalMax: Infinity });
 
 export async function reserveWebAppStart(client: string, now = Date.now()): Promise<boolean> {
   return (await startBudget.reserve(client, now)) !== null;

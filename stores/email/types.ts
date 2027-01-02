@@ -276,16 +276,16 @@ export interface EmailStore {
    */
   scheduledAccountScope: string | null;
   pendingUndoSend: PendingUndoSend | null;
-  /** Submission ids the last Scheduled refresh got from the server, Undo holds included. */
+  /** The sends the last Scheduled refresh got from the server (undoHoldKey), Undo holds included. */
   lastScheduledSubmissionIds: ReadonlySet<string>;
   /**
-   * Sends in their Undo time, from this window or a pop-out, by submission id:
+   * Sends in their Undo time, from this window or a pop-out, by login, account and submission id (undoHoldKey):
    * when the server lets each go. They aren't scheduled mail, so Scheduled
    * neither counts nor lists them (compose-p3-9).
    */
   undoHolds: ReadonlyMap<string, number>;
   /** A send in its Undo time: kept out of Scheduled, which is asked again once it went. */
-  noteUndoHold: (client: IJMAPClient, submissionId: string, sendAt: string) => void;
+  noteUndoHold: (client: IJMAPClient, submissionId: string, sendAt: string, accountId?: string) => void;
 
   setViewingAccount: (accountId: string | null) => void;
   /**
@@ -366,7 +366,8 @@ export interface EmailStore {
   // Eager post-login bootstrap: fires mailboxes/quota/emails so the round-trips
   // overlap with Next's soft-nav + home-page hydration. Safe to call multiple
   // times; later calls are no-ops while a prior one is in flight.
-  prefetchInitialData: (client: IJMAPClient) => Promise<void>;
+  /** `becomesActive`: the caller makes the client's login the active one in the same task. */
+  prefetchInitialData: (client: IJMAPClient, options?: { becomesActive?: boolean }) => Promise<void>;
   loadMoreEmails: (client: IJMAPClient) => Promise<void>;
   /**
    * `ownerAccountId`: the JMAP account a link names for the message (#1351).
@@ -615,30 +616,31 @@ export interface EmailStore {
   cancelAutoMarkThreadAsRead: (threadKey: string) => void;
 
   // Mailbox management
-  createMailbox: (client: IJMAPClient, name: string, parentId?: string, accountId?: string) => Promise<boolean>;
-  renameMailbox: (client: IJMAPClient, mailboxId: string, name: string, options?: { loginId?: string }) => Promise<boolean>;
+  createMailbox: (client: IJMAPClient, name: string, parentId?: string, accountId?: string, change?: FolderChange) => Promise<boolean>;
+  renameMailbox: (client: IJMAPClient, mailboxId: string, name: string, options?: { loginId?: string } & FolderChange) => Promise<boolean>;
   deleteMailbox: (client: IJMAPClient, mailboxId: string, options?: { removeEmails?: boolean }) => Promise<boolean>;
-  setMailboxRole: (client: IJMAPClient, mailboxId: string, role: string | null) => Promise<void>;
+  setMailboxRole: (client: IJMAPClient, mailboxId: string, role: string | null, change?: FolderChange) => Promise<void>;
   /**
    * Subscribes to a folder or unsubscribes from it on the server (JMAP
    * isSubscribed, IMAP SUBSCRIBE). Shown at once, undone if the server says no.
    */
-  setMailboxSubscribed: (client: IJMAPClient, mailboxId: string, isSubscribed: boolean) => Promise<void>;
-  reorderMailboxes: (client: IJMAPClient, orderedIds: string[]) => Promise<void>;
+  setMailboxSubscribed: (client: IJMAPClient, mailboxId: string, isSubscribed: boolean, change?: FolderChange) => Promise<void>;
+  reorderMailboxes: (client: IJMAPClient, orderedIds: string[], change?: FolderChange) => Promise<void>;
   moveMailbox: (
     client: IJMAPClient,
     mailboxId: string,
     newParentId: string | null,
     orderedSiblingIds?: string[],
     scope?: MailboxMoveScope,
+    change?: FolderChange,
   ) => Promise<void>;
   /** Reparents several folders at once; resolves with the ids the server refused. */
-  moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null) => Promise<string[]>;
+  moveMailboxes: (client: IJMAPClient, mailboxIds: string[], newParentId: string | null, change?: FolderChange) => Promise<string[]>;
   emptyMailbox: (client: IJMAPClient, mailboxId: string, confirmedChildren?: Mailbox[], confirmedCount?: number) => Promise<boolean>;
   /** How many messages were marked read; null when a plugin stopped it. */
-  markMailboxAsRead: (client: IJMAPClient, mailboxId: string) => Promise<number | null>;
+  markMailboxAsRead: (client: IJMAPClient, mailboxId: string, change?: FolderChange) => Promise<number | null>;
   /** Every unread message in the account; null when a plugin stopped it. */
-  markAllMailboxesAsRead: (client: IJMAPClient) => Promise<number | null>;
+  markAllMailboxesAsRead: (client: IJMAPClient, change?: FolderChange) => Promise<number | null>;
 
   // Unified mailbox operations
   fetchUnifiedEmails: (accounts: UnifiedAccountClient[], role: UnifiedMailboxRole) => Promise<void>;
@@ -704,6 +706,12 @@ export type MoveFolders =
 export interface ListRow {
   key: string;
   members: string[];
+}
+
+/** Whose folders a change is for, when not those of the login whose folder is open. */
+export interface FolderChange {
+  /** The active login's, which the folder list and Settings show whatever is open. */
+  ofActiveLogin?: boolean;
 }
 
 /**

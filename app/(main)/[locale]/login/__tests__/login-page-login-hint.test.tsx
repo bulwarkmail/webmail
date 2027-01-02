@@ -36,7 +36,11 @@ vi.mock('@/hooks/use-config', () => ({
   }),
 }));
 
+vi.mock('@/lib/offline/offline-mode', () => ({ waitingIn: async () => ({ messages: 0, changes: 2 }), confirmLoss: () => {} }));
+
 const { default: LoginPage } = await import('../page');
+const { registerPartialCatalog } = await import('@/i18n/catalog-ready');
+const { writeEnabled } = await import('@/lib/offline/state');
 const { useAuthStore } = await import('@/stores/auth-store');
 const { useAccountStore } = await import('@/stores/account-store');
 
@@ -107,6 +111,28 @@ describe('the address handed over in login_hint', () => {
     fireEvent.click(list.querySelector('[data-testid="pending-account-remove"]')!);
     await waitFor(() => expect(useAccountStore.getState().accounts).toEqual([]));
     expect(screen.queryByTestId('pending-accounts')).not.toBeInTheDocument();
+  });
+
+  it('says how many unsent messages go before it forgets a pending account, and keeps it on Cancel', async () => {
+    const saved = { ...entry('sam@example.org@mail.example.org', 'sam@example.org'), awaitingSignIn: true, isConnected: false };
+    useAccountStore.setState({ accounts: [saved] } as never);
+    writeEnabled([saved.id]);
+    useAuthStore.setState({ isAuthenticated: false, activeAccountId: null });
+    render(<LoginPage />);
+    const remove = (await screen.findByTestId('pending-accounts')).querySelector('[data-testid="pending-account-remove"]')!;
+    const askedWith = async (text: string) => {
+      fireEvent.click(remove);
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+      await waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument());
+    };
+    await askedWith('remove_unsent');
+    // Without the rest of the catalog the numbers have no words.
+    const loaded = registerPartialCatalog(async () => false);
+    await askedWith('remove_unsent_unknown');
+    loaded();
+    expect(useAccountStore.getState().accounts).toHaveLength(1);
+    writeEnabled([]);
   });
 
   it('is filled in, its server is looked up at once, and the password field has the caret', async () => {

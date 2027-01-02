@@ -13,29 +13,32 @@ import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
 import { useConfirmDialog } from '@/hooks/use-confirm-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { IntlProvider, LOCALE_LOADERS } from '../intl-provider';
+import { useAskInPlace, type AskInPlaceOptions } from '@/components/ui/ask-in-place';
 import { useLocaleStore } from '@/stores/locale-store';
+import { useToastStore } from '@/stores/toast-store';
 
-function DeferredHarness({ useFactory = false }: { useFactory?: boolean }) {
+/** `early`: the texts are read at the click, without waiting for them. */
+function DeferredHarness({ useFactory = false, early = false }: { useFactory?: boolean; early?: boolean }) {
   const t = useTranslations();
   const { dialogProps, confirm } = useConfirmDialog();
 
   const onAsk = async () => {
     if (useFactory) {
-      await confirm(() => ({
+      answers.push(await confirm(() => ({
         title: t('remove_questions.delete_forever_title'),
         message: t('remove_questions.delete_forever_message'),
         confirmText: t('reader_actions.delete_forever'),
         variant: 'destructive',
-      }));
+      })));
       return;
     }
-    if (!isFullCatalogReady()) await waitForFullCatalog();
-    await confirm({
+    if (!early && !isFullCatalogReady()) await waitForFullCatalog();
+    answers.push(await confirm({
       title: t('remove_questions.delete_forever_title'),
       message: t('remove_questions.delete_forever_message'),
       confirmText: t('reader_actions.delete_forever'),
       variant: 'destructive',
-    });
+    }));
   };
 
   return (
@@ -46,10 +49,29 @@ function DeferredHarness({ useFactory = false }: { useFactory?: boolean }) {
   );
 }
 
+/** The question in the row it is about. `known`: one the first screen has the words for. */
+function InPlaceHarness({ known = false, early = false }: { known?: boolean; early?: boolean }) {
+  const t = useTranslations('remove_questions');
+  const ask = useAskInPlace();
+  const onAsk = async () => {
+    const question = (): AskInPlaceOptions => ({
+      at: 'row', variant: 'destructive', title: known ? t('delete_title', { count: 1 }) : t('delete_forever_title'),
+      message: known ? t('delete_message', { count: 1 }) : t('delete_forever_message'), ...(known ? { confirmText: t('delete', { count: 1 }) } : {}),
+    });
+    answers.push(await ask.confirm(early ? question() : question));
+  };
+  return <>{ask.place('row', <button type="button" onClick={() => void onAsk()}>ask</button>)}{ask.fallback}</>;
+}
+
+let answers: boolean[] = [];
+const toasts = () => useToastStore.getState().toasts.map(({ type, title }) => `${type} ${title}`);
+
 const originalEnLoader = LOCALE_LOADERS.en;
 const originalLocale = useLocaleStore.getState().locale;
 
 beforeEach(() => {
+  answers = [];
+  useToastStore.setState({ toasts: [] });
   useLocaleStore.setState({ locale: 'en' });
   // Prevent the idle timer from loading before our test clicks "ask".
   (window as unknown as { __holdCatalogRest?: boolean }).__holdCatalogRest = true;
@@ -113,22 +135,71 @@ describe('ConfirmDialog waits for full locale catalog before opening (#2176)', (
     expect(screen.getByRole('button', { name: 'Delete forever' })).toBeInTheDocument();
   });
 
-  it('falls back safely without hanging or showing blank buttons when offline chunk load fails', async () => {
+  it.each([['a prepared question', false], ['a factory', true]])('does not ask when the texts fail to load, and says what helps: %s', async (_what, useFactory) => {
     const partial = await loadFirstScreenCatalog('en', '/en/mail/folder/trash');
     LOCALE_LOADERS.en = vi.fn().mockRejectedValue(new Error('offline'));
 
     render(
       <IntlProvider locale="en" messages={partial} partial>
-        <DeferredHarness />
+        <DeferredHarness useFactory={useFactory} />
       </IntlProvider>,
     );
 
     fireEvent.click(screen.getByText('ask'));
 
-    // Does not hang, and uses non-blank confirm_dialog fallbacks from the first-screen catalog.
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent?.trim().length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    await waitFor(() => expect(toasts()).toEqual(["error This couldn't be loaded. Check your connection or reload the page."]));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(answers).toEqual([false]);
+  });
+
+  it('asks in the page only with its words, too', async () => {
+    const partial = await loadFirstScreenCatalog('en', '/en/mail/folder/trash');
+    LOCALE_LOADERS.en = vi.fn().mockRejectedValueOnce(new Error('offline')).mockImplementation(originalEnLoader);
+
+    render(
+      <IntlProvider locale="en" messages={partial} partial>
+        <InPlaceHarness />
+      </IntlProvider>,
+    );
+
+    fireEvent.click(screen.getByText('ask'));
+    await waitFor(() => expect(toasts()).toEqual(["error This couldn't be loaded. Check your connection or reload the page."]));
+    expect([screen.queryByRole('group'), answers]).toEqual([null, [false]]);
+
+    // The next click finds them.
+    fireEvent.click(screen.getByText('ask'));
+    expect(await screen.findByRole('group')).toHaveTextContent("Delete this message forever?");
+  });
+
+  it.each([['a dialog', DeferredHarness], ['the page', InPlaceHarness]])('does not ask with words read before they came, in %s', async (_where, Harness) => {
+    LOCALE_LOADERS.en = originalEnLoader;
+    render(
+      <IntlProvider locale="en" messages={await loadFirstScreenCatalog('en', '/en/mail/folder/trash')} partial>
+        <Harness early />
+      </IntlProvider>,
+    );
+
+    fireEvent.click(screen.getByText('ask'));
+    await waitFor(() => expect(answers).toEqual([false]));
+    expect([screen.queryByRole('alertdialog'), screen.queryByRole('group')]).toEqual([null, null]);
+    expect(toasts()).toHaveLength(1);
+
+    fireEvent.click(screen.getByText('ask'));
+    expect(await screen.findByText('Delete this message forever?')).toBeInTheDocument();
+  });
+
+  it('still asks a question the first screen has the words for', async () => {
+    const partial = await loadFirstScreenCatalog('en', '/en/mail/folder/trash');
+    LOCALE_LOADERS.en = vi.fn().mockRejectedValue(new Error('offline'));
+
+    render(
+      <IntlProvider locale="en" messages={partial} partial>
+        <InPlaceHarness known />
+      </IntlProvider>,
+    );
+
+    fireEvent.click(screen.getByText('ask'));
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(toasts()).toEqual([]);
   });
 });

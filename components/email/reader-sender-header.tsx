@@ -3,7 +3,7 @@
 import type { useConversationDrag } from "@/hooks/use-email-file-drag";
 import type { MouseEvent, ReactNode } from "react";
 import type { useTranslations } from "next-intl";
-import type { ContactCard, Email, EmailAddress, Identity } from "@/lib/jmap/types";
+import type { ContactCard, Email, EmailAddress, Identity, Mailbox } from "@/lib/jmap/types";
 import type { ResolvedSender } from "@/lib/plugin-sandbox/sender-resolve";
 import type { EmailBlobContext } from "@/stores/email/types";
 import type { extractListHeaders } from "@/lib/email-headers";
@@ -26,6 +26,7 @@ import { MessageRecipientsLine } from "./message-details";
 import { ConversationDate, ignoreConversationHeaderClick } from "./mv-conversation";
 import type { ReaderBarAction, ReaderBarActions } from "./reader-bar-actions";
 import { ReceivedLabelChip } from "./received-label-chip";
+import { ConversationMessageChips } from "./conversation-message-chips";
 import { RecipientPopover } from "./recipient-popover";
 import { SenderNameLine } from "./sender-name-line";
 import { UnsubscribeBanner } from "./unsubscribe-banner";
@@ -79,6 +80,14 @@ export interface ReaderSenderHeaderProps {
   handlePrint: () => void;
   /** Delete in the open message's ⋮ in a conversation: this message alone (#2124). */
   onDelete?: () => void;
+  /** Move in that ⋮: this message alone, to a folder (#2703). */
+  onMoveToMailbox?: (mailboxId: string) => void;
+  /** Tag in that ⋮: assign or remove one tag on this message alone (#2703). */
+  onSetTag?: (tagId: string) => void;
+  /** The folders Move offers, and the folder the conversation was opened from. */
+  mailboxes?: Mailbox[];
+  moveHeading?: string;
+  selectedMailbox?: string;
   /** The toolbar's buttons, when they sit at the end of the sender's line: in place of the line's own. */
   headerActions?: ReactNode;
   /** The header stands above the subject, with the date on the recipients' line and the star after the buttons. */
@@ -113,7 +122,8 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
     currentUserEmail, viewContact, barActions, onReplyAll, onForward, onToggleStar, isStarred, isDraft, isScheduled,
     savedFile, mvViewer, mvMobileViewer, inConversation, conversationPane, mvOpenIndex, mvBefore, mvAfter, setMvOpenFolded,
     showFullHeaders, setShowFullHeaders, listHeaders, shouldShowUnsubBanner, handleSendMailtoUnsubscribe,
-    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete, headerActions, aboveSubject,
+    dismissUnsubBanner, blobSource, devices, handlePrint, onDelete, onMoveToMailbox, onSetTag,
+    mailboxes, moveHeading, selectedMailbox, headerActions, aboveSubject,
   } = p;
   const [reply, replyAll, forward] = barActions.replies;
   // In a conversation, a click on the sender line folds the open
@@ -146,6 +156,7 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
       <ReceivedLabelChip email={email} />
       <ImportanceChip email={email} />
       <EmailIdentityBadge email={email} identities={identities} />
+      {mvBefore.length + mvAfter.length > 0 && <ConversationMessageChips email={email} showTags={false} />}
     </>
   );
   const unsubscribe = (phone?: true) => shouldShowUnsubBanner && listHeaders?.listUnsubscribe && (
@@ -311,6 +322,11 @@ export function renderReaderSenderHeaders(p: ReaderSenderHeaderProps): ReactNode
                             blobSource={blobSource}
                             onPrint={devices.noPrint ? undefined : () => handlePrint()}
                             onDelete={onDelete}
+                            onMoveToMailbox={onMoveToMailbox}
+                            onSetTag={onSetTag}
+                            mailboxes={mailboxes}
+                            moveHeading={moveHeading}
+                            selectedMailbox={selectedMailbox}
                           />
                         )}
                       </span>

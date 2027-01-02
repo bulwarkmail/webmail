@@ -14,9 +14,10 @@ import { isStoreUnavailable, storeUnavailableResponse } from '@/lib/auth/store-u
 import type { BudgetAttempt } from '@/lib/auth/verify-budget';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { jmapServerAllowed } from '@/lib/desktop/policy-schema';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { storeIdToken } from '@/lib/oauth/end-session';
 import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
+import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 import { refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
@@ -111,7 +112,11 @@ export const POST = noStore(async function POST(request: NextRequest) {
       // A server the user typed is in no configured list: the refresh is told
       // where the token belongs and which client it was issued to, as the
       // park route signed in (lib/oauth/custom-upstream.ts).
-      const upstream = parked.custom ? await typedServerClient(parked.server_url) : null;
+      const upstream = parked.custom
+        ? (parked.client_id
+          ? { serverUrl: parked.server_url.replace(/\/+$/, ''), clientId: parked.client_id }
+          : await typedServerClient(parked.server_url))
+        : null;
       if (upstream) writeCustomUpstream(cookieStore, slot, upstream, remember);
       // The token is renewed and revoked only at the server that issued it.
       writeSignInStamp(cookieStore, slot, {
@@ -120,12 +125,15 @@ export const POST = noStore(async function POST(request: NextRequest) {
         serverId: parked.server_id,
         ...(parked.password_login ? { passwordLogin: true } : {}),
         ...(upstream ? { customServer: upstream.serverUrl } : {}),
+        ...(!upstream && parked.client_id ? { clientId: parked.client_id } : {}),
+        ...(!upstream && parked.client_registered ? { clientRegistered: true } : {}),
       }, options);
     }
     const serverCookie = refreshTokenServerCookieName(slot);
     if (parked.server_id) cookieStore.set(serverCookie, parked.server_id, getCookieOptions());
-    else cookieStore.delete(serverCookie);
+    else deleteCookie(cookieStore, serverCookie);
     storeIdToken(cookieStore, slot, parked.id_token, request.nextUrl.basePath, [parked.refresh_token, parked.server_id, aside], remember);
+    makeRoomForTokens(cookieStore, slot, [parked.refresh_token, parked.server_id, aside]);
 
     return NextResponse.json({
       flow: 'tokens',

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { registerAccountStore } from '@/lib/account-state-manager';
 import { persist } from 'zustand/middleware';
 import type { ContactCard, AddressBook, AddressBookRights, ContactMedia } from '@/lib/jmap/types';
+import { foldCase } from '@/lib/lower-case-same-length';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { loadScopedPrincipalDirectory } from '@/lib/directory-scope';
 import { generateUUID } from '@/lib/uuid';
@@ -84,11 +85,17 @@ type CardsLoadResult =
   | { ok: true; contacts: ContactCard[]; startedAt: number }
   | { ok: false; error: unknown; startedAt: number };
 
+/** Whether the last `loadCards` for each client came from the device's offline copy rather than the server. */
+const cardsFromDevice = new WeakMap<IJMAPClient, boolean>();
+
 /** Every contact of a login. With photos that is hundreds of MB, so nobody asks for it beside a load that is running. */
 const loadCards = sharedLoad(async (client: IJMAPClient, options: { background?: boolean }): Promise<CardsLoadResult> => {
   const startedAt = ++contactOrderSeq;
+  const offlineBefore = Boolean(client.isOfflineOnly?.() || isLoginOffline(client));
   try {
-    return { ok: true, contacts: await client.getAllContacts({ ...options, batch: true }), startedAt };
+    const contacts = await client.getAllContacts({ ...options, batch: true });
+    cardsFromDevice.set(client, offlineBefore || Boolean(client.isOfflineOnly?.() || client.answeredFromDevice?.() || isLoginOffline(client)));
+    return { ok: true, contacts, startedAt };
   } catch (error) {
     return { ok: false, error, startedAt };
   }
@@ -158,6 +165,14 @@ export function hasOwnContactsAnswer(client: IJMAPClient | null): boolean {
   if (!client) return false;
   const open = openAccounts(client);
   return !open.has(EVERY) && !open.has('');
+}
+
+/** Whether every contact account of `client` answered from the server in full in this epoch (no failed account, no offline copy). */
+export function hasAllServerContacts(client: IJMAPClient | null): boolean {
+  if (!client || client.isOfflineOnly?.() || isLoginOffline(client)) return false;
+  if (client.supportsContacts && !client.supportsContacts()) return false;
+  if (cardsFromDevice.get(client) !== false) return false;
+  return openAccounts(client).size === 0;
 }
 
 /** The server of this login can't be reached; another login's may be. */
@@ -1213,7 +1228,7 @@ export const useContactStore = create<ContactStore>()(
         const { contacts, addressBooks } = get();
         if (!query || query.length < 1) return [];
 
-        const lower = query.toLowerCase();
+        const lower = foldCase(query);
         const results: RecipientSuggestion[] = [];
         // Every match is collected and ranked: a word that starts with the
         // query ("an": Anna, an@x) before one that only contains it
@@ -1278,7 +1293,7 @@ export const useContactStore = create<ContactStore>()(
               }
               continue;
             }
-            const rank = matchRank(lower, p.name, addr, p.description);
+            const rank = matchRank(lower, p.name, p.email, p.description);
             if (rank >= 0) {
               const displayName = p.description || p.name;
               const name = displayName !== p.email ? displayName : '';
@@ -1307,7 +1322,7 @@ export const useContactStore = create<ContactStore>()(
           for (const rec of [...collected, ...recentRecipients, ...shared]) {
             const addr = rec.email.toLowerCase();
             if (seenRecent.has(addr)) continue;
-            const rank = matchRank(lower, addr, rec.name);
+            const rank = matchRank(lower, rec.email, rec.name);
             if (rank >= 0) {
               add({ name: rec.name, email: rec.email }, rank);
               seenRecent.add(addr);

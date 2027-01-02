@@ -18,7 +18,8 @@ import type { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
 import { parseJmapServers, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
-import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { parseOAuthClientId } from '@/lib/auth/stalwart-login-request';
+import { deleteCookie, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { mailServerRefusedByDevicePolicy } from '@/lib/desktop/server-policy';
@@ -45,13 +46,14 @@ export async function resolveCustomUpstream(serverUrl: unknown, clientId: unknow
 }
 
 async function checkedUpstream(serverUrl: unknown, clientId: unknown): Promise<CustomUpstream | null> {
-  if (typeof serverUrl !== 'string' || !serverUrl || typeof clientId !== 'string' || !clientId) return null;
+  const validClientId = parseOAuthClientId(clientId);
+  if (typeof serverUrl !== 'string' || !serverUrl || !validClientId) return null;
   await configManager.ensureLoaded();
   const servers = parseJmapServers(configManager.get<unknown>('jmapServers', []));
   const trusted = resolveTrustedJmapUrl(serverUrl, configManager.get<string>('jmapServerUrl', ''), servers) !== null;
   if (!trusted && !IS_DESKTOP_BUILD && !configManager.get<boolean>('allowCustomJmapEndpoint', false)) return null;
   if (!trusted && !(await isPublicHttpUrl(serverUrl))) return null;
-  return { serverUrl: serverUrl.replace(/\/+$/, ''), clientId, trusted };
+  return { serverUrl: serverUrl.replace(/\/+$/, ''), clientId: validClientId, trusted };
 }
 
 export function writeCustomUpstream(
@@ -80,5 +82,5 @@ export async function readCustomUpstream(cookieStore: CookieStore, slot: number)
 
 export function clearCustomUpstream(cookieStore: CookieStore, slot: number): void {
   const name = customUpstreamCookieName(slot);
-  if (cookieStore.get(name)) cookieStore.delete(name);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }

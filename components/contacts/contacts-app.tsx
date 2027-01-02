@@ -52,7 +52,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
   const { accountClients, launchedFile, listPane, multiAccountEnabled, refreshIndicator, sidebarPane } = page.links;
   const { allKeywords, allOrganizations, displayedContacts, groups, individuals, selectedContact, selectedGroup, selectedGroupMembers, sidePanel, sidePanelTitle } = page.data;
   const { canMoveContacts, handleCreateAddressBook, handleDeleteAddressBook, handleDeleteKeyword, handleDropContacts, handleDropContactsToCategory, handleImportContacts, loadContactsBeforeImport, handleImported, handleMoveContacts, handleRenameAddressBook, handleRenameKeyword, handleSelectCategory, handleUpdateFromImport, isContactReadOnly, movingFromBookId, startCreateAddressBook, writableBooks } = page.categories;
-  const { duplicateGroups, handleAddContactToGroup, handleBulkMerge, handleCancel, handleCopyToNew, handleCreateNew, handleDelete, handleDeleteContact, handleEdit, handleEditContact, handleMergeCards, handleRemoveRelated, handleSaveEdit, handleSaveNew, handleSelectContact, mergeable, openBookId, runMerge } = page.contactActions;
+  const { dismissedCount, duplicateGroups, handleAddContactToGroup, handleBulkMerge, handleCancel, handleCopyToNew, handleCreateNew, handleDelete, handleDeleteContact, handleEdit, handleEditContact, handleMergeCards, handleNotDuplicate, handleRemoveNotDuplicate, handleRemoveRelated, handleSaveEdit, handleSaveNew, handleSelectContact, handleToggleShowDismissed, hasDismissedMarks, markedDuplicateGroups, mergeable, openBookId, runMerge, showingDismissed } = page.contactActions;
   const { handleAddDirectoryEntryToContacts, handleBulkAddToGroup, handleBulkAddToGroupConfirm, handleBulkCompose, handleBulkDelete, handleBulkExport, handleComposeContact, handleComposeDirectory, handleComposeGroupFromSidebar, handleCreateGroup, handleCreateGroupFromSelection, handleDeleteGroup, handleDeleteGroupFromSidebar, handleEditGroup, handleExportGroup, handleEditGroupFromSidebar, handleRemoveGroupMember, handleSaveGroup } = page.groupActions;
   if (!isAuthenticated) {
     return isEmbedded
@@ -162,6 +162,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
       onCreateAddressBook={client ? startCreateAddressBook : undefined}
       newAddressBook={creatingAddressBook ? { onSave: handleCreateAddressBook, onClose: () => setCreatingAddressBook(false) } : null}
       onImport={fromDrawer(() => setShowImportDialog(true))}
+      onFindDuplicates={duplicateGroups.length > 0 || hasDismissedMarks ? fromDrawer(guard(() => setView("duplicates"))) : undefined}
       onEditGroup={fromDrawer(guard(handleEditGroupFromSidebar))}
       onDeleteGroup={(groupId) => void handleDeleteGroupFromSidebar(groupId)}
       onExportGroup={(groupId) => void handleExportGroup(groupId)}
@@ -457,6 +458,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     createPrefill={createPrefill}
                     defaultBookIdForCreate={defaultBookIdForCreate}
                     directorySelectionPrimary={directorySelectionPrimary}
+                    dismissedCount={dismissedCount}
                     duplicateGroups={duplicateGroups}
                     fetchContactFromServer={fetchContactFromServer}
                     formKey={formKey}
@@ -477,6 +479,8 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     handleEdit={handleEdit}
                     handleEditGroup={handleEditGroup}
                     handleMergeCards={handleMergeCards}
+                    handleNotDuplicate={handleNotDuplicate}
+                    handleRemoveNotDuplicate={handleRemoveNotDuplicate}
                     handleCopyToNew={handleCopyToNew}
                     handleMoveContacts={handleMoveContacts}
                     handleRemoveGroupMember={handleRemoveGroupMember}
@@ -486,10 +490,12 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     handleSaveNew={handleSaveNew}
                     handleSelectCategory={handleSelectCategory}
                     handleSelectContact={handleSelectContact}
+                    handleToggleShowDismissed={handleToggleShowDismissed}
                     individuals={individuals}
                     isContactReadOnly={isContactReadOnly}
                     isMobile={isMobile}
                     keepDraft={keepDraft}
+                    markedDuplicateGroups={markedDuplicateGroups}
                     newGroupMemberIds={newGroupMemberIds}
                     printOff={printOff}
                     profiles={profiles}
@@ -505,6 +511,7 @@ function ContactsAppContent(props: ContactsAppProps = {}) {
                     setOpenDirectoryKey={setOpenDirectoryKey}
                     setSelectedContact={setSelectedContact}
                     setView={setView}
+                    showingDismissed={showingDismissed}
                     supportsSync={supportsSync}
                     t={t}
                     view={view}

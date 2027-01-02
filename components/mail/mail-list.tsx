@@ -83,7 +83,6 @@ export interface MailListProps {
   selectedEmail: Email | null;
   selectedMailbox: string;
   selectionPaneHost: HTMLDivElement | null;
-  setCursorOnly: (next: React.SetStateAction<boolean>) => void;
   setRescheduleTarget: React.Dispatch<React.SetStateAction<Email | null>>;
   t: ReturnType<typeof useTranslations>;
   toastUpdateFailure: (error: unknown) => void;
@@ -107,7 +106,7 @@ export function renderMailList(get: StoreGet, {
   isEmbedded, isLoadingScheduled, isScheduledView, loadListAttachments, loadMoreScheduledEmails,
   markReadWithUndo, mvShell, openEmailInWindow, openInTabRef, paneConversationView, proPaneId, reportDraftOpenFailure,
   reportEditAsNewFailure, searchFilters, searchMailboxId, searchQuery, selectEmail,
-  selectedEmail, selectedMailbox, selectionPaneHost, setCursorOnly,
+  selectedEmail, selectedMailbox, selectionPaneHost,
   setRescheduleTarget, t, toastUpdateFailure, toggleStarWithUndo, viewMailboxes, viewingAccountId,
   windowDoubleClick, onRetry, spaceMenu, onOpenedElsewhere, showSource,
 }: MailListProps) {
@@ -157,7 +156,6 @@ export function renderMailList(get: StoreGet, {
           const open = get().selectedEmail;
           if (open && (!cursorOnly || messageMatcher(email)(open))) return;
           void handleEmailSelect(email, { cursor: true });
-          setCursorOnly(true);
         } : undefined}
         selectedEmailKey={selectedEmail && !isOtherRow(activeEmails, selectedEmail) ? emailKeyFor(selectedEmail) : undefined}
         // Until the first page of the folder has arrived an empty list

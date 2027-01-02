@@ -19,14 +19,14 @@ import { patchViewedFolders } from "@/stores/email/counters";
 import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
-import { seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { isClientOnScreen, listRowSource, loginClient, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { invalidateUnifiedMailboxes, seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
+import { dropSourceMailboxSnapshots, isClientOnScreen, listRowSource, loginClient, loginOfChange, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
 import { startMailFolder } from "@/stores/email/snapshot";
 import { cancelEmailSearch } from "@/stores/email/search-results";
-import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
+import type { EmailStore, FolderChange, StoreGet, StoreSet } from "@/stores/email/types";
 
 /** Writes `update` to the folder list of `browsed`, the login browsed when the action started, or of the active login. */
 function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Mailbox, set: StoreSet, get: StoreGet): void {
@@ -157,27 +157,31 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
   // A later query can fail after earlier pages were written. A skipped
   // refresh would leave the old counts indefinitely. Keep the write error
   // even when a background read fails too.
-  async function markReadInView(client: IJMAPClient, write: () => Promise<number | null>, mailboxId?: string) {
+  async function markReadInView(client: IJMAPClient, write: () => Promise<number | null>, mailboxId?: string, change?: FolderChange) {
     const current = captureEmailListView(get);
     const { selectedMailbox, selectedKeyword, isUnifiedView, viewingAccountId } = get();
+    const viewingId = loginOfChange(get, change);
+    const sameLogin = viewingAccountId === viewingId;
     // The folder itself, or another view (a tag, the unified inbox, another
     // folder) that may show the same messages.
-    const showsFolder = !!selectedMailbox && !selectedKeyword && !isUnifiedView && (!mailboxId || selectedMailbox === mailboxId);
+    const showsFolder = sameLogin && !!selectedMailbox && !selectedKeyword && !isUnifiedView && (!mailboxId || selectedMailbox === mailboxId);
     try {
       return await write();
     } catch (error) {
       if (current()) {
         const refresh = async () => {
-          if (viewingAccountId) await get().fetchAccountMailboxes(resolveActionClient(get, client), viewingAccountId);
+          if (viewingId) await get().fetchAccountMailboxes(resolveActionClient(get, client, viewingId), viewingId);
           else await get().fetchMailboxes(client);
         };
-        await Promise.allSettled([
-          refresh(),
-          get().fetchTagCounts(client),
-          showsFolder
-            ? get().fetchEmails(client, selectedMailbox, { background: true }) : get().refreshCurrentMailbox(client),
-        ]);
-        if (current()) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
+        const recovery: Promise<unknown>[] = [refresh()];
+        if (!viewingId) recovery.push(get().fetchTagCounts(client));
+        if (sameLogin || isUnifiedView) {
+          recovery.push(showsFolder
+            ? get().fetchEmails(client, selectedMailbox, { background: true })
+            : get().refreshCurrentMailbox(client));
+        }
+        await Promise.allSettled(recovery);
+        if (current() && sameLogin) set({ error: error instanceof Error ? error.message : 'Failed to mark folder as read' });
       }
       throw error;
     }
@@ -242,7 +246,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // fetch that finished while this one was in flight.
         set((state) => ({
           accountMailboxes: {
-            ...state.accountMailboxes,
+            ...(hasOwnLogin ? dropSourceMailboxSnapshots(state.accountMailboxes, accountId, client.getAccountId()) : state.accountMailboxes),
             [accountId]: mailboxes,
             ...(clientAccountId ? { [sourceMailboxesKey(clientAccountId, accountId)]: mailboxes } : {}),
           },
@@ -275,8 +279,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     fetchMailboxes: (client, options) => coalesceRefresh(client, 'mailboxes', async (starts) => {
       const read = await readFoldersInTurn(client, async (turn): Promise<Mailbox[] | undefined> => {
         starts();
-        // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-        if (!isClientOnScreen(get, client)) return;
+        // The folder list is the active login's, by the time this one's turn comes too.
+        if (!isClientOnScreen(get, client, null)) return;
         // An account switch while this is in flight empties the stores for the
         // next account; this account's folders must not land in them.
         const epoch = currentStoreEpoch();
@@ -355,7 +359,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           // the folder's behind it.
           const folderGone = !isInitialLoad && !!currentSelectedMailbox && nextSelected !== currentSelectedMailbox && !get().selectedKeyword;
           set((state) => ({
-            mailboxes, selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch,
+            mailboxes,
+            accountMailboxes: dropSourceMailboxSnapshots(state.accountMailboxes, useAuthStore.getState().activeAccountId),
+            selectedMailbox: nextSelected, ...scopePatch, ...loadingPatch, ...quotaPatch,
             ...(folderGone ? withoutGoneFolder(state) : {}),
           }));
           turn.wrote();
@@ -382,14 +388,15 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     // In turn: each starts from the counts and states the reading before it left.
     applyMailboxDelta: async (client, changed) => {
       const { applied, patched } = await readFoldersInTurn(client, async (turn): Promise<{ applied: boolean; patched?: Mailbox[] }> => {
-        // A fetch through a login not on screen has nothing to show here (isClientOnScreen).
-        if (!isClientOnScreen(get, client)) return { applied: false };
+        // The folder list is the active login's.
+        if (!isClientOnScreen(get, client, null)) return { applied: false };
         // The answer is about this login: after an account switch it touches nothing.
         const setHere = setForThisLogin(set);
         const states = { ...get().mailboxSyncStates };
         let mailboxes = get().mailboxes;
         if (mailboxes.length === 0) return { applied: false };
         let anyPatched = false;
+        const patchedAccounts: string[] = [];
 
         for (const [acct, types] of Object.entries(changed)) {
           const pushedState = types?.Mailbox;
@@ -428,13 +435,26 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
               mb.accountId === acct ? (freshById.get(jmapIdOf(mb)) ?? mb) : mb,
             );
             anyPatched = true;
+            patchedAccounts.push(acct);
           }
           states[acct] = delta.newState;
         }
 
         // What a later reading wrote has this change too.
         if (turn.overtaken()) return { applied: true };
-        setHere({ mailboxes, mailboxSyncStates: states });
+        let accountMailboxes = get().accountMailboxes;
+        if (patchedAccounts.length > 0) {
+          invalidateUnifiedMailboxes(client);
+          const activeLogin = useAuthStore.getState().activeAccountId;
+          for (const acct of patchedAccounts) {
+            accountMailboxes = dropSourceMailboxSnapshots(accountMailboxes, activeLogin, acct);
+          }
+        }
+        setHere({
+          mailboxes,
+          mailboxSyncStates: states,
+          ...(patchedAccounts.length > 0 ? { accountMailboxes } : {}),
+        });
         turn.wrote();
         return { applied: true, ...(anyPatched ? { patched: mailboxes } : {}) };
       });
@@ -445,7 +465,8 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
     },
 
     // Mailbox management
-    createMailbox: async (client, name, parentId, accountId): Promise<boolean> => {
+    createMailbox: async (client, name, parentId, accountId, change): Promise<boolean> => {
+      const viewingId = loginOfChange(get, change);
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       try {
@@ -453,19 +474,16 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         // shared/group account (the account header's context menu). Never infer
         // a root target merely from whichever mailbox happens to be selected.
         const target = parentId
-          ? resolveMailboxMutationContext(get, client, parentId)
-          : { ...resolveMailboxAccountTarget(get, client, accountId), mailboxId: undefined };
+          ? resolveMailboxMutationContext(get, client, parentId, viewingId)
+          : { ...resolveMailboxAccountTarget(get, client, accountId, viewingId), mailboxId: undefined };
         if (emailHooks.onBeforeMailboxCreate.size > 0
           && !(await emailHooks.onBeforeMailboxCreate.intercept({ name, parentId: parentId ?? null }))) {
           return false;
         }
         const created = await target.client.createMailbox(name, target.mailboxId, target.accountId);
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxCreate.emit({ mailboxId: created?.id ?? null, name, parentId: parentId ?? null });
-        if (get().viewingAccountId) {
-          await refreshMailboxesForViewingAccount(get, set, client);
-        } else {
-          await get().fetchMailboxes(client);
-        }
+        await refreshMailboxesForViewingAccount(get, set, client, viewingId);
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to create folder' });
         throw error;
@@ -482,23 +500,28 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         const ownList = state.accountMailboxes[targetLoginId] ?? [];
         const sharedList = state.accountSharedMailboxes[targetLoginId] ?? [];
         const mailbox = ownList.find((mb) => mb.id === mailboxId) ?? sharedList.find((mb) => mb.id === mailboxId);
-        const ownerAccountId = mailbox?.isShared ? mailbox.accountId : undefined;
+        if (!mailbox) throw new Error('Folder not found');
+        const ownerAccountId = mailbox.isShared ? mailbox.accountId : undefined;
         const target = resolveOwnerAccountTarget(targetClient, ownerAccountId);
-        const jmapId = mailbox?.originalId || mailboxId;
+        const jmapId = mailbox.originalId || mailboxId;
         if (emailHooks.onBeforeMailboxRename.size > 0
           && !(await emailHooks.onBeforeMailboxRename.intercept({ mailboxId, name }))) {
           return false;
         }
         await target.client.updateMailbox(jmapId, { name }, target.accountId);
-        void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName: mailbox?.name ?? null });
+        invalidateUnifiedMailboxes(target.client);
+        void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName: mailbox.name });
         if (loginClient(targetLoginId) !== targetClient) return true;
+        const renamedAccountId = mailbox.accountId ?? targetClient.getAccountId();
         set((s) => ({
-          ...(s.accountMailboxes[targetLoginId] ? {
-            accountMailboxes: {
-              ...s.accountMailboxes,
-              [targetLoginId]: s.accountMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)),
-            },
-          } : {}),
+          // It can be the active login by now.
+          ...(targetLoginId === useAuthStore.getState().activeAccountId ? { mailboxes: s.mailboxes.map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)) } : {}),
+          accountMailboxes: {
+            ...dropSourceMailboxSnapshots(s.accountMailboxes, targetLoginId, renamedAccountId),
+            ...(s.accountMailboxes[targetLoginId]
+              ? { [targetLoginId]: s.accountMailboxes[targetLoginId].map((mb) => (mb.id === mailboxId ? { ...mb, name } : mb)) }
+              : {}),
+          },
           ...(s.accountSharedMailboxes[targetLoginId] ? {
             accountSharedMailboxes: {
               ...s.accountSharedMailboxes,
@@ -513,24 +536,25 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       // login/client and mailbox owner may receive success or failure state.
       let isCurrentContext = () => true;
       try {
-        const target = resolveMailboxMutationContext(get, client, mailboxId);
+        const viewingId = loginOfChange(get, options);
+        const folders = () => mailboxesInView({ ...get(), viewingAccountId: viewingId });
+        const target = resolveMailboxMutationContext(get, client, mailboxId, viewingId);
         const epoch = currentStoreEpoch();
         const auth = useAuthStore.getState();
-        const viewingId = get().viewingAccountId;
-        const actionClient = resolveActionClient(get, client);
+        const actionClient = resolveActionClient(get, client, viewingId);
         const actionAccountId = actionClient.getAccountId();
         const ownerAccountId = target.ownerAccountId ?? actionAccountId;
-        const previousName = mailboxesInView(get()).find(mb => mb.id === mailboxId)?.name ?? null;
+        const previousName = folders().find(mb => mb.id === mailboxId)?.name ?? null;
         isCurrentContext = () => {
           const currentAuth = useAuthStore.getState();
           if (currentStoreEpoch() !== epoch
             || currentAuth.activeAccountId !== auth.activeAccountId
             || currentAuth.client !== auth.client
-            || get().viewingAccountId !== viewingId
-            || resolveActionClient(get, client) !== actionClient
+            || loginOfChange(get, options) !== viewingId
+            || viewedClient(get, client, viewingId) !== actionClient
             || actionClient.getAccountId() !== actionAccountId) return false;
-          const currentTarget = resolveMailboxAccountTarget(get, client, target.ownerAccountId);
-          const currentMailbox = mailboxesInView(get()).find(mb => mb.id === mailboxId);
+          const currentTarget = resolveMailboxAccountTarget(get, client, target.ownerAccountId, viewingId);
+          const currentMailbox = folders().find(mb => mb.id === mailboxId);
           return currentTarget.client === target.client && currentTarget.accountId === target.accountId
             && (!currentMailbox || (currentMailbox.accountId ?? actionAccountId) === ownerAccountId);
         };
@@ -539,6 +563,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           return false;
         }
         await target.client.updateMailbox(target.mailboxId, { name }, target.accountId);
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxRename.emit({ mailboxId, name, previousName });
         // The server succeeded even if an account switch made its view stale.
         // The epoch also rejects A -> B -> A, without rejecting folder navigation.
@@ -546,18 +571,19 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (viewingId) {
           set((state) => ({
             accountMailboxes: {
-              ...state.accountMailboxes,
+              ...dropSourceMailboxSnapshots(state.accountMailboxes, viewingId, ownerAccountId),
               [viewingId]: (state.accountMailboxes[viewingId] ?? []).map(mb =>
                 mb.id === mailboxId ? { ...mb, name } : mb
               ),
             },
           }));
         } else {
-          set({
-            mailboxes: get().mailboxes.map(mb =>
+          set((state) => ({
+            mailboxes: state.mailboxes.map(mb =>
               mb.id === mailboxId ? { ...mb, name } : mb
             ),
-          });
+            accountMailboxes: dropSourceMailboxSnapshots(state.accountMailboxes, useAuthStore.getState().activeAccountId, ownerAccountId),
+          }));
         }
       } catch (error) {
         if (isCurrentContext()) set({ error: error instanceof Error ? error.message : 'Failed to rename folder' });
@@ -586,7 +612,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         } else {
           await target.client.deleteMailbox(target.mailboxId, target.accountId);
         }
+        invalidateUnifiedMailboxes(target.client);
         void emailHooks.onMailboxDelete.emit({ mailboxId, name: deletedName });
+        const deletedAccountId = target.ownerAccountId ?? target.client.getAccountId();
         const wasOpen = get().selectedMailbox === mailboxId && get().viewingAccountId === viewingId;
         // The open folder's message and rows go with it. A tag's list isn't the folder's behind it.
         const folderGone = wasOpen && !get().selectedKeyword;
@@ -594,7 +622,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         if (viewingId) {
           const updatedList = (get().accountMailboxes[viewingId] ?? []).filter(mb => mb.id !== mailboxId);
           const patch: Partial<EmailStore> = {
-            accountMailboxes: { ...get().accountMailboxes, [viewingId]: updatedList },
+            accountMailboxes: { ...dropSourceMailboxSnapshots(get().accountMailboxes, viewingId, deletedAccountId), [viewingId]: updatedList },
             ...left,
           };
           if (wasOpen) {
@@ -604,7 +632,11 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           setHere(patch);
         } else {
           const newMailboxes = get().mailboxes.filter(mb => mb.id !== mailboxId);
-          const updates: Partial<EmailStore> = { mailboxes: newMailboxes, ...left };
+          const updates: Partial<EmailStore> = {
+            mailboxes: newMailboxes,
+            accountMailboxes: dropSourceMailboxSnapshots(get().accountMailboxes, useAuthStore.getState().activeAccountId, deletedAccountId),
+            ...left,
+          };
           if (wasOpen) {
             const inbox = newMailboxes.find(mb => mb.role === 'inbox' && !mb.isShared);
             if (inbox) updates.selectedMailbox = inbox.id;
@@ -622,9 +654,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       return true;
     },
 
-    setMailboxSubscribed: async (client, mailboxId, isSubscribed) => {
-      const target = resolveMailboxMutationContext(get, client, mailboxId);
-      const viewingId = get().viewingAccountId;
+    setMailboxSubscribed: async (client, mailboxId, isSubscribed, change) => {
+      const viewingId = loginOfChange(get, change);
+      const target = resolveMailboxMutationContext(get, client, mailboxId, viewingId);
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const apply = (value: boolean) => {
@@ -637,7 +669,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           setHere((state) => ({ mailboxes: patch(state.mailboxes) }));
         }
       };
-      const previous = mailboxesInView(get()).find(mb => mb.id === mailboxId)?.isSubscribed ?? true;
+      const previous = mailboxesInView({ ...get(), viewingAccountId: viewingId }).find(mb => mb.id === mailboxId)?.isSubscribed ?? true;
       apply(isSubscribed);
       try {
         await target.client.updateMailbox(target.mailboxId, { isSubscribed }, target.accountId);
@@ -647,46 +679,38 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       }
     },
 
-    setMailboxRole: async (client, mailboxId, role) => {
+    setMailboxRole: async (client, mailboxId, role, change) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
+      const viewingId = loginOfChange(get, change);
       try {
-        const target = resolveMailboxMutationContext(get, client, mailboxId);
+        const target = resolveMailboxMutationContext(get, client, mailboxId, viewingId);
         // If assigning a role, first clear that role from every other mailbox in
         // the SAME owning account. Never clear the active user's role while
         // changing a shared/group mailbox (or vice versa).
         if (role) {
-          const existingMailboxes = mailboxesInView(get()).filter((mb) =>
+          const existing = mailboxesInView({ ...get(), viewingAccountId: viewingId }).filter((mb) =>
             mb.role === role
             && mb.id !== mailboxId
             && (target.ownerAccountId ? mb.accountId === target.ownerAccountId : !mb.isShared)
-          );
-          for (const existing of existingMailboxes) {
-            const existingTarget = resolveMailboxMutationContext(get, client, existing.id);
+          ).map((mb) => resolveMailboxMutationContext(get, client, mb.id, viewingId));
+          for (const existingTarget of existing) {
             await existingTarget.client.updateMailbox(existingTarget.mailboxId, { role: null }, existingTarget.accountId);
           }
         }
         await target.client.updateMailbox(target.mailboxId, { role }, target.accountId);
-        if (get().viewingAccountId) {
-          await refreshMailboxesForViewingAccount(get, set, client);
-        } else {
-          await get().fetchMailboxes(client);
-        }
+        await refreshMailboxesForViewingAccount(get, set, client, viewingId);
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to update folder role' });
         // The role may already be off its old folder: show what the server has.
         try {
-          if (get().viewingAccountId) {
-            await refreshMailboxesForViewingAccount(get, set, client);
-          } else {
-            await get().fetchMailboxes(client);
-          }
+          await refreshMailboxesForViewingAccount(get, set, client, viewingId);
         } catch { /* the role error is the one to report */ }
         throw error;
       }
     },
 
-    reorderMailboxes: async (client, orderedIds) => {
+    reorderMailboxes: async (client, orderedIds, change) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       // Assign a 1-based sortOrder to the given sibling group in its new order.
@@ -698,8 +722,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           const u = updates.find(x => x.id === mb.id);
           return u ? { ...mb, sortOrder: u.sortOrder } : mb;
         });
+      const viewingId = loginOfChange(get, change);
+      const targets = updates.map((u) => ({ ...resolveMailboxMutationContext(get, client, u.id, viewingId), sortOrder: u.sortOrder }));
       // Optimistic local update so the reorder is reflected immediately.
-      const viewingId = get().viewingAccountId;
       if (viewingId) {
         set((state) => ({
           accountMailboxes: {
@@ -711,23 +736,18 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         set({ mailboxes: applyLocal(get().mailboxes) });
       }
       try {
-        for (const u of updates) {
-          const target = resolveMailboxMutationContext(get, client, u.id);
-          await target.client.updateMailbox(target.mailboxId, { sortOrder: u.sortOrder }, target.accountId);
+        for (const target of targets) {
+          await target.client.updateMailbox(target.mailboxId, { sortOrder: target.sortOrder }, target.accountId);
         }
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to reorder folders' });
         // Re-sync from server so local state doesn't drift from persisted order.
-        if (viewingId) {
-          await refreshMailboxesForViewingAccount(get, set, client);
-        } else {
-          await get().fetchMailboxes(client);
-        }
+        await refreshMailboxesForViewingAccount(get, set, client, viewingId);
         throw error;
       }
     },
 
-    moveMailbox: async (client, mailboxId, newParentId, orderedSiblingIds, scope) => {
+    moveMailbox: async (client, mailboxId, newParentId, orderedSiblingIds, scope, change) => {
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       const sortUpdates = (orderedSiblingIds ?? []).map((id, idx) => ({ id, sortOrder: idx + 1 }));
@@ -818,11 +838,13 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         return;
       }
 
-      const target = resolveMailboxMutationContext(get, client, mailboxId);
+      const viewingId = loginOfChange(get, change);
+      const target = resolveMailboxMutationContext(get, client, mailboxId, viewingId);
       // The new parent may itself be a namespaced shared id; the server needs
       // the owner's bare id. Cross-account moves are not supported by JMAP.
-      const parentTarget = newParentId ? resolveMailboxMutationContext(get, client, newParentId) : null;
-      const viewingId = get().viewingAccountId;
+      const parentTarget = newParentId ? resolveMailboxMutationContext(get, client, newParentId, viewingId) : null;
+      const siblingTargets = sortUpdates.filter((u) => u.id !== mailboxId)
+        .map((u) => ({ ...resolveMailboxMutationContext(get, client, u.id, viewingId), sortOrder: u.sortOrder }));
       if (viewingId) {
         set((state) => ({
           accountMailboxes: {
@@ -840,36 +862,27 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           { parentId: parentTarget ? parentTarget.mailboxId : null, ...(movedSort ? { sortOrder: movedSort.sortOrder } : {}) },
           target.accountId,
         );
-        for (const u of sortUpdates) {
-          if (u.id === mailboxId) continue;
-          const siblingTarget = resolveMailboxMutationContext(get, client, u.id);
-          await siblingTarget.client.updateMailbox(siblingTarget.mailboxId, { sortOrder: u.sortOrder }, siblingTarget.accountId);
+        for (const siblingTarget of siblingTargets) {
+          await siblingTarget.client.updateMailbox(siblingTarget.mailboxId, { sortOrder: siblingTarget.sortOrder }, siblingTarget.accountId);
         }
       } catch (error) {
         setHere({ error: error instanceof Error ? error.message : 'Failed to move folder' });
         // Re-sync from server so local state doesn't drift from the real hierarchy.
-        if (viewingId) {
-          await refreshMailboxesForViewingAccount(get, set, client);
-        } else {
-          await get().fetchMailboxes(client);
-        }
+        await refreshMailboxesForViewingAccount(get, set, client, viewingId);
         throw error;
       }
       // Reparenting changes the hierarchy, so always confirm against the server
       // rather than trusting the optimistic patch (GitHub #855).
-      if (viewingId) {
-        await refreshMailboxesForViewingAccount(get, set, client);
-      } else {
-        await get().fetchMailboxes(client);
-      }
+      await refreshMailboxesForViewingAccount(get, set, client, viewingId);
     },
 
-    moveMailboxes: async (client, mailboxIds, newParentId) => {
+    moveMailboxes: async (client, mailboxIds, newParentId, change) => {
+      const viewingId = loginOfChange(get, change);
       // The answer is about this login: after an account switch it touches nothing.
       const setHere = setForThisLogin(set);
       // One Mailbox/set per owning account instead of one request per folder,
       // so moving a hundred folders under a new parent stays quick (#1173).
-      const parentTarget = newParentId ? resolveMailboxMutationContext(get, client, newParentId) : null;
+      const parentTarget = newParentId ? resolveMailboxMutationContext(get, client, newParentId, viewingId) : null;
       const groups: Array<{
         client: IJMAPClient;
         accountId: string | undefined;
@@ -877,7 +890,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         storeIds: Record<string, string>;
       }> = [];
       for (const id of mailboxIds) {
-        const target = resolveMailboxMutationContext(get, client, id);
+        const target = resolveMailboxMutationContext(get, client, id, viewingId);
         let group = groups.find(g => g.client === target.client && g.accountId === target.accountId);
         if (!group) {
           group = { client: target.client, accountId: target.accountId, updates: {}, storeIds: {} };
@@ -890,7 +903,6 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       const moving = new Set(mailboxIds);
       const applyLocal = (list: Mailbox[]) =>
         list.map(mb => (moving.has(mb.id) ? { ...mb, parentId: newParentId ?? undefined } : mb));
-      const viewingId = get().viewingAccountId;
       if (viewingId) {
         set((state) => ({
           accountMailboxes: {
@@ -916,11 +928,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       } finally {
         // Refused folders kept their old parent, so the optimistic patch is
         // wrong for them; re-sync in every case.
-        if (viewingId) {
-          await refreshMailboxesForViewingAccount(get, set, client);
-        } else {
-          await get().fetchMailboxes(client);
-        }
+        await refreshMailboxesForViewingAccount(get, set, client, viewingId);
       }
       return failed;
     },
@@ -1004,20 +1012,21 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       return true;
     },
 
-    markAllMailboxesAsRead: async (client) => {
-      return markReadInView(client, () => markReadAskingPlugins(resolveActionClient(get, client), {}, undefined, actionClient => actionClient.markAllAsRead()));
+    markAllMailboxesAsRead: async (client, change) => {
+      const viewing = loginOfChange(get, change);
+      return markReadInView(client, () => markReadAskingPlugins(resolveActionClient(get, client, viewing), {}, undefined, actionClient => actionClient.markAllAsRead()), undefined, change);
     },
 
-    markMailboxAsRead: async (client, mailboxId) => markReadInView(client, async () => {
-        const mailbox = mailboxesInView(get()).find(mb => mb.id === mailboxId);
-        const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
-        const jmapMailboxId = mailbox?.originalId || mailboxId;
+    markMailboxAsRead: async (client, mailboxId, change) => markReadInView(client, async () => {
         // The login and list on screen now: the server answers after the user
         // may have browsed another login, whose folders the ids name too.
-        const viewing = get().viewingAccountId;
+        const viewing = loginOfChange(get, change);
+        const mailbox = mailboxesInView({ ...get(), viewingAccountId: viewing }).find(mb => mb.id === mailboxId);
+        const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
+        const jmapMailboxId = mailbox?.originalId || mailboxId;
         const epoch = currentStoreEpoch();
         const isSameList = captureEmailListView(get);
-        const folderClient = resolveActionClient(get, client);
+        const folderClient = resolveActionClient(get, client, viewing);
         const login = viewing ?? useAuthStore.getState().activeAccountId ?? undefined;
         const account = accountId ?? folderClient.getAccountId();
 
@@ -1046,7 +1055,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         void get().fetchTagCounts(client);
 
         return count;
-    }, mailboxId),
+    }, mailboxId, change),
 
     fetchQuota: async (client) => {
       // A fetch through a login not on screen has nothing to show here (isClientOnScreen).

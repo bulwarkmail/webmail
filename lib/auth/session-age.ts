@@ -30,8 +30,9 @@ import { configManager } from '@/lib/admin/config-manager';
 import { ensureStateDir, getStateDir, getStatePath } from '@/lib/admin/paths';
 import { resolvePolicy } from '@/lib/admin/policy-scopes';
 import { decryptPayload, encryptPayload } from '@/lib/auth/crypto';
+import { parseOAuthClientId } from '@/lib/auth/stalwart-login-request';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { getCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions } from '@/lib/oauth/cookie-config';
 import { logger } from '@/lib/logger';
 import { getStore, isSharedMode, type CollectionOptions } from '@/lib/shared-store';
 
@@ -208,8 +209,8 @@ export interface SignInStamp {
   serverId?: string | null;
   /**
    * The mail server issued the token for a password, not a provider's
-   * sign-in page. A renewal leaves it out: only the server that issued a
-   * token renews it, so by then its `serverId` says all there is.
+   * sign-in page. Preserved across rotations so renewals and revocations keep
+   * targeting the mail server even if an external OAuth issuer is configured later.
    */
   passwordLogin?: boolean;
   /** Hash of the id token that came with it, when there is no refresh token to find the server by. */
@@ -220,6 +221,18 @@ export interface SignInStamp {
    * (lib/oauth/custom-upstream.ts) must name the same one.
    */
   customServer?: string;
+  /**
+   * OAuth client id that minted this token for a password login on a configured
+   * server (the configured client, the default client, or a public client
+   * Bulwark registered itself). Renewals and revocations present this id at the
+   * mail server.
+   */
+  clientId?: string;
+  /**
+   * True when `clientId` was dynamically registered by Bulwark itself (always
+   * a public client: renewals and revocations never send a client secret).
+   */
+  clientRegistered?: boolean;
 }
 
 /** The hash of any token a stamp names: refresh, access or id token. */
@@ -255,6 +268,8 @@ function openSignInStamp(cookieStore: CookieStore, slot: number): SignInStamp | 
     const remember = typeof payload.remember === 'boolean' ? payload.remember : undefined;
     const serverId = typeof payload.serverId === 'string' || payload.serverId === null ? payload.serverId : undefined;
     const customServer = typeof payload.customServer === 'string' && payload.customServer ? payload.customServer : undefined;
+    const clientId = parseOAuthClientId(payload.clientId) ?? undefined;
+    const clientRegistered = payload.clientRegistered === true ? true : undefined;
     const idTokenHash = typeof payload.idTokenHash === 'string' ? payload.idTokenHash : undefined;
     return {
       signedInAt,
@@ -265,6 +280,8 @@ function openSignInStamp(cookieStore: CookieStore, slot: number): SignInStamp | 
       ...(payload.passwordLogin === true ? { passwordLogin: true } : {}),
       ...(idTokenHash ? { idTokenHash } : {}),
       ...(customServer ? { customServer } : {}),
+      ...(clientId ? { clientId } : {}),
+      ...(clientRegistered ? { clientRegistered } : {}),
     };
   } catch {
     return null;
@@ -287,7 +304,7 @@ export function writeSignInStamp(
   slot: number,
   stamp: {
     signedInAt: number; refreshToken: string; account?: string; remember?: boolean; serverId?: string | null;
-    passwordLogin?: boolean; idToken?: string; customServer?: string;
+    passwordLogin?: boolean; idToken?: string; customServer?: string; clientId?: string; clientRegistered?: boolean;
   },
   options?: Record<string, unknown>,
 ): void {
@@ -307,6 +324,8 @@ export function writeSignInStamp(
     if (stamp.passwordLogin) payload.passwordLogin = true;
     if (stamp.idToken) payload.idTokenHash = refreshTokenHash(stamp.idToken);
     if (stamp.customServer) payload.customServer = stamp.customServer;
+    if (stamp.clientId) payload.clientId = stamp.clientId;
+    if (stamp.clientRegistered) payload.clientRegistered = true;
     cookieStore.set(signInStampCookieName(slot), encryptPayload(payload, 'session-age'), options ?? getCookieOptions());
   } catch (error) {
     logger.warn('Could not record the sign-in time', { error: error instanceof Error ? error.message : 'Unknown error' });
@@ -315,7 +334,7 @@ export function writeSignInStamp(
 
 export function clearSignInStamp(cookieStore: CookieStore, slot: number): void {
   const name = signInStampCookieName(slot);
-  if (cookieStore.get(name)) cookieStore.delete(name);
+  if (cookieStore.get(name)) deleteCookie(cookieStore, name);
 }
 
 /**

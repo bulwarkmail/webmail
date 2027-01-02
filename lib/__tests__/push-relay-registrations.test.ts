@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetRelayRegistration, keepRelayRegistration, relayRegistrationsKey } from '@/lib/pwa-notify/worker-state';
+import {
+  forgetRelayRegistration,
+  keepRelayRegistration,
+  relayRegistrationsKey,
+  syncRelayLegacyState,
+} from '@/lib/pwa-notify/worker-state';
 import { FakeCaches } from './sw-harness';
 
 let caches: FakeCaches;
 
 beforeEach(() => {
+  localStorage.clear();
   caches = new FakeCaches();
   vi.stubGlobal('caches', caches);
 });
@@ -17,8 +23,22 @@ describe('what the worker keeps to re-register without a tab', () => {
     await keepRelayRegistration('b', { relay: 'https://r', subscriptionId: 'd2' }, 'KEY');
     expect(await stored()).toEqual({
       applicationServerKey: 'KEY',
-      entries: { a: { relay: 'https://r', subscriptionId: 'd1', accountLabel: 'a@x' }, b: { relay: 'https://r', subscriptionId: 'd2' } },
+      legacyLeft: false,
+      entries: {
+        a: { relay: 'https://r', subscriptionId: 'd1', accountLabel: 'a@x', perLogin: true },
+        b: { relay: 'https://r', subscriptionId: 'd2', perLogin: true },
+      },
     });
+  });
+
+  it('tracks legacyLeft from localStorage and flips it to false after v1 keys are removed', async () => {
+    localStorage.setItem('bulwark.push.subscriptionId.v1.a', 'old-sub');
+    await keepRelayRegistration('alice@one', { relay: 'https://r', subscriptionId: 'd1', accountLabel: 'a@x' }, 'KEY');
+    expect((await stored()).legacyLeft).toBe(true);
+
+    localStorage.removeItem('bulwark.push.subscriptionId.v1.a');
+    await syncRelayLegacyState();
+    expect((await stored()).legacyLeft).toBe(false);
   });
 
   it('forgets an account, and leaves the others', async () => {

@@ -16,13 +16,15 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), debug: vi.fn(), info: vi.fn() },
 }));
 
-vi.mock('@/lib/oauth/cookie-config', () => ({
+vi.mock('@/lib/oauth/cookie-config', async (original) => ({
+  ...(await original<typeof import('@/lib/oauth/cookie-config')>()),
   getCookieOptions: () => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 2592000 }),
   getSignInCookieOptions: (remember: boolean) => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(remember ? { maxAge: 2592000 } : {}) }),
 }));
 
 const getTokenEndpoint = vi.fn();
-const buildOAuthParams = vi.fn();
+const buildOAuthRequest = vi.fn();
+const requestOf = (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' });
 const getMetadata = vi.fn();
 const getRequiredConfig = vi.fn();
 // The sign-in routes read the server a code is for (lib/auth/extra-account.ts).
@@ -37,10 +39,10 @@ vi.mock('@/lib/security/url-guard', async (importOriginal) => ({
 
 vi.mock('@/lib/oauth/token-exchange', () => ({
   exchangeCodeForTokens: (...args: unknown[]) => exchangeCodeForTokens(...args),
-  buildOAuthParams: (...args: unknown[]) => buildOAuthParams(...args),
+  buildOAuthRequest: (...args: unknown[]) => buildOAuthRequest(...args),
   getMetadata: (...args: unknown[]) => getMetadata(...args),
   getRequiredConfig: (...args: unknown[]) => ({ discoveryUrl: 'https://auth.example.com', ...getRequiredConfig(...args) }),
-  getTokenEndpoint: (...args: unknown[]) => getTokenEndpoint(...args),
+  getTokenMetadata: async (...args: unknown[]) => ({ token_endpoint: await getTokenEndpoint(...args) }),
   defaultClientOptions: (serverId: unknown) => defaultClientOptions(serverId),
   DEFAULT_CLIENT_ID: 'bulwark-webmail',
 }));
@@ -58,19 +60,17 @@ class FakeCookies {
   store = new Map<string, string>();
   options = new Map<string, Record<string, unknown> | undefined>();
   deleted: string[] = [];
-  deletedPaths = new Map<string, string | undefined>();
   get(name: string) {
     const value = this.store.get(name);
     return value === undefined ? undefined : { name, value };
   }
   set(name: string, value: string, opts?: Record<string, unknown>) {
-    this.store.set(name, value);
     this.options.set(name, opts);
-  }
-  delete(arg: string | { name: string; path?: string }) {
-    const name = typeof arg === 'string' ? arg : arg.name;
+    if (opts?.maxAge !== 0) {
+      this.store.set(name, value);
+      return;
+    }
     this.deleted.push(name);
-    this.deletedPaths.set(name, typeof arg === 'string' ? undefined : arg.path);
     this.store.delete(name);
   }
 }
@@ -118,7 +118,7 @@ describe('oauth token route - access token cache (#552)', () => {
     vi.clearAllMocks();
     cookieStore = new FakeCookies();
     getTokenEndpoint.mockResolvedValue('https://auth.example.com/token');
-    buildOAuthParams.mockReturnValue(new URLSearchParams({ grant_type: 'refresh_token' }));
+    buildOAuthRequest.mockReturnValue(requestOf({ grant_type: 'refresh_token' }));
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -329,8 +329,9 @@ describe('oauth token route - access token cache (#552)', () => {
     // configured; the refresh must offer the same default client id instead of
     // failing on the missing OAUTH_CLIENT_ID.
     expect(getTokenEndpoint).toHaveBeenCalledWith(null, { fallbackClientId: 'bulwark-webmail' });
-    expect(buildOAuthParams).toHaveBeenCalledWith(
+    expect(buildOAuthRequest).toHaveBeenCalledWith(
       { grant_type: 'refresh_token', refresh_token: 'totp-minted-refresh-token' },
+      { token_endpoint: 'https://auth.example.com/token' },
       null,
       { fallbackClientId: 'bulwark-webmail' },
     );
@@ -350,8 +351,9 @@ describe('oauth token route - access token cache (#552)', () => {
 
     expect(status).toBe(200);
     expect(defaultClientOptions).toHaveBeenCalledWith(null);
-    expect(buildOAuthParams).toHaveBeenCalledWith(
+    expect(buildOAuthRequest).toHaveBeenCalledWith(
       { grant_type: 'refresh_token', refresh_token: 'totp-minted-refresh-token' },
+      { token_endpoint: 'https://auth.example.com/token' },
       null,
       { fallbackClientId: 'swc1.registered' },
     );
@@ -507,7 +509,7 @@ describe('oauth token route - refresh keeps the id token current (#905)', () => 
     cookieStore = new FakeCookies();
     configValues = {};
     getTokenEndpoint.mockResolvedValue(KEYCLOAK.token_endpoint);
-    buildOAuthParams.mockReturnValue(new URLSearchParams({ grant_type: 'refresh_token' }));
+    buildOAuthRequest.mockReturnValue(requestOf({ grant_type: 'refresh_token' }));
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -584,7 +586,7 @@ describe('oauth token route - sign-out (#905)', () => {
     configValues = {};
     getMetadata.mockResolvedValue(KEYCLOAK);
     getRequiredConfig.mockReturnValue({ clientId: 'webmail' });
-    buildOAuthParams.mockImplementation((base: Record<string, string>) => new URLSearchParams(base));
+    buildOAuthRequest.mockImplementation(requestOf);
     fetchMock.mockResolvedValue({ ok: true, status: 200 });
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -651,7 +653,7 @@ describe('oauth token route - sign-out (#905)', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(KEYCLOAK.revocation_endpoint, expect.objectContaining({ method: 'POST' }));
     for (const name of ['jmap_rt', 'jmap_at', 'jmap_idt']) expect(cookieStore.get(name)).toBeUndefined();
-    expect(cookieStore.deletedPaths.get('jmap_idt')).toBe('/api/auth/token');
+    expect(cookieStore.options.get('jmap_idt')?.path).toBe('/api/auth/token');
   });
 
   it('keeps the grant at the provider when revocation is turned off (#1388)', async () => {

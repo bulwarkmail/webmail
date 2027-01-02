@@ -121,6 +121,69 @@ describe('admin config secrets stay on the server', () => {
     expect(stored[0]!.oauth).toBeUndefined();
   });
 
+  it('keeps the file a client secret is read from as the configuration has it, and never takes one', async () => {
+    const withFile = { ...SERVER, oauth: { clientId: 'bulwark', clientSecretFile: '/run/secrets/bridge' } };
+    await patchConfig(req('/api/admin/config', 'PATCH', { jmapServers: [withFile] }));
+    expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).toEqual({ clientId: 'bulwark' });
+
+    await configManager.setAdminConfig({ jmapServers: [withFile] });
+    const shown = await (await getConfig(req('/api/admin/config', 'GET'))).json();
+    expect(shown.jmapServers.value[0].oauth).toMatchObject({ clientId: 'bulwark', hasClientSecret: true });
+    expect(JSON.stringify(shown)).not.toContain('/run/secrets/bridge');
+    shown.jmapServers.value[0].oauth.clientSecretFile = '/etc/passwd';
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', { jmapServers: shown.jmapServers.value }))).status).toBe(200);
+    expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).toEqual(withFile.oauth);
+  });
+
+  it('drops a stored client secret and its file when the client or its provider changes', async () => {
+    const save = async (oauth: Record<string, string>, change: { url?: string; oauth: Record<string, unknown> }) => {
+      await configManager.setAdminConfig({ jmapServers: [{ ...SERVER, oauth }] });
+      const next = { ...SERVER, ...change, oauth: { ...change.oauth, hasClientSecret: true } };
+      expect((await patchConfig(req('/api/admin/config', 'PATCH', { jmapServers: [next] }))).status).toBe(200);
+      return parseJmapServers(configManager.get('jmapServers'))[0]!.oauth;
+    };
+    const issuer = { clientId: 'bulwark', issuerUrl: 'https://idp.example.com' };
+    const noIssuer = { clientId: 'bulwark' };
+    const secret = { clientSecret: 'per-server-s3cret' };
+    const file = { clientSecretFile: '/run/secrets/bridge' };
+    const elsewhere = 'https://other.example.com';
+    for (const own of [secret, file]) {
+      expect(await save({ ...issuer, ...own }, { oauth: { ...issuer, issuerUrl: elsewhere } })).toEqual({ ...issuer, issuerUrl: elsewhere });
+      expect(await save({ ...issuer, ...own }, { oauth: { ...issuer, clientId: 'other' } })).toEqual({ ...issuer, clientId: 'other' });
+      expect(await save({ ...issuer, ...own }, { oauth: noIssuer })).toEqual(noIssuer);
+      expect(await save({ ...noIssuer, ...own }, { url: elsewhere, oauth: noIssuer })).toEqual(noIssuer);
+      // The same provider: written with a slash, or the mail server moved while the issuer stays.
+      expect(await save({ ...issuer, ...own }, { url: elsewhere, oauth: { ...issuer, issuerUrl: `${issuer.issuerUrl}/` } })).toEqual({ ...issuer, ...own });
+    }
+    // One that comes with the change is the new client's.
+    expect(await save({ ...issuer, ...secret }, { oauth: { ...issuer, issuerUrl: elsewhere, clientSecret: 'new-s3cret' } }))
+      .toEqual({ ...issuer, issuerUrl: elsewhere, clientSecret: 'new-s3cret' });
+  });
+
+  it('marks a server the global client secret is not used for, until it has its own', async () => {
+    const marked = async (oauth: Record<string, string>) => {
+      await configManager.setAdminConfig({ oauthClientId: 'webmail', oauthClientSecret: 'global-s3cret', jmapServers: [{ ...SERVER, oauth }] });
+      return (await (await getConfig(req('/api/admin/config', 'GET'))).json()).jmapServers.value[0].oauth.needsClientSecret;
+    };
+    expect(await marked({ clientId: 'bulwark' })).toBe(true);
+    expect(await marked({ clientId: 'webmail' })).toBeUndefined();
+    expect(await marked({ clientId: 'bulwark', clientSecret: 'own' })).toBeUndefined();
+  });
+
+  it('takes only the known ways to send a client secret, and keeps one set for a server', async () => {
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', { oauthTokenAuthMethod: 'basic' }))).status).toBe(400);
+    const withMethod = (tokenAuthMethod: unknown) => ({ jmapServers: [{ ...SERVER, oauth: { ...SERVER.oauth, tokenAuthMethod } }] });
+    const refused = await patchConfig(req('/api/admin/config', 'PATCH', withMethod('basic')));
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toContain('client_secret_basic');
+
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', withMethod('client_secret_basic')))).status).toBe(200);
+    const shown = await (await getConfig(req('/api/admin/config', 'GET'))).json();
+    expect(shown.jmapServers.value[0].oauth.tokenAuthMethod).toBe('client_secret_basic');
+    expect((await patchConfig(req('/api/admin/config', 'PATCH', withMethod('auto')))).status).toBe(200);
+    expect(parseJmapServers(configManager.get('jmapServers'))[0]!.oauth).not.toHaveProperty('tokenAuthMethod');
+  });
+
   it('refuses to change the session secret from the dashboard', async () => {
     const before = getSessionSecret();
     const res = await patchConfig(req('/api/admin/config', 'PATCH', { sessionSecret: 'x'.repeat(48) }));

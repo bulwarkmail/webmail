@@ -51,6 +51,15 @@ const URL_RE = /https?:\/\/[^\s<>"']+/g;
 const isHttpUrl = (value: string | undefined | null): value is string =>
   !!value && /^https?:\/\/\S+$/i.test(value.trim());
 
+/** The URI a video link holds: the value itself, else the first web link in pasted text. */
+export function uriIn(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^[a-z][a-z0-9+.-]*:[^\s]+$/i.test(trimmed)) return trimmed;
+  const link = /https?:\/\/[^\s<>"']+/i.exec(trimmed)?.[0];
+  // Trailing punctuation belongs to the sentence, not the link.
+  return link ? link.replace(/[).,;:!?\]]+$/, '') : null;
+}
+
 /**
  * Outlook's Safe Links and similar gateways wrap the real URL in a query
  * parameter; unwrap one level so the provider can be recognised.

@@ -25,7 +25,7 @@ import { createHash } from 'node:crypto';
 import { BlockList, isIP } from 'node:net';
 import { getStore, isSharedMode, type CounterLimit } from '@/lib/shared-store';
 import { logger } from '@/lib/logger';
-import { addressLimitKey, parseV6Groups } from '@/lib/security/ip-ranges';
+import { addressLimitKey, addressLimitSteps, parseV6Groups } from '@/lib/security/ip-ranges';
 
 const WINDOW_MS = 15 * 60 * 1000;
 const CLIENT_MAX_FAILURES = 5;
@@ -53,8 +53,15 @@ interface Budget {
 export interface FailureBudgetOptions {
   /** Names this budget's counters in the shared store. */
   name: string;
-  /** Failures one client may cause per window. */
+  /** Failures one client (an IPv4 address, an IPv6 /64) may cause per window. */
   clientMax: number;
+  /**
+   * The same for the /56 and the /48 an IPv6 client is in: a subscriber often
+   * has all of one. Only for a limit that gives right ones back, so ordinary
+   * use across a company's network isn't held back. Without it, IPv6 counts by
+   * /64 alone.
+   */
+  widerMax?: readonly [number, number];
   /** Failures all clients together may cause per window; `Infinity` for no ceiling. */
   globalMax: number;
   windowMs?: number;
@@ -78,19 +85,20 @@ export interface BudgetAttempt {
 
 export interface FailureBudget {
   /**
-   * Reserve one attempt for `client`, an address counted by
-   * addressLimitKey (an IPv6 one with its whole /64), for a limit where every
-   * try counts until refunded. Resolves to null when the client or the whole
+   * Reserve one attempt for `client`, an address counted by addressLimitKey
+   * (an IPv6 one with its whole /64) and its `widerMax` networks, for a limit
+   * where every try counts until refunded. Resolves to null when the client or the whole
    * server is over budget; otherwise to a function that refunds the attempt.
    * Rejects with StoreUnavailableError when the shared store is down.
    */
   reserve(client: string, now?: number): Promise<BudgetRefund | null>;
   /**
    * Admit one credential check for `client`, an address counted by
-   * addressLimitKey (an IPv6 one with its whole /64), without counting it as
-   * a failure yet. Resolves to null when the client has no room left for
-   * another check in flight, or when the failures and running checks of all
-   * clients reach `globalMax`; otherwise to an attempt that holds an in-flight
+   * addressLimitKey (an IPv6 one with its whole /64) and its `widerMax`
+   * networks, without counting it as a failure yet. Resolves to null when the
+   * client has no room left for another check in flight, or when the failures
+   * and running checks of a wider network or of all clients reach their limit;
+   * otherwise to an attempt that holds an in-flight
    * slot until it settles (see BudgetAttempt). Rejects with
    * StoreUnavailableError when the shared store is down.
    */
@@ -104,10 +112,18 @@ export function clientKey(client: string): string {
 
 export function createFailureBudget(options: FailureBudgetOptions): FailureBudget {
   const windowMs = options.windowMs ?? WINDOW_MS;
-  const clients = new Map<string, Budget>();
-  const inFlight = new Map<string, Budget>();
+  /** What each key of `keysOf` may fail, narrowest first. */
+  const maxes: readonly number[] = [options.clientMax, ...(options.widerMax ?? [])];
+  // Maps of their own for each: new /64s can't push out a live /56 or /48.
+  const failures = maxes.map(() => new Map<string, Budget>());
+  const inFlight = maxes.map(() => new Map<string, Budget>());
   let global: Budget = { used: 0, resetAt: 0 };
   let globalInFlight: Budget = { used: 0, resetAt: 0 };
+
+  /** The client and, with `widerMax`, the wider networks it is in. */
+  function keysOf(client: string): string[] {
+    return options.widerMax ? addressLimitSteps(client) : [addressLimitKey(client)];
+  }
 
   function fresh(budget: Budget | undefined, now: number): Budget {
     return budget && budget.resetAt > now ? budget : { used: 0, resetAt: now + windowMs };
@@ -125,47 +141,48 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
     }
   }
 
-  function prune(now: number): void {
-    pruneMap(clients, now);
+  /** One more in the window of each key, at its place in `maps`. Answers the windows it went into. */
+  function countIn(maps: Map<string, Budget>[], keys: string[], now: number): Budget[] {
+    return keys.map((key, i) => {
+      if (!maps[i].has(key)) pruneMap(maps[i], now);
+      const budget = fresh(maps[i].get(key), now);
+      budget.used++;
+      maps[i].set(key, budget);
+      return budget;
+    });
   }
 
-  function pruneInFlight(now: number): void {
-    pruneMap(inFlight, now);
+  function giveBack(budgets: Budget[]): void {
+    for (const budget of budgets) budget.used = Math.max(0, budget.used - 1);
   }
 
   // One process: today's in-memory windows.
-  function reserveLocal(client: string, now: number): BudgetRefund | null {
+  function reserveLocal(keys: string[], now: number): BudgetRefund | null {
+    if (countAt(global, now) >= options.globalMax || keys.some((key, i) => countAt(failures[i].get(key), now) >= maxes[i])) return null;
+
     global = fresh(global, now);
-    const own = fresh(clients.get(client), now);
-    if (global.used >= options.globalMax || own.used >= options.clientMax) return null;
-
-    if (!clients.has(client)) prune(now);
-    own.used++;
     global.used++;
-    clients.set(client, own);
-
-    const reservedGlobal = global;
+    const counted = [...countIn(failures, keys, now), global];
     let refunded = false;
     return async () => {
       if (refunded) return;
       refunded = true;
-      own.used = Math.max(0, own.used - 1);
-      reservedGlobal.used = Math.max(0, reservedGlobal.used - 1);
+      giveBack(counted);
     };
   }
 
-  function counterLimits(client: string): CounterLimit[] {
-    const limits: CounterLimit[] = [{ key: `budget:${options.name}:client:${clientKey(client)}`, max: options.clientMax, windowMs }];
+  function counterLimits(keys: string[]): CounterLimit[] {
+    const limits: CounterLimit[] = keys.map((key, i) => ({ key: `budget:${options.name}:client:${clientKey(key)}`, max: maxes[i], windowMs }));
     if (Number.isFinite(options.globalMax)) {
       limits.push({ key: `budget:${options.name}:all`, max: options.globalMax, windowMs });
     }
     return limits;
   }
 
-  // Several replicas: one atomic reservation over the client's and the
-  // global counter; a refused attempt counts nowhere.
-  async function reserveShared(client: string, now: number): Promise<BudgetRefund | null> {
-    const limits = counterLimits(client);
+  // Several replicas: one atomic reservation over the client's, its wider
+  // networks' and the global counter; a refused attempt counts nowhere.
+  async function reserveShared(keys: string[], now: number): Promise<BudgetRefund | null> {
+    const limits = counterLimits(keys);
     const store = getStore();
     const result = await store.counters.reserve(limits, now);
     if (!result.ok) return null;
@@ -186,65 +203,60 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
     };
   }
 
-  function inFlightLimits(client: string): CounterLimit[] {
-    const limits: CounterLimit[] = [{
-      key: `budget:${options.name}:inflight:client:${clientKey(client)}`,
-      max: options.clientMax * IN_FLIGHT_PER_FAILURE,
+  /** What may run at once without a failure so far (see hasRoom). */
+  function inFlightLimits(keys: string[]): CounterLimit[] {
+    const limits: CounterLimit[] = keys.map((key, i) => ({
+      key: `budget:${options.name}:inflight:client:${clientKey(key)}`,
+      max: i === 0 ? maxes[0] * IN_FLIGHT_PER_FAILURE : maxes[i],
       windowMs,
-    }];
+    }));
     if (Number.isFinite(options.globalMax)) {
       limits.push({ key: `budget:${options.name}:inflight:all`, max: options.globalMax, windowMs });
     }
     return limits;
   }
 
-  /** Whether `running` checks, the new one included, fit beside the failures so far. */
-  function hasRoom(own: { failed: number; running: number }, all: { failed: number; running: number }): boolean {
-    return own.running <= (options.clientMax - own.failed) * IN_FLIGHT_PER_FAILURE
-      && all.failed + all.running <= options.globalMax;
+  /** The limits of `keys` and of all clients, in the order of counterLimits. */
+  const limitsOf = (keys: string[]) => counterLimits(keys).map(({ max }) => max);
+
+  /**
+   * Whether the `running` checks, the new one included, fit beside the failures
+   * so far, each in the order of `limits`. Only the client itself gets the
+   * extra room for people who sign in at the same moment; for its wider
+   * networks and all clients a running check counts like a failure.
+   */
+  function hasRoom(limits: number[], failed: number[], running: number[]): boolean {
+    return limits.every((max, i) => (i === 0 ? running[0] <= (max - failed[0]) * IN_FLIGHT_PER_FAILURE : failed[i] + running[i] <= max));
   }
 
   function countAt(budget: Budget | undefined, now: number): number {
     return budget && budget.resetAt > now ? budget.used : 0;
   }
 
-  function attemptLocal(client: string, now: number): BudgetAttempt | null {
-    if (!hasRoom(
-      { failed: countAt(clients.get(client), now), running: countAt(inFlight.get(client), now) + 1 },
-      { failed: countAt(global, now), running: countAt(globalInFlight, now) + 1 },
-    )) return null;
+  function attemptLocal(keys: string[], now: number): BudgetAttempt | null {
+    const countsOf = (maps: Map<string, Budget>[], all: Budget) => [...keys.map((key, i) => countAt(maps[i].get(key), now)), countAt(all, now)];
+    const running = countsOf(inFlight, globalInFlight).map((count) => count + 1);
+    if (!hasRoom(limitsOf(keys), countsOf(failures, global), running)) return null;
 
-    if (!inFlight.has(client)) pruneInFlight(now);
     // The in-flight window lives as long as the failure window; a crashed
     // process's slots clear when it resets.
-    const ownBooking = fresh(inFlight.get(client), now);
-    const globalBooking = fresh(globalInFlight, now);
-    ownBooking.used++;
-    globalBooking.used++;
-    inFlight.set(client, ownBooking);
-    globalInFlight = globalBooking;
-
+    globalInFlight = fresh(globalInFlight, now);
+    globalInFlight.used++;
+    const slots = [...countIn(inFlight, keys, now), globalInFlight];
     let settled = false;
-    const release = () => {
-      ownBooking.used = Math.max(0, ownBooking.used - 1);
-      globalBooking.used = Math.max(0, globalBooking.used - 1);
-    };
     return {
       async refund() {
         if (settled) return;
         settled = true;
-        release();
+        giveBack(slots);
       },
       async fail(at = Date.now()) {
         if (settled) return;
         settled = true;
-        release();
+        giveBack(slots);
         global = fresh(global, at);
         global.used++;
-        if (!clients.has(client)) prune(at);
-        const own = fresh(clients.get(client), at);
-        own.used++;
-        clients.set(client, own);
+        countIn(failures, keys, at);
       },
     };
   }
@@ -253,10 +265,10 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
   // read, and fail() counts before it frees the slot. A check that gets a freed
   // slot therefore always sees the failure of the one before it. Two that
   // arrive together for the last slot may both be refused: the safe side.
-  async function attemptShared(client: string, now: number): Promise<BudgetAttempt | null> {
-    const limits = counterLimits(client);
+  async function attemptShared(keys: string[], now: number): Promise<BudgetAttempt | null> {
+    const limits = counterLimits(keys);
     const store = getStore();
-    const slots = inFlightLimits(client);
+    const slots = inFlightLimits(keys);
     const booking = await store.counters.reserve(slots, now);
     if (!booking.ok) return null;
     let settled = false;
@@ -279,10 +291,7 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
       await release(now);
       throw error;
     }
-    if (!hasRoom(
-      { failed: counts[0]?.count ?? 0, running: booking.counts[0] },
-      { failed: counts[1]?.count ?? 0, running: booking.counts[1] ?? 0 },
-    )) {
+    if (!hasRoom(limitsOf(keys), counts.map((entry) => entry?.count ?? 0), booking.counts)) {
       await release(now);
       return null;
     }
@@ -312,12 +321,12 @@ export function createFailureBudget(options: FailureBudgetOptions): FailureBudge
 
   return {
     async reserve(client: string, now: number = Date.now()): Promise<BudgetRefund | null> {
-      const counted = addressLimitKey(client);
-      return isSharedMode() ? reserveShared(counted, now) : reserveLocal(counted, now);
+      const keys = keysOf(client);
+      return isSharedMode() ? reserveShared(keys, now) : reserveLocal(keys, now);
     },
     async attempt(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
-      const counted = addressLimitKey(client);
-      return isSharedMode() ? attemptShared(counted, now) : attemptLocal(counted, now);
+      const keys = keysOf(client);
+      return isSharedMode() ? attemptShared(keys, now) : attemptLocal(keys, now);
     },
   };
 }
@@ -330,7 +339,7 @@ function freeAttempt(): BudgetAttempt {
   };
 }
 
-const verifyBudget = createFailureBudget({ name: 'verify', clientMax: CLIENT_MAX_FAILURES, globalMax: GLOBAL_MAX_FAILURES });
+const verifyBudget = createFailureBudget({ name: 'verify', clientMax: CLIENT_MAX_FAILURES, widerMax: [CLIENT_MAX_FAILURES * 2, CLIENT_MAX_FAILURES * 4], globalMax: GLOBAL_MAX_FAILURES });
 
 export function reserveVerifyProbe(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
   return verifyBudget.attempt(client, now);
@@ -348,7 +357,7 @@ export function reserveVerifyProbe(client: string, now: number = Date.now()): Pr
  * lib/auth/client-address.ts), so a mail server that trusts this host
  * attributes the failures to the client that caused them.
  */
-const loginBudget = createFailureBudget({ name: 'login', clientMax: CLIENT_MAX_FAILURES, globalMax: Infinity });
+const loginBudget = createFailureBudget({ name: 'login', clientMax: CLIENT_MAX_FAILURES, widerMax: [20, 40], globalMax: Infinity });
 
 /**
  * Networks on LOGIN_RATE_LIMIT_ALLOWLIST skip the sign-in budget. Everyone
@@ -437,7 +446,7 @@ export async function reserveLoginAttempt(client: string, now: number = Date.now
  * with admin access to the webmail. Signed-in admins only, so the ceiling
  * across all clients locks nobody but them out.
  */
-const adminSignInBudget = createFailureBudget({ name: 'admin-stalwart-sign-in', clientMax: CLIENT_MAX_FAILURES, globalMax: 20 });
+const adminSignInBudget = createFailureBudget({ name: 'admin-stalwart-sign-in', clientMax: CLIENT_MAX_FAILURES, widerMax: [CLIENT_MAX_FAILURES * 2, CLIENT_MAX_FAILURES * 4], globalMax: 20 });
 
 export function reserveAdminSignInAttempt(client: string, now: number = Date.now()): Promise<BudgetAttempt | null> {
   return adminSignInBudget.attempt(client, now);

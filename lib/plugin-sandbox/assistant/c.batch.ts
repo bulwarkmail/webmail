@@ -8,7 +8,7 @@ import type { Email } from '../../jmap/types';
 import type { IJMAPClient } from '../../jmap/client-interface';
 import { frontMailView } from '@/stores/email/front-view';
 import { type EmailRestoreBatch, type BatchActionTarget } from '@/stores/email/types';
-import { useSettingsStore } from '@/stores/settings-store';
+import { ownTags } from '@/stores/own-tags';
 import { isArchiveActionEnabled } from '../../archive-gate';
 import { recordUndo, runUndo } from '../../undo-history';
 import { KEYWORD_PREFIX, tagKeywords } from '../../thread-utils';
@@ -85,7 +85,7 @@ export async function doEmailBatch(pluginId: string, input: unknown): Promise<Ma
   let tagId = '';
   if (action === 'tag' || action === 'untag') {
     tagId = readString(data.tagId, method, 'tagId', 100, { min: 1, trim: true });
-    if (!useSettingsStore.getState().emailKeywords.some((k) => k.id === tagId)) throw new Error(`${method}: tagId is not one of the user's tags`);
+    if (!ownTags().some((k) => k.id === tagId)) throw new Error(`${method}: tagId is not one of the user's tags`);
   }
   if (action === 'archive' && !isArchiveActionEnabled()) throw new Error(`${method}: archiving is switched off by the administrator`);
   if ((action === 'archive' || action === 'move') && !withinRate('email.move', pluginId, MAX_PLUGIN_MOVES_PER_MINUTE)) {

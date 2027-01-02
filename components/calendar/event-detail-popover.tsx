@@ -27,7 +27,7 @@ import { useFormatEventDate } from "@/hooks/use-format-event-date";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
 import { useContactNameResolver } from "@/hooks/use-contact-name-resolver";
 import { findMeetingLink, locationAction, mapsUrl, primaryLocationName } from "@/lib/event-links";
-import { descriptionAsText } from "@/lib/calendar-description";
+import { descriptionBesideLink } from "@/lib/calendar-join-line";
 import { contactKeywordNames } from "@/lib/contacts/keywords";
 import { useNoThirdPartyTraffic } from "@/hooks/use-third-party-mode";
 import { ClampedText } from "@/components/ui/clamped-text";
@@ -288,7 +288,7 @@ function EventDetailCard({
   // join URL in the description; surface it as the meeting link anyway.
   const meeting = useMemo(() => findMeetingLink(event), [event]);
   const pluginProps = useMemo(() => ({ event: eventToView(event) }), [event]);
-  const description = useMemo(() => descriptionAsText(event), [event]);
+  const description = useMemo(() => descriptionBesideLink(event, meeting?.uri), [event, meeting]);
   const attachments = useMemo(() => eventAttachments(event), [event]);
   const downloadAttachment = useEventAttachmentDownload(event);
   const virtualLocation = meeting?.uri ?? null;

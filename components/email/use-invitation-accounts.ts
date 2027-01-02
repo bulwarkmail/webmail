@@ -12,6 +12,8 @@ import { useInternalMailDomains } from "@/components/email/external-sender-chip"
 import { useAccountOwner } from "@/components/calendar/answer-bars";
 import { cachedIdentitiesForAccount } from "@/hooks/use-pro-multi-account-identities";
 import { resolveTimeZone } from "@/lib/timezone";
+import { calendarAddressKey } from "@/lib/calendar-address";
+import { takesEvents } from "@/lib/calendar-targets";
 import { inInvitationAccount } from "@/lib/invitation-update";
 
 /**
@@ -66,13 +68,13 @@ export function useInvitationAccounts({ email }: {
   const activeIdentityEmails = useAuthStore(useShallow((s) => {
     const emails = [s.primaryIdentity?.email, ...s.identities.map((identity) => identity.email)]
       .filter((address): address is string => Boolean(address))
-      .map((address) => address.toLowerCase());
+      .map(calendarAddressKey);
     return Array.from(new Set(emails));
   }));
   const identityEmails = useMemo(() => {
     if (!otherLogin) return activeIdentityEmails;
     const ofLogin = (sourceClientId ? cachedIdentitiesForAccount(sourceClientId) : undefined) ?? [];
-    return Array.from(new Set(ofLogin.map((identity) => identity.email?.toLowerCase()).filter((address): address is string => Boolean(address))));
+    return Array.from(new Set(ofLogin.map((identity) => calendarAddressKey(identity.email)).filter(Boolean)));
   }, [otherLogin, sourceClientId, activeIdentityEmails]);
   // The organisation's other domains, for the message's own account.
   const internalMailDomains = useInternalMailDomains(email.sourceClientAccountId);
@@ -89,7 +91,7 @@ export function useInvitationAccounts({ email }: {
     ? mailAccountId
     : null;
   const sharedAccountCalendars = sharedMailAccount
-    ? storeCalendars.filter((c) => inInvitationAccount(c, activeLocalAccountId, sharedMailAccount) && !c.isTasksOnly)
+    ? storeCalendars.filter((c) => inInvitationAccount(c, activeLocalAccountId, sharedMailAccount) && takesEvents(c, storeCalendars))
     : [];
   const sharedCalendar = sharedAccountCalendars.find((c) => c.isDefault) ?? sharedAccountCalendars[0] ?? null;
   const mailOwner = useAccountOwner(

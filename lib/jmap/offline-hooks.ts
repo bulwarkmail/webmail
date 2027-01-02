@@ -12,7 +12,7 @@
 import type { JmapMethodCall, JmapResponse } from './core/protocol';
 import { type InterceptedClient, type JmapInterceptor } from './core/interceptor';
 import { isLocalBlobId } from '@/lib/store/outbox/items';
-import { standInsIn, withRealIds, withStandInsBack } from './stand-in-ids';
+import { standInsIn, withRealIds, type RealRecord } from './stand-in-ids';
 
 const KEY = '__bulwarkOfflineHooks';
 
@@ -24,6 +24,20 @@ export function setOfflineHooks(hooks: OfflineHooks | null): void {
 
 export function getOfflineHooks(): OfflineHooks | null {
   return (globalThis as HookGlobal)[KEY] ?? null;
+}
+
+/**
+ * Tells the kept offline copy (when offline mode is running) that a calendar
+ * account's events may have changed on the server without `hooks.record` seeing
+ * a `/set` response (for example after a UID-recovered or uncertain cross-account move).
+ */
+export function notifyOfflineCalendarChanged(client: OfflineClientRef, jmapAccountId?: string): void {
+  try {
+    const jmap = jmapAccountId || client.getAccountId();
+    getOfflineHooks()?.stateChange?.(client, { changed: { [jmap]: { CalendarEvent: String(Date.now()) } } });
+  } catch {
+    // Ignore when offline mode isn't attached or client is a minimal test double.
+  }
 }
 
 /** What the hooks need to know about the client asking. */
@@ -63,11 +77,11 @@ export interface OfflineHooks {
    */
   searchLocal?(client: OfflineClientRef, methodCalls: JmapMethodCall[]): Promise<JmapResponse | null>;
   /**
-   * Real ids for stand-in ids the page still holds (lib/jmap/stand-in-ids.ts), or
+   * What stand-in ids the page still holds became (lib/jmap/stand-in-ids.ts), or
    * null for one that hasn't reached the server yet. Without it the client sends
    * ids as they are.
    */
-  resolveStandIns?(client: OfflineClientRef, ids: string[]): Promise<Record<string, string | null>>;
+  resolveStandIns?(client: OfflineClientRef, ids: string[]): Promise<Record<string, RealRecord | null>>;
   /**
    * Files attached offline, uploaded now that the server answers, for a save
    * that names them. Throws SendNotStartedError when the upload hits an outage.
@@ -112,13 +126,8 @@ export function offlineInterceptor(): JmapInterceptor {
       // Nothing to look up: the request goes out at once, as without offline mode.
       if (standIns.length === 0) return { calls };
       return hooks!.resolveStandIns!(client, standIns).then((resolved) => {
-        const known = Object.entries(resolved).filter((entry): entry is [string, string] => !!entry[1]);
-        const realIds = known.length > 0 ? Object.fromEntries(known) : null;
-        return {
-          calls: realIds ? withRealIds(calls, realIds) : calls,
-          localOnly: standIns.some((id) => !resolved[id]),
-          restore: realIds ? (response: JmapResponse) => withStandInsBack(response, realIds) : undefined,
-        };
+        const swapped = withRealIds(calls, resolved, client.getAccountId());
+        return { calls: swapped.calls, localOnly: swapped.left, restore: swapped.restore };
       });
     },
     bypassNetwork: (client) => getOfflineHooks()?.skipNetwork(client) ?? false,

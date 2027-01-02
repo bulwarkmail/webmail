@@ -285,7 +285,7 @@ describe('settings search index', () => {
         // Rows that name the app show the stock name, as the index does.
         const text = withAppName(getByPath(en, entry.label), 'Bulwark') as string;
         // The desktop app's rows are all drawn in the Windows variant; a Mac row there is the Dock's.
-        const variantName = entry.when?.startsWith('desktop') ? 'desktop' : entry.when === 'browser' || entry.when === 'notMountainView' || entry.when === 'calendar' || entry.when === 'contacts' || entry.when === 'requireTls' ? 'base' : (entry.when ?? 'base');
+        const variantName = entry.when?.startsWith('desktop') ? 'desktop' : entry.when === 'browser' || entry.when === 'notMountainView' || entry.when === 'calendar' || entry.when === 'contacts' || entry.when === 'requireTls' || entry.when === 'notPhone' ? 'base' : (entry.when ?? 'base');
         if (entry.when === 'desktopMac') continue;
         const variant = out[variantName];
         const parts = TAB_PAGES[tab].map((page) => variant[page]);

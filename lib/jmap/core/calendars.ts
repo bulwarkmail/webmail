@@ -263,6 +263,9 @@ export interface JmapCalendarEvent {
   start: string;
   duration: string;
   timeZone: string | null;
+  // The zone the end is shown and edited in, when it is not the start's
+  // (a flight from New York to London). The duration is exact time either way.
+  endTimeZone?: string | null;
   showWithoutTime: boolean;
   status: 'tentative' | 'confirmed' | 'cancelled';
   freeBusyStatus: 'free' | 'busy';
@@ -290,6 +293,20 @@ export interface JmapCalendarEvent {
   virtualLocations: Record<string, JmapCalendarVirtualLocation> | null;
   links: Record<string, JmapCalendarLink> | null;
   relatedTo: Record<string, JmapCalendarRelation> | null;
+}
+
+export type JcalProperty = [string, Record<string, unknown>, string, ...unknown[]];
+
+/**
+ * Unmapped iCalendar data kept by Stalwart (draft-ietf-calext-jscalendar-icalendar)
+ * when `iCalendar` is requested in CalendarEvent/get, used to read and write
+ * CalDAV-compatible task properties such as X-APPLE-SORT-ORDER.
+ */
+export interface JmapTaskICalendar {
+  name?: string;
+  properties?: JcalProperty[];
+  components?: unknown[];
+  convertedProperties?: Record<string, unknown>;
 }
 
 export interface JmapTask {
@@ -320,4 +337,5 @@ export interface JmapTask {
   alerts: Record<string, JmapCalendarEventAlert> | null;
   relatedTo: Record<string, JmapCalendarRelation> | null;
   links?: Record<string, JmapCalendarLink> | null;
+  iCalendar?: JmapTaskICalendar | null;
 }

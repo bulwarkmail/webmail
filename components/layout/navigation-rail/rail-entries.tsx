@@ -141,6 +141,8 @@ export function renderRailEntries({
             ) : (
               <span aria-hidden="true" data-rail-badge="" className={cn(
                 "absolute flex items-center justify-center min-w-[16px] h-4 text-3xs font-bold rounded-full bg-red-600 text-white px-1",
+                // A theme's skin colours the counts by their data-rail-badge.
+                item.urgent && "bg-red-600! text-white!",
                 collapsed ? "-top-0.5 -end-0.5" : "end-1.5"
               )}>
                 {item.badge! > 99 ? "99+" : item.badge}

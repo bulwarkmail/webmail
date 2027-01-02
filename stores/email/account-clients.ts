@@ -7,7 +7,7 @@ import { dedupeUnifiedAccounts, unifiedServerKey, type UnifiedAccountClient } fr
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
-import { loginClient, mailboxesInView, resolveActionClient, resolveViewAccountId, sourceMailboxesKey } from "@/stores/email/routing";
+import { dropSourceMailboxSnapshots, loginClient, mailboxesInView, resolveActionClient, resolveViewAccountId, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
 import { mapFor } from '@/lib/map-for';
@@ -95,7 +95,10 @@ export async function loadAccountMailboxes(
     // they always went, the shared ones beside them.
     const own = withShared ? mailboxes.filter((m) => !m.isShared) : mailboxes.slice();
     setEmailState((state) => ({
-      accountMailboxes: { ...state.accountMailboxes, [accountId]: own },
+      accountMailboxes: {
+        ...dropSourceMailboxSnapshots(state.accountMailboxes, accountId, withShared ? undefined : client.getAccountId()),
+        [accountId]: own,
+      },
       ...(withShared
         ? { accountSharedMailboxes: {
             ...state.accountSharedMailboxes,

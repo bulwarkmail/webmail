@@ -7,6 +7,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { addDays, format, isSameDay } from "date-fns";
 import type { Calendar, CalendarEvent, CalendarTask } from "@/lib/jmap/types";
 import { useCalendarStore } from "@/stores/calendar-store";
+import { useAccountStore } from "@/stores/account-store";
+import { disambiguateCalendarLabel } from "@/lib/calendar-targets";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
 import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCalendarLocale } from "@/hooks/use-calendar-locale";
@@ -19,7 +22,7 @@ import { getEventColor } from "@/lib/calendar-event-color";
 import { buildRecurrenceSummary } from "./recurrence-editor";
 import { formatEventAlertsLabel } from "./alert-list-editor";
 import { STATUS_LABEL } from "./rsvp-buttons";
-import { filterTasksForList } from "./task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import {
   buildWeekSegments,
   getEventDisplayEndDate,
@@ -35,7 +38,7 @@ import { useWeekDays, useAllDayLayout } from "./use-week-layout";
 import { groupTasksByDueDay, taskDueDisplayDate } from "@/lib/calendar-tasks";
 import { eventOrganizer, getParticipantList, isDeclinedByUser } from "@/lib/calendar-participants";
 import { findMeetingLink, primaryLocationName } from "@/lib/event-links";
-import { descriptionAsText } from "@/lib/calendar-description";
+import { descriptionBesideLink } from "@/lib/calendar-join-line";
 import {
   PRINT_LANE_MM,
   PRINT_PAGE_HEIGHT_MM,
@@ -101,6 +104,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
   const { content, viewMode } = props;
   // The tasks view's own lists, as the list on screen (pim-1).
   const hiddenTaskListIds = useCalendarStore((s) => s.hiddenTaskListIds);
+  const taskSortOrder = useSettingsStore((s) => s.taskSortOrder);
 
   const calendarMap = useCalendarMap(props.calendars);
 
@@ -214,7 +218,7 @@ export function CalendarPrint(props: CalendarPrintProps) {
         <PrintRoot orientation="portrait" title={title}>
           {header(title)}
           <TaskListPrint
-            tasks={filterTasksForList(props.tasks, hiddenTaskListIds, props.taskFilter)}
+            tasks={filterTasksForList(props.tasks, hiddenTaskListIds, props.taskFilter, undefined, taskSortOrder)}
             calendars={props.calendars}
             timeFormat={props.timeFormat}
           />
@@ -628,8 +632,20 @@ function priorityKey(priority: number): string | null {
 
 function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]; calendars: Calendar[]; timeFormat: TimeFormat }) {
   const shownName = useCollectionNames();
+  const accounts = useAccountStore((s) => s.accounts);
+  const activeAccountId = useAccountStore((s) => s.activeAccountId);
   const t = useTranslations("calendar");
   const intlFormatter = useDisplayDateFormatter();
+  const calendarsById = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
+  const labelById = useMemo(
+    () => new Map(
+      calendars.map((cal) => [
+        cal.id,
+        disambiguateCalendarLabel(cal, calendars, (c) => shownName.calendar(c as Calendar), accounts, activeAccountId),
+      ]),
+    ),
+    [calendars, shownName, accounts, activeAccountId],
+  );
   if (tasks.length === 0) return <p className="pr-empty">{t("tasks.no_tasks")}</p>;
   const columns = { gridTemplateColumns: "4mm minmax(0, 1fr) 34mm 20mm" };
   return (
@@ -642,7 +658,8 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
       </div>
       {tasks.map((task) => {
         const done = task.progress === "completed";
-        const calendar = calendars.find((c) => task.calendarIds[c.id]);
+        const calId = Object.keys(task.calendarIds).find((id) => task.calendarIds[id]);
+        const calendar = calId ? (calendarsById.get(calId) ?? getDuplicateCalendar(calId)) : undefined;
         const due = taskDueDisplayDate(task);
         const dueLabel = due && !isNaN(due.getTime())
           ? intlFormatter.dateTime(due, task.showWithoutTime
@@ -655,7 +672,7 @@ function TaskListPrint({ tasks, calendars, timeFormat }: { tasks: CalendarTask[]
             <span className="pr-checkbox" aria-hidden>{done && <Check className="h-[2.8mm] w-[2.8mm]" />}</span>
             <div>
               <div className="pr-task-title"><bdi>{task.title || t("tasks.no_title")}</bdi></div>
-              {calendar && <div className="pr-task-meta"><bdi>{shownName.calendar(calendar)}</bdi></div>}
+              {calendar && <div className="pr-task-meta"><bdi>{labelById.get(calendar.id) ?? shownName.calendar(calendar)}</bdi></div>}
             </div>
             <div className="pr-task-meta">{dueLabel}</div>
             <div className="pr-task-meta">{priority ? t(priority) : ""}</div>
@@ -705,7 +722,7 @@ export function EventPrintSheet({
 
   const location = primaryLocationName(event);
   const meeting = findMeetingLink(event);
-  const description = descriptionAsText(event);
+  const description = descriptionBesideLink(event, meeting?.uri);
   const participants = getParticipantList(event, { resolveName: resolveContactName });
   const organizer = eventOrganizer(event);
   const organizerName = organizer ? (organizer.name || resolveContactName(organizer.email) || "") : "";

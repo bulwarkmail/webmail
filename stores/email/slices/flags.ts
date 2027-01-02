@@ -16,7 +16,7 @@ import { applyBatchMailboxCounterUpdate, applyMailboxCounterUpdate, applyTagCoun
 import { refillAfterKeywordChange } from "@/stores/email/folder-list";
 import { retainingCrossView, updateRetainedForView } from "@/stores/email/retained-rows";
 import { ruleKeys } from "@/stores/email/row-where";
-import { accountFolders, isAggregateListView, listRowSource, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceElsewhere, sourceRowMatcher } from "@/stores/email/routing";
+import { accountFolders, isAggregateListView, isNamedBy, listRowSource, loginClient, resolveActionClient, resolveEmailActionContext, resolveEmailBlobContext, resolveKeywordActionContext, resolveSourceActionContext, resolveViewAccountId, sourceElsewhere, sourceRowMatcher } from "@/stores/email/routing";
 import { listedOrOpen, messageMatcher, messagesMatcher, setKeyword, singleEmailMatcher, withCachedKeyword, withCachedKeywords, withRowKeywords } from "@/stores/email/row-patches";
 import { NOT_IN_LIST, groupByOwner, groupBySource, resolveSelectedEmails, resolveSelectionRows, sourceBatchClient, sourceRowKey } from "@/stores/email/source-batches";
 import type { EmailStore, StoreGet, StoreSet } from "@/stores/email/types";
@@ -223,7 +223,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
 
         // Get the email to check its current state and mailboxes
         const listed = context ? undefined : listedOrOpen(get(), isTarget);
-        const email = context ? source?.email ?? context.row : listed;
+        const email = context ? source?.email ?? listedOrOpen(get(), isTarget) : listed;
         if (!email && !context) return false;
         if (listed) isTarget = messageMatcher(listed);
 
@@ -273,7 +273,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const context = source ? resolveSourceActionContext(get, source, emailId) : null;
         if (context) isTarget = context.isTarget;
         const listed = context ? undefined : listedOrOpen(get(), isTarget);
-        const email = context ? source?.email ?? context.row : listed;
+        const email = context ? source?.email ?? listedOrOpen(get(), isTarget) : listed;
         if (!email && !context) return false;
         if (listed) isTarget = messageMatcher(listed);
 
@@ -503,9 +503,9 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         return true;
       }
 
-      const previous = (context
-        ? source?.email ?? get().emails.find(isTarget)
-        : listedOrOpen(get(), isTarget))?.keywords ?? {};
+      const current = get();
+      const target = context ? context.matcherFor(current) : isTarget;
+      const previous = (listedOrOpen(current, target) ?? source?.email)?.keywords ?? {};
       const next: Record<string, boolean> = { ...previous };
       for (const key of keys) {
         if (changes[key]) next[key] = true;
@@ -586,7 +586,7 @@ export function createFlagsSlice(set: StoreSet, get: StoreGet): Pick<EmailStore,
         const outcomes = await Promise.allSettled(writes.map(({ write }) => write()));
         const { changedIds, changedKeys, failure } = settleReadWrites(writes, outcomes);
         const isSelected = messagesMatcher(selectedEmails);
-        const changed = (email: Email) => (targetIds ? changedIds.has(email.id) : changedKeys.has(emailKeyFor(email)) && isSelected(email));
+        const changed = (email: Email) => (target ? changedIds.has(email.id) && isNamedBy(get, target, email) : changedKeys.has(emailKeyFor(email)) && isSelected(email));
         if (failure && (targetIds ? changedIds.size : changedKeys.size) === 0) throw failure;
 
         // After an account switch the stores hold another account's mail: the

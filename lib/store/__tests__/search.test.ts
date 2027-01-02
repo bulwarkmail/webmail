@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildJMAPFilter, DEFAULT_SEARCH_FILTERS } from '@/lib/jmap/search-utils';
+import { buildJMAPFilter, DEFAULT_SEARCH_FILTERS, textFilter } from '@/lib/jmap/search-utils';
 import { parseSearchSnippet, snippetFilterFor } from '@/lib/search-snippet';
 import { DEFAULT_SCOPE } from '../area';
 import { AccountEngine } from '../engine/account-engine';
@@ -111,6 +111,19 @@ describe('matching', () => {
     expect(await query({ subject: 'a' })).toEqual(['a']);
     // One letter is too expensive as a prefix, so it stays the word.
     expect(await query({ subject: 'a*' })).toEqual(['a']);
+  });
+
+  it('finds the beginning of a Chinese, Japanese or Korean text by one character', async () => {
+    const { query } = await storeWith([{ id: 'minutes', subject: '会議の議事録' }, { id: 'other', subject: '東京' }]);
+    expect(await query(textFilter('会', 'subject'))).toEqual(['minutes']);
+    expect(await query(textFilter('会議', 'subject'))).toEqual(['minutes']);
+    expect(await query({ subject: '"会"' })).toEqual([]);
+  });
+
+  it('answers a quick filter with four words in every place', async () => {
+    const { query } = await storeWith([{ id: 'plan', subject: 'Quarterly report for Anna' }, { id: 'other', subject: 'Report' }]);
+    const quick = { text: 'quar repo for ann' };
+    expect(await query(buildJMAPFilter('', { ...DEFAULT_SEARCH_FILTERS, quick }))).toEqual(['plan']);
   });
 
   it('keeps To, Cc and Bcc apart, and searches all of them for text', async () => {

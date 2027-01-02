@@ -1,13 +1,13 @@
 "use client";
 
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { stringSetFormat, usePersistedState } from "@/hooks/use-persisted-state";
 import { sidebarIconStart } from "@/components/layout/sidebar/sidebar-look";
 import { SidebarHeading, SidebarItem } from "@/components/layout/sidebar/sidebar-parts";
 import { useTranslations } from "next-intl";
-import { Check, EyeOff, Pencil, RefreshCw, Star, Trash2, Cake, User, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, TrashX, Share, CursorText } from "@/components/icons";
+import { Check, EyeOff, Pencil, RefreshCw, Star, Trash2, Cake, User, Palette, RotateCcw, Shuffle, ListCheck, Rss, CalendarPlus, Share, CursorText } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/date-format";
 import type { Calendar } from "@/lib/jmap/types";
@@ -19,7 +19,7 @@ import type { CalendarViewMode } from "@/stores/calendar/types";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useTaskStore } from "@/stores/task-store";
 import { useAccountStore } from "@/stores/account-store";
-import { accountAddress } from "@/lib/calendar-targets";
+import { accountAddress, takesEvents } from "@/lib/calendar-targets";
 import { BIRTHDAY_CALENDAR_ID } from "@/lib/birthday-calendar";
 import { sharedCalendarColorKey } from "@/lib/shared-calendar-colors";
 import { toast } from "@/stores/toast-store";
@@ -27,7 +27,8 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator, ContextMenuSubMenu 
 import { useContextMenu } from "@/hooks/use-context-menu";
 import { useAskForAccount } from "@/components/ui/use-ask-for-account";
 import { InlineNameField } from "@/components/ui/inline-name-field";
-import { isTaskOverdue, taskListsOf } from "@/components/calendar/task-list-view";
+import { taskListsOf } from "@/components/calendar/task-list-view";
+import { filterTasksForList } from "@/lib/calendar-tasks";
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { readableTextOn } from "@/lib/color-transform";
 import { shareRecipientNames, useShareRecipientLabels } from "@/hooks/use-share-recipient-labels";
@@ -44,8 +45,7 @@ interface CalendarSidebarPanelProps {
   onResetColor?: (calendar: Calendar) => void;
   onShareCalendar?: (calendar: Calendar) => void;
   onCreateEvent?: (calendar: Calendar) => void;
-  /** Called once the user has said yes in the calendar's row, as for onDeleteCalendar. */
-  onClearCalendar?: (calendar: Calendar) => void;
+  /** Called once the user has said yes in the calendar's row. */
   onDeleteCalendar?: (calendar: Calendar) => void;
   onCreateCalendar?: () => void;
   onSubscribe?: () => void;
@@ -74,7 +74,6 @@ export function CalendarSidebarPanel({
   onResetColor,
   onShareCalendar,
   onCreateEvent,
-  onClearCalendar,
   onDeleteCalendar,
   onCreateCalendar,
   onSubscribe,
@@ -117,12 +116,11 @@ export function CalendarSidebarPanel({
   const tasks = useTaskStore((s) => s.tasks);
   const setViewMode = useCalendarStore((s) => s.setViewMode);
 
-  const pendingTaskCount = useMemo(() => tasks.filter(t => t.progress !== 'completed' && t.progress !== 'cancelled').length, [tasks]);
-  // The same rule as the task list's Overdue filter (pim-p2-12).
+  // What the Tasks view lists under each filter, without the lists unticked there.
   const taskTimeZone = useSettingsStore((s) => s.timeZone);
-  const overdueTaskCount = useMemo(
-    () => tasks.filter(task => isTaskOverdue(task, taskTimeZone)).length,
-    [tasks, taskTimeZone],
+  const [pendingTaskCount, overdueTaskCount] = useMemo(
+    () => (['pending', 'overdue'] as const).map((filter) => filterTasksForList(tasks, hiddenTaskListIds, filter, taskTimeZone).length),
+    [tasks, hiddenTaskListIds, taskTimeZone],
   );
 
   const { contextMenu, openContextMenu, openContextMenuFrom, closeContextMenu, menuRef } = useContextMenu<Calendar>();
@@ -144,8 +142,13 @@ export function CalendarSidebarPanel({
   const activeLocalAccountId = useAccountStore((s) => s.activeAccountId);
 
   // Tasks-only calendars (VTODO, no events) are kept in the store for the tasks
-  // view but hidden from the event calendar list here.
-  const eventCalendars = useMemo(() => calendars.filter(c => !c.isTasksOnly), [calendars]);
+  // view but hidden from the event calendar list here. A shared events calendar
+  // that happens to hold only tasks so far stays here.
+  const staysEventCalendar = useCallback(
+    (c: Calendar) => !c.isTasksOnly || (!!c.isShared && takesEvents(c, calendars)),
+    [calendars],
+  );
+  const eventCalendars = useMemo(() => calendars.filter(staysEventCalendar), [calendars, staysEventCalendar]);
 
   const calendarDefaults = useCollectionDefaults('calendar', eventCalendars);
   const personalCalendars = useMemo(() => eventCalendars.filter(c => !c.isShared && !c.isCompany), [eventCalendars]);
@@ -247,20 +250,9 @@ export function CalendarSidebarPanel({
     }
   };
 
-  // Clearing, deleting and unsubscribing ask in the calendar's own row (R3).
+  // Deleting and unsubscribing ask in the calendar's own row (R3).
   const ask = useAskForAccount();
   const tConfirm = useTranslations('confirm_dialog');
-  const handleClear = async (cal: Calendar) => {
-    const ok = await ask.confirm({
-      at: cal.id,
-      title: tMgmt('clear_events'),
-      message: tMgmt('confirm_clear', { name: shownName.calendar(cal) }),
-      messageOnly: true,
-      confirmText: tMgmt('clear_events'),
-      variant: 'destructive',
-    });
-    if (ok) onClearCalendar?.(cal);
-  };
   const handleDelete = async (cal: Calendar) => {
     const ok = await ask.confirm({
       at: cal.id,
@@ -316,23 +308,37 @@ export function CalendarSidebarPanel({
   const taskLists = useMemo(
     () => {
       if (inTasksView) return taskListsOf(calendars, tasks);
-      return tasksOnGrid ? calendars.filter(c => c.isTasksOnly) : [];
+      if (!tasksOnGrid) return [];
+      const holding = new Set(tasks.flatMap((task) => Object.keys(task.calendarIds ?? {})));
+      return calendars.filter((c) => !staysEventCalendar(c) && (!c.isShared || holding.has(c.id)));
     },
-    [inTasksView, tasksOnGrid, calendars, tasks],
+    [inTasksView, tasksOnGrid, calendars, tasks, staysEventCalendar],
   );
   const accountLabel = (localAccountId: string) => {
     const acct = localAccounts.find(a => a.id === localAccountId);
     return accountAddress(acct) || localAccountId;
   };
   const taskListGroups = useMemo(() => {
-    if (!multiAccountMode) return [{ key: '__all__', label: '', lists: taskLists }];
-    const groups = new Map<string, Calendar[]>();
+    if (!multiAccountMode) {
+      return [{ key: '__all__', label: '', split: splitOwnedAndShared(taskLists) }];
+    }
+    const byAccount = new Map<string, Calendar[]>();
     for (const cal of taskLists) {
       const key = cal.localAccountId || '__other__';
-      groups.set(key, [...(groups.get(key) ?? []), cal]);
+      byAccount.set(key, [...(byAccount.get(key) ?? []), cal]);
     }
-    return Array.from(groups.entries()).map(([key, lists]) => ({ key, label: key === '__other__' ? '' : key, lists }));
-  }, [multiAccountMode, taskLists]);
+    const ordered: { key: string; label: string; split: OwnedAndShared<Calendar> }[] = [];
+    const push = (key: string) => {
+      const list = byAccount.get(key);
+      if (!list) return;
+      byAccount.delete(key);
+      ordered.push({ key, label: key === '__other__' ? '' : key, split: splitOwnedAndShared(list) });
+    };
+    if (activeLocalAccountId) push(activeLocalAccountId);
+    for (const acct of localAccounts) push(acct.id);
+    for (const key of Array.from(byAccount.keys())) push(key);
+    return ordered;
+  }, [multiAccountMode, taskLists, activeLocalAccountId, localAccounts]);
 
   const handleSetDefault = async (calendarId: string) => {
     if (!client) return;
@@ -350,7 +356,13 @@ export function CalendarSidebarPanel({
       {!collapsedAccountGroups.has('__task_lists__') && taskListGroups.map((group) => (
         <div key={group.key}>
           {group.label && <SidebarHeading sub label={accountLabel(group.label)} />}
-          {group.lists.map((cal) => renderCalendarItem(cal, true))}
+          {group.split.owned.map((cal) => renderCalendarItem(cal, true))}
+          {group.split.sharedGroups.map((sg) => (
+            <div key={`${group.key}-shared-${sg.label}`}>
+              <SidebarHeading sub label={sg.label} />
+              {sg.items.map((cal) => renderCalendarItem(cal, true))}
+            </div>
+          ))}
         </div>
       ))}
     </div>
@@ -480,20 +492,20 @@ export function CalendarSidebarPanel({
     }
 
     const isBirthday = cal.id === BIRTHDAY_CALENDAR_ID;
-    const canCreate = onCreateEvent && !isBirthday && !cal.isTasksOnly && cal.myRights?.mayWriteOwn !== false;
+    const canCreate = onCreateEvent && !isBirthday && staysEventCalendar(cal) && cal.myRights?.mayWriteOwn !== false;
     // The owner names a calendar: a sharee renaming it would rename it for everyone (pim-20).
     const canRename = !!client && !isBirthday && !cal.isShared;
     // A calendar shared with the user can be shared on when they hold the share right, like mail folders (#1939).
     const canShare = onShareCalendar && cal.myRights?.mayShare === true;
-    const canSetDefault = !!client && !isBirthday && writableCollection(cal) && !calendarDefaults.isDefault(cal);
+    const canSetDefault = !!client && !isBirthday && takesEvents(cal, calendars) && writableCollection(cal) && !calendarDefaults.isDefault(cal);
     const canChangeColor = !!onColorChange;
     const hasColorOverride = !!cal.isShared && !!sharedCalendarColors[sharedCalendarColorKey(cal)];
     const canResetColor = !!onResetColor && hasColorOverride;
     // Unsubscribing takes a shared calendar out of the sidebar while unsubscribed ones are hidden (#1731).
     const canUnsubscribe = !!client && hideUnsubscribedCalendars && !!cal.isShared;
-    const canClear = onClearCalendar && !isBirthday && cal.myRights?.mayDelete !== false;
+    // Clearing a calendar's events is only in Settings > Calendar (#2779).
     const canDelete = onDeleteCalendar && !isBirthday && !cal.isDefault && !cal.isShared;
-    const showSeparator = (canCreate || canRename || canShare || canSetDefault || canChangeColor || canResetColor || canUnsubscribe) && (canClear || canDelete);
+    const showSeparator = (canCreate || canRename || canShare || canSetDefault || canChangeColor || canResetColor || canUnsubscribe) && canDelete;
     const color = cal.color || "#3b82f6";
 
     return (
@@ -557,15 +569,6 @@ export function CalendarSidebarPanel({
           />
         )}
         {showSeparator && <ContextMenuSeparator />}
-        {canClear && (
-          <ContextMenuItem
-            icon={TrashX}
-            label={tUx('clear_all_events')}
-            destructive
-            testId="calendar-clear-all"
-            onClick={() => { closeContextMenu(); void handleClear(cal); }}
-          />
-        )}
         {canDelete && (
           <ContextMenuItem
             icon={Trash2}

@@ -11,6 +11,7 @@ import { resolveUnstampedEmailAccountId } from '@/stores/email/routing';
 import type { Email, Mailbox } from '@/lib/jmap/types';
 import type { IJMAPClient, SearchEmailsResult } from '@/lib/jmap/client-interface';
 import type { SearchSnippetResult } from '@/lib/search-snippet';
+import { wordStarts } from '@/lib/jmap/word-starts';
 import { freshStores } from './helpers/fresh-stores';
 import { makeMailbox } from './helpers/mail-rows';
 
@@ -31,7 +32,7 @@ describe('search accounts', () => {
 
   // Every folder-less query leaves the team notes out, in every scope.
   const NOT_A_NOTE = { notKeyword: '$bulwark-note' };
-  const textNotANote = (text: string) => ({ operator: 'AND', conditions: [{ text }, NOT_A_NOTE] });
+  const textNotANote = (text: string) => ({ operator: 'AND', conditions: [wordStarts(text, 'text'), NOT_A_NOTE] });
 
   const ownInbox = { id: 'inbox', name: 'Inbox', role: 'inbox', isShared: false } as Mailbox;
   const ownSent = { id: 'sent', name: 'Sent', role: 'sent', isShared: false } as Mailbox;
@@ -159,7 +160,7 @@ describe('search accounts', () => {
       for (const [filter] of calls) {
         expect(filter).toEqual({
           operator: 'AND',
-          conditions: [{ text: 'acesso' }, { from: 'sender@example.com' }, NOT_A_NOTE],
+          conditions: [wordStarts('acesso', 'text'), { from: 'sender@example.com' }, NOT_A_NOTE],
         });
       }
       expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['grp-1', 'grp-2']);
@@ -256,8 +257,8 @@ describe('search accounts', () => {
 
       expect(client.searchEmails).not.toHaveBeenCalled();
       expect(client.advancedSearchEmails.mock.calls.map(([filter, accountId]) => [accountId, filter])).toEqual([
-        [undefined, { operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE, { inMailboxOtherThan: ['trash', 'junk'] }] }],
-        ['group', { operator: 'AND', conditions: [{ text: 'acesso' }, NOT_A_NOTE, { inMailboxOtherThan: ['trash'] }] }],
+        [undefined, { operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE, { inMailboxOtherThan: ['trash', 'junk'] }] }],
+        ['group', { operator: 'AND', conditions: [wordStarts('acesso', 'text'), NOT_A_NOTE, { inMailboxOtherThan: ['trash'] }] }],
       ]);
       expect(useEmailStore.getState().emails.map(e => e.id)).toEqual(['grp-1', 'grp-2']);
     });
@@ -908,7 +909,7 @@ describe('search scope', () => {
         operator: 'AND',
         conditions: [
           { text: '"annual report"' },
-          { text: '2024' },
+          wordStarts('2024', 'text'),
           { from: 'bob@example.com' },
           { inMailbox: 'x-inbox' },
         ],

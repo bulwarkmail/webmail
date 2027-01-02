@@ -20,7 +20,7 @@ vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
 const jar = vi.hoisted(() => new Map<string, string>());
 const cookieStore = vi.hoisted(() => ({
   get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
-  set: (name: string, value: string) => { jar.set(name, value); },
+  set: (name: string, value: string, options?: { maxAge?: number }) => { if (options?.maxAge === 0) jar.delete(name); else jar.set(name, value); },
   delete: (arg: string | { name: string }) => { jar.delete(typeof arg === 'string' ? arg : arg.name); },
   getAll: () => [...jar].map(([name, value]) => ({ name, value })),
   has: (name: string) => jar.has(name),
@@ -70,9 +70,10 @@ vi.mock('@/lib/oauth/token-exchange', () => ({
   }),
   getMetadata: async () => ({}),
   getTokenEndpoint: async () => `${MAIN}/auth/token`,
+  getClientSecret: () => '',
   hasClientSecret: () => false,
   getDiscoveryValidator: () => undefined,
-  buildOAuthParams: (params: Record<string, string>) => new URLSearchParams(params),
+  buildOAuthRequest: (fields: Record<string, string>) => ({ headers: {}, body: new URLSearchParams(fields).toString(), clientAuth: 'none' }),
   defaultClientOptions: async () => ({ fallbackClientId: 'webmail' }),
   DEFAULT_CLIENT_ID: 'webmail',
 }));

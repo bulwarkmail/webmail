@@ -19,7 +19,7 @@ function mockFetch(routes: Record<string, () => unknown>) {
 
 const RENEWAL = 'PUT /api/auth/token?slot=0&force=true';
 const answer = (status: number) => () => ({ ok: status < 400, status, json: async () => ({}) });
-const SIGN_OUT = { 'DELETE /api/auth/token?slot=0': answer(200), 'DELETE /api/auth/session?slot=0': answer(200) };
+const SIGN_OUT = { 'DELETE /api/auth/token?all=true': answer(200), 'DELETE /api/auth/session?all=true': answer(200) };
 
 describe('auth-store logout redirects', () => {
   beforeEach(() => {
@@ -67,7 +67,7 @@ describe('auth-store logout redirects', () => {
     await useAuthStore.getState().logout();
 
     expect(replaceSpy).toHaveBeenCalledWith('/fr/login');
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/session?slot=0', { method: 'DELETE', keepalive: true });
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/session?all=true', { method: 'DELETE', keepalive: true });
   });
 
   it('marks session expiry, preserves the current path, and redirects to login when the refresh is rejected (401)', async () => {

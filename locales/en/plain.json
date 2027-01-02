@@ -185,7 +185,7 @@
       "has_children_locked": "Other tags are inside this tag. So you can't rename or move it. First move or delete the tags inside it.",
       "has_children_delete": "First delete the tags inside this tag",
       "unrecognized": {
-        "description": "This browser keeps the names and colours of your tags. The tags themselves are saved on your messages. Search your mail for tags that are missing here and add them again.",
+        "description": "Search your mail for tags that are missing here and add them again.",
         "partial": "Only your {scanned} newest messages out of {total} were searched. Tags that are only on older mail may be missing.",
         "error": "Your mail could not be searched for tags. Try again."
       }
@@ -678,6 +678,7 @@
       "description": "Make new calendars, rename them and change their colour. You can also right-click a calendar in the side bar to change its colour.",
       "description_touch": "Make new calendars, rename them and change their colour.",
       "confirm_delete": "Delete \"{name}\"? All appointments in this calendar are deleted too.",
+      "calendar_has_events": "{count, plural, one {There is # appointment in this calendar.} other {There are # appointments in this calendar.}}",
       "confirm_clear": "Delete all appointments in \"{name}\"? You can't undo this.",
       "kind_hint": "This decides which apps on your other devices show this calendar. You can't change it later.",
       "default_alerts_hint": "New appointments in this calendar get these reminders, unless you change them in the appointment. A change here does not change appointments you already have. The mail server sends reminders by email."

@@ -7,7 +7,8 @@
 import { invoke, sendBatch, call, type Call } from "./core/batch";
 import { confirmDismissal } from "./core";
 import { generateUUID } from '@/lib/uuid';
-import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver } from "./types";
+import type { CalendarParticipantIdentity, CalendarEventNotification, Calendar, CalendarComponentType, CalendarEvent, CalendarEventFilter, CalendarTask, CreateCalendarOptions, GuestAnswerReport, InvitationTakeOver, JmapTaskICalendar } from "./types";
+import { taskSortOrderPatch } from "@/lib/task-order";
 import type { CalendarEventUpdateOptions, CalendarQueryOptions } from "./client-interface";
 import { batched } from "./core/request-limits";
 import { debug } from "@/lib/debug";
@@ -24,20 +25,45 @@ import { canGoOnWithoutTelling, noteNotTold, tellingReason } from "./not-told";
 import { refusesSentBy, withBareSentBy } from "./sent-by";
 import { jmapError, type JmapErrorInfo, jmapErrorType, jmapSetError } from "./core/errors";
 import { deniesAccountAccess, isAccountAccessDenial } from "./partial-accounts";
-import { applyPatchObject } from "./patch-object";
 import type { ClientHost } from "./client-host";
 import { scopedId, scopedKeys, splitScopedId } from "./scoped-ids";
 import { CALENDAR_PRESETS } from "./share-rights";
 import { CALENDARS_CAPABILITY, INVITATION_UPDATES_CAPABILITY, type JmapResponse, type JmapResult } from "./core/protocol";
 import { answerAt, methodErrorOf, methodResult, resultOf } from "./core/calls";
 import { moveLocalDateTime, toLocalDateTime } from "@/lib/timezone";
-import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
-import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
+import { filterForServer } from "./word-starts";
+import { EXPANDED_CHUNK_SLACK, LIMITED_CHUNKS_PER_REQUEST, MAX_EXPANDED_CHUNKS, type QueryRange, type RangeChunk, chunkRange, isExpansionFilterError, isOccurrenceLimitError, isTimeZoneRefusal, isTimeZoneRefusalError, localDateTimeOf, rangeOf, splitRefusedChunk, wallClockSeconds } from "./calendar-query-range";
+import { CALENDAR_EVENT_IDENTITY_PROPERTIES, CALENDAR_EVENT_PROPERTIES, CALENDAR_PROPERTIES, CALENDAR_SETTABLE_PROPERTIES, CALENDAR_TASK_PROPERTIES, OVERRIDE_PROPERTIES, TASK_MARK_PROPERTIES, buildInCalendarFilter, cleanRecurrenceRules, completeBareTaskDates, getUserTimeZone, isTaskObject, normalizeCalendarTask, prepareTaskDates } from "./calendar-wire";
+import { markServerRefusal } from "./calendar-move-error";
+import type { IJMAPClient } from "./client-interface";
 import { isAbort } from "@/lib/error-message";
 
-/** What Calendar/get can't say about a calendar: whether it holds only tasks, and whether it could take an event. */
-function taskFlags(tasksOnly: Map<string, boolean>, id: string): Pick<Calendar, 'isTasksOnly' | 'refusesEvents'> {
-  return { isTasksOnly: tasksOnly.has(id), ...(tasksOnly.get(id) ? { refusesEvents: true } : {}) };
+/** What Calendar/get can't say about a calendar: whether it holds only tasks, refuses events, or refuses tasks. */
+function taskFlags(
+  tasksOnly: Map<string, boolean>,
+  refusesTasks: Set<string>,
+  id: string,
+): Pick<Calendar, 'isTasksOnly' | 'refusesEvents' | 'refusesTasks'> {
+  return {
+    isTasksOnly: tasksOnly.has(id),
+    ...(tasksOnly.get(id) ? { refusesEvents: true } : {}),
+    ...(refusesTasks.has(id) ? { refusesTasks: true } : {}),
+  };
+}
+
+/**
+ * Marks a batch task-update failure where the server had already accepted one
+ * or more updates (in this batch or an earlier chunk), so callers re-read from
+ * the server instead of rolling every task back locally.
+ */
+export function markPartialTaskUpdateError(error: unknown): Error {
+  const err = error instanceof Error ? error : new Error(String(error));
+  (err as Error & { partialUpdate?: boolean }).partialUpdate = true;
+  return err;
+}
+
+export function isPartialTaskUpdateError(error: unknown): boolean {
+  return error instanceof Error && (error as Error & { partialUpdate?: boolean }).partialUpdate === true;
 }
 
 export class CalendarSteps {
@@ -233,8 +259,8 @@ export class CalendarSteps {
       const calendarResult = resultOf(answerAt(response), "Calendar/get");
       if (calendarResult) {
         const calendars = (calendarResult.list || []) as Calendar[];
-        const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, calendars);
-        return calendars.map((cal) => ({ ...cal, ...taskFlags(tasksOnly, cal.id) }));
+        const { tasksOnly, refusesTasks } = await this.#getCalendarComponentFlags(accountId, calendars);
+        return calendars.map((cal) => ({ ...cal, ...taskFlags(tasksOnly, refusesTasks, cal.id) }));
       }
       return [];
     } catch (error) {
@@ -259,31 +285,46 @@ export class CalendarSteps {
    * visible unless a CalDAV collection explicitly supports only VTODO; those
    * are the ones marked true, since they can't take an event either.
    */
-  async #getTasksOnlyCalendarIds(
+  async #getCalendarComponentFlags(
     accountId: string,
     rawCalendarsOrIds: Array<{ id: string; name?: string }> | string[],
     cachedDavComponents?: Record<string, CalendarComponentType[]>,
     background = false,
-  ): Promise<Map<string, boolean>> {
+  ): Promise<{ tasksOnly: Map<string, boolean>; refusesTasks: Set<string> }> {
     const rawCalendarIds = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? c : c.id));
-    if (rawCalendarIds.length === 0) return new Map();
+    if (rawCalendarIds.length === 0) return { tasksOnly: new Map(), refusesTasks: new Set() };
 
     const tasksOnly = new Map<string, boolean>();
+    const refusesTasks = new Set<string>();
+    const davVtodoOnly = new Set<string>();
     const calendarsToScan: string[] = [];
 
     try {
-      // The PROPFIND reads the login's own calendar home, so it says nothing
-      // about the calendars of an account shared with the login.
       const ownAccount = accountId === this.c.api.getCalendarsAccountId();
-      const davComponents = ownAccount
-        ? cachedDavComponents ?? await fetchCalendarCollectionComponents(getAccountSlotHeadersFor(this.c.username, this.c.serverUrl))
-        : {};
+      const ownerName = ownAccount ? undefined : this.c.accounts[accountId]?.name;
+      const davComponents = cachedDavComponents
+        ?? (ownAccount || ownerName
+          ? await fetchCalendarCollectionComponents(getAccountSlotHeadersFor(this.c.username, this.c.serverUrl))
+          : {});
       const named = rawCalendarsOrIds.map((c) => (typeof c === 'string' ? { id: c } : { id: c.id, name: c.name }));
       for (const cal of named) {
         const id = cal.id;
-        const comps = davComponentsFor(cal, davComponents, named);
+        const comps = ownAccount
+          ? davComponentsFor(cal, davComponents, named)
+          : (ownerName ? davComponentsFor(cal, davComponents, named, ownerName) : undefined);
         if (comps && comps.includes('VTODO') && !comps.includes('VEVENT')) {
-          tasksOnly.set(id, true);
+          if (ownAccount) {
+            tasksOnly.set(id, true);
+          } else {
+            // Check whether this VTODO-only share holds events (e.g. Stalwart 1.3.2) before hiding it.
+            davVtodoOnly.add(id);
+            calendarsToScan.push(id);
+          }
+        } else if (comps && comps.includes('VEVENT') && !comps.includes('VTODO')) {
+          refusesTasks.add(id);
+        } else if (comps && comps.includes('VEVENT') && !ownAccount) {
+          // CalDAV says this shared calendar takes events, so keep it an events calendar even while it holds only tasks.
+          continue;
         } else {
           calendarsToScan.push(id);
         }
@@ -292,7 +333,7 @@ export class CalendarSteps {
       calendarsToScan.push(...rawCalendarIds);
     }
 
-    if (calendarsToScan.length === 0) return tasksOnly;
+    if (calendarsToScan.length === 0) return { tasksOnly, refusesTasks };
 
     const QUERY_PAGE = 200;
     const MAX_SCAN_PER_CALENDAR = 5000; // safety bound; beyond this we fail open
@@ -354,7 +395,7 @@ export class CalendarSteps {
                 }),
                 { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
               );
-              if (!scanned) return new Map();
+              if (!scanned) return { tasksOnly: new Map(), refusesTasks };
               for (const obj of scanned.list || []) {
                 if (obj.id) objectMap.set(obj.id, obj);
               }
@@ -387,7 +428,7 @@ export class CalendarSteps {
               }),
               { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
             );
-            if (!scanned) return new Map(); // fail open
+            if (!scanned) return { tasksOnly: new Map(), refusesTasks }; // fail open
             for (const obj of scanned.list || []) {
               if (obj.id) objectMap.set(obj.id, obj);
             }
@@ -397,16 +438,17 @@ export class CalendarSteps {
         const next: string[] = [];
         for (const [calId, ids] of pageIds) {
           const start = position.get(calId) ?? 0;
+          const strictTasksOnly = davVtodoOnly.has(calId);
           if (ids.length === 0) {
-            // End of the calendar. Only mark it if earlier pages held tasks.
-            if (start > 0) tasksOnly.set(calId, false);
+            // End of the calendar. Mark it if earlier pages held tasks, or CalDAV said VTODO-only and it is empty.
+            if (start > 0 || strictTasksOnly) tasksOnly.set(calId, strictTasksOnly);
             continue;
           }
           const calObjects = ids.map((id) => objectMap.get(id)).filter(Boolean) as ScannedCalendarObject[];
           if (calObjects.length === 0) continue;
           if (calObjects.some((obj) => !isTaskLikeObject(obj))) continue; // holds an event
           if (ids.length < QUERY_PAGE) {
-            tasksOnly.set(calId, false);
+            tasksOnly.set(calId, strictTasksOnly);
             continue;
           }
           const nextPosition = start + ids.length;
@@ -417,9 +459,9 @@ export class CalendarSteps {
         pending = next;
       }
 
-      return tasksOnly;
+      return { tasksOnly, refusesTasks };
     } catch {
-      return new Map(); // fail open
+      return { tasksOnly: new Map(), refusesTasks }; // fail open
     }
   }
   async getAllCalendars(): Promise<Calendar[]> {
@@ -468,7 +510,7 @@ export class CalendarSteps {
 
         const rawCalendars = (result.list || []) as Calendar[];
         const cachedDavComponents = await davComponentsPromise;
-        const tasksOnly = await this.#getTasksOnlyCalendarIds(accountId, rawCalendars, cachedDavComponents, options?.background);
+        const { tasksOnly, refusesTasks } = await this.#getCalendarComponentFlags(accountId, rawCalendars, cachedDavComponents, options?.background);
         return rawCalendars.map((cal) => ({
           ...cal,
           id: isPrimary ? cal.id : scopedId(accountId, cal.id),
@@ -476,7 +518,7 @@ export class CalendarSteps {
           accountId,
           accountName: account?.name || (isPrimary ? this.c.username : accountId),
           isShared: !isPrimary,
-          ...taskFlags(tasksOnly, cal.id),
+          ...taskFlags(tasksOnly, refusesTasks, cal.id),
         }));
       } catch (error) {
         if (isPrimary) throw error;
@@ -598,10 +640,12 @@ export class CalendarSteps {
         updates[key] = value;
       }
     }
-    if (Object.keys(updates).length === 0) return found;
+    const componentFlags: Partial<Calendar> = !componentSet.includes('VTODO') ? { refusesTasks: true } : {};
+    if (Object.keys(updates).length === 0) return { ...found, ...componentFlags };
 
     await this.updateCalendar(found.id, updates as Partial<Calendar>, accountId);
-    return (await this.#getCalendarById(accountId, found.id).catch(() => null)) ?? { ...found, ...updates } as Calendar;
+    const readBack = await this.#getCalendarById(accountId, found.id).catch(() => null);
+    return { ...(readBack ?? { ...found, ...updates }), ...componentFlags } as Calendar;
   }
   async updateCalendar(calendarId: string, updates: Partial<Calendar>, targetAccountId?: string): Promise<void> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
@@ -988,7 +1032,7 @@ export class CalendarSteps {
       userTimeZone && timeZone ? moveLocalDateTime(value, userTimeZone, timeZone) : value,
       timeZone,
     );
-    const range = rangeOf(filter);
+    const range = rangeOf(filterForServer(this.c.api, filter as Record<string, unknown>));
     const after = range.after ? bound(range.after) : undefined;
     const before = range.before ? bound(range.before) : undefined;
     const queryArgs: Record<string, unknown> = { accountId, filter: range.withBounds(after, before) };
@@ -1106,7 +1150,7 @@ export class CalendarSteps {
       try {
         return await this.#queryCalendarEventIds(expandedArgs, limit);
       } catch (error) {
-        if (jmapErrorType(error) === 'expandDurationTooLarge' || isOccurrenceLimitError(error)) return null;
+        if (jmapErrorType(error) === 'expandDurationTooLarge' || isOccurrenceLimitError(error) || isExpansionFilterError(error)) return null;
         throw error;
       }
     }
@@ -1497,7 +1541,7 @@ export class CalendarSteps {
   }
   /** A guest's comment stays with the organizer on a server that lists this (Legacy Proxy). */
   #written<T>(event: T): T {
-    return this.c.api.hasCapability(INVITATION_UPDATES_CAPABILITY) ? event : withoutGuestComments(event);
+    return this.c.api.hasCapability?.(INVITATION_UPDATES_CAPABILITY) ? event : withoutGuestComments(event);
   }
   /** Whether a refusal is about telling the others: `forbidden`, or any other type with a reason for it (notSaved keeps the calendar server's). */
   #isAboutTelling(error: JmapErrorInfo): boolean {
@@ -1722,30 +1766,10 @@ export class CalendarSteps {
     debug.log('tasks', 'CalendarTask/fetch start', { accountId, calendarIds: calendarIds || 'all' });
 
     try {
-      const allObjects = await this.#withCalendarTimeZone((timeZone) => this.#fetchTaskObjects(accountId, calendarIds, timeZone));
+      const objects = await this.#withCalendarTimeZone((timeZone) => this.#fetchTaskObjects(accountId, calendarIds, timeZone));
+      const tasks = objects.map((obj) => normalizeCalendarTask({ ...obj, '@type': 'Task' as const } as CalendarTask));
 
-      const tasks: CalendarTask[] = [];
-      for (const obj of allObjects) {
-        const type = obj['@type'];
-        const isExplicitTask = typeof type === 'string' && type.toLowerCase() === 'task';
-        // CalDAV-created tasks (e.g. Thunderbird) may lack @type or have @type
-        // set to something other than 'Event'. Detect them by the presence of
-        // task-specific keys (due, progress, percentComplete), which RFC 8984 §5.2
-        // defines as Task-only - a VEVENT will never include them in the response.
-        // We check for key presence (even if null) because Stalwart may return null
-        // instead of the RFC defaults (e.g. progress default is "needs-action").
-        // @see https://www.rfc-editor.org/rfc/rfc8984#section-5.2
-        const hasTaskFields = ('due' in obj)
-          || ('progress' in obj)
-          || ('percentComplete' in obj);
-        const isCalDavTask = type !== 'Event' && hasTaskFields;
-
-        if (!isExplicitTask && !isCalDavTask) continue;
-
-        tasks.push(normalizeCalendarTask({ ...obj, '@type': 'Task' as const } as CalendarTask));
-      }
-
-      debug.log('tasks', 'CalendarTask/fetch complete,', tasks.length, 'tasks of', allObjects.length, 'objects');
+      debug.log('tasks', 'CalendarTask/fetch complete,', tasks.length, 'tasks');
       debug.groupEnd();
       return tasks;
     } catch (error) {
@@ -1761,8 +1785,9 @@ export class CalendarSteps {
     }
   }
   /**
-   * Every object of the account (or of `calendarIds`) with the task
-   * properties. Stalwart has no filter for tasks, so events come too.
+   * The tasks of the account (or of `calendarIds`) with the task properties.
+   * Stalwart has no filter for tasks, so every object is asked what it is
+   * first, and only the tasks are read in full.
    */
   async #fetchTaskObjects(
     accountId: string,
@@ -1796,8 +1821,10 @@ export class CalendarSteps {
       return [];
     }
 
-    // Fetch the objects in batches that respect the server's /get limit.
-    return this.#fetchCalendarEventsById(accountId, ids, CALENDAR_TASK_PROPERTIES, { timeZone });
+    // In batches that respect the server's /get limit.
+    const marks = await this.#fetchCalendarEventsById(accountId, ids, TASK_MARK_PROPERTIES, { timeZone });
+    const taskIds = marks.filter(isTaskObject).map((obj) => obj.id as string);
+    return taskIds.length === 0 ? [] : this.#fetchCalendarEventsById(accountId, taskIds, CALENDAR_TASK_PROPERTIES, { timeZone });
   }
   async createCalendarTask(task: Partial<CalendarTask>, targetAccountId?: string): Promise<CalendarTask> {
     let accountId = targetAccountId || this.c.api.getCalendarsAccountId();
@@ -1891,34 +1918,340 @@ export class CalendarSteps {
     await this.updateCalendarEvent(source.id, patch as unknown as Partial<CalendarEvent>, false, source.accountId);
     return taskId;
   }
-  // JMAP has no cross-account CalendarEvent move: create the task in the
-  // destination account, then destroy the original. Creating first means a
-  // failed create leaves the task where it was.
+  /**
+   * Writes `X-APPLE-SORT-ORDER` for one or more tasks by reading each task's
+   * live `iCalendar` from the server immediately before writing, building the
+   * minimal `iCalendar/properties` (or whole `iCalendar` only when none exists)
+   * patch from that fresh copy, and guarding the `CalendarEvent/set` with
+   * `ifInState`. Retries up to 3 times on `stateMismatch` with a short pause,
+   * then performs one final fresh read and writes without `ifInState`.
+   *
+   * Respects both `maxObjectsInGet` and `maxObjectsInSet`. When the server
+   * accepts some updates before failing, the thrown error is marked partial so
+   * callers refresh from the server instead of rolling every task back locally.
+   */
+  async batchSetTaskSortOrder(
+    entries: Array<{ id: string; sortOrder: number | null }>,
+    targetAccountId?: string,
+  ): Promise<void> {
+    if (entries.length === 0) return;
+    const byAccount = new Map<string, Array<[string, number | null]>>();
+    for (const entry of entries) {
+      const source = targetAccountId
+        ? { accountId: targetAccountId, id: entry.id }
+        : this.#splitCalendarObjectId(entry.id);
+      const list = byAccount.get(source.accountId) ?? [];
+      list.push([source.id, entry.sortOrder]);
+      byAccount.set(source.accountId, list);
+    }
+    const maxBatch = Math.max(1, Math.min(this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet()));
+    const STATE_MISMATCH_RETRIES = 3;
+    const STATE_MISMATCH_PAUSE_MS = 50;
+    let updatedCount = 0;
+
+    const readFreshICalendar = async (
+      accountId: string,
+      ids: string[],
+    ): Promise<{ state: string | undefined; byId: Map<string, JmapTaskICalendar | null | undefined>; notFound: Set<string> }> => {
+      const res = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", {
+          accountId,
+          ids,
+          properties: ["id", "iCalendar"],
+        }),
+      ], this.c.calendarUsing(), { networkOnly: true });
+      const got = methodResult(res, "0", "CalendarEvent/get");
+      const list = (got.list as Array<{ id: string; iCalendar?: JmapTaskICalendar | null }> | undefined) ?? [];
+      const notFound = new Set<string>((got.notFound as string[] | undefined) ?? []);
+      const byId = new Map<string, JmapTaskICalendar | null | undefined>();
+      for (const item of list) byId.set(item.id, item.iCalendar);
+      const state = typeof got.state === "string" && got.state ? got.state : undefined;
+      return { state, byId, notFound };
+    };
+
+    try {
+      for (const [accountId, accountEntries] of byAccount) {
+        for (const batch of batched(accountEntries, maxBatch)) {
+          const ids = batch.map(([id]) => id);
+          for (let attempt = 0; attempt <= STATE_MISMATCH_RETRIES; attempt++) {
+            const { state, byId, notFound } = await readFreshICalendar(accountId, ids);
+            const update: Record<string, Record<string, unknown>> = {};
+            for (const [id, sortOrder] of batch) {
+              if (notFound.has(id) || !byId.has(id)) continue;
+              const patch = taskSortOrderPatch({ iCalendar: byId.get(id) }, sortOrder) as Record<string, unknown>;
+              if (Object.keys(patch).length > 0) update[id] = patch;
+            }
+            if (Object.keys(update).length === 0) break;
+
+            const useCondition = attempt < STATE_MISMATCH_RETRIES && state !== undefined;
+            const response = await sendBatch(this.c.transport, [
+              call("CalendarEvent/set", {
+                accountId,
+                ...(useCondition ? { ifInState: state } : {}),
+                sendSchedulingMessages: false,
+                update,
+              }),
+            ], this.c.calendarUsing(), { networkOnly: true });
+
+            const methodErr = methodErrorOf(answerAt(response, 0));
+            if (methodErr?.type === "stateMismatch" && attempt < STATE_MISMATCH_RETRIES) {
+              await new Promise((r) => setTimeout(r, STATE_MISMATCH_PAUSE_MS));
+              continue;
+            }
+
+            const result = methodResult(response, "0", "CalendarEvent/set");
+            if (result.updated && typeof result.updated === "object") {
+              updatedCount += Object.keys(result.updated as Record<string, unknown>).length;
+            }
+            const notUpdated = result.notUpdated as Record<string, { type?: string; description?: string; properties?: string[] }> | undefined;
+            if (notUpdated && Object.keys(notUpdated).length > 0) {
+              const first = Object.values(notUpdated)[0];
+              const err = jmapSetError(first?.description || "Failed to update tasks", first);
+              throw updatedCount > 0 ? markPartialTaskUpdateError(err) : err;
+            }
+            break;
+          }
+        }
+      }
+    } catch (error) {
+      throw updatedCount > 0 ? markPartialTaskUpdateError(error) : error;
+    }
+  }
+  /**
+   * Reads a calendar object (event or task) fresh from the server with all
+   * properties (including unknown JSCalendar properties), plus `iCalendar` and
+   * `recurrenceOverrides` which Stalwart omits when `properties` is absent,
+   * along with the account's current `CalendarEvent` state for `ifInState`.
+   * Always hits the network (`networkOnly: true`).
+   */
+  async getCalendarObjectFull(
+    id: string,
+    targetAccountId?: string,
+  ): Promise<{ object: Record<string, unknown>; state: string } | null> {
+    const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
+    const extraProps = ["id", "iCalendar", "recurrenceOverrides"];
+    let original: Record<string, unknown> | undefined;
+    let state = "";
+    let extra: Record<string, unknown> | undefined;
+    let extraFailed = false;
+
+    if (this.c.api.getMaxCallsInRequest() >= 2) {
+      const response = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId, ids: [id] }, "0"),
+        call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "1"),
+      ], this.c.calendarUsing(), { networkOnly: true });
+      const mainErr = methodErrorOf(answerAt(response, 0));
+      if (mainErr) throw jmapError(mainErr.description || mainErr.type || "Failed to read calendar object", mainErr);
+      const mainResult = resultOf(answerAt(response, 0), "CalendarEvent/get");
+      state = typeof mainResult?.state === "string" ? mainResult.state : "";
+      original = mainResult?.list?.[0] as Record<string, unknown> | undefined;
+      if (methodErrorOf(answerAt(response, 1))) {
+        extraFailed = true;
+      } else {
+        extra = resultOf(answerAt(response, 1), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+      }
+    } else {
+      const fullRes = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId, ids: [id] }, "0"),
+      ], this.c.calendarUsing(), { networkOnly: true });
+      const mainErr = methodErrorOf(answerAt(fullRes, 0));
+      if (mainErr) throw jmapError(mainErr.description || mainErr.type || "Failed to read calendar object", mainErr);
+      const mainResult = resultOf(answerAt(fullRes, 0), "CalendarEvent/get");
+      state = typeof mainResult?.state === "string" ? mainResult.state : "";
+      original = mainResult?.list?.[0] as Record<string, unknown> | undefined;
+      if (original) {
+        const extraRes = await sendBatch(this.c.transport, [
+          call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "0"),
+        ], this.c.calendarUsing(), { networkOnly: true });
+        if (methodErrorOf(answerAt(extraRes, 0))) {
+          extraFailed = true;
+        } else {
+          extra = resultOf(answerAt(extraRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+        }
+      }
+    }
+
+    if (!original) return null;
+
+    // A non-Stalwart server may reject `iCalendar` as an unknown property: fall back to overrides alone.
+    if (extraFailed && !('recurrenceOverrides' in original)) {
+      const ovRes = await sendBatch(this.c.transport, [
+        call("CalendarEvent/get", { accountId, ids: [id], properties: ["id", "recurrenceOverrides"] }, "0"),
+      ], this.c.calendarUsing(), { networkOnly: true });
+      if (!methodErrorOf(answerAt(ovRes, 0))) {
+        extra = resultOf(answerAt(ovRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
+      }
+    }
+
+    const merged = { ...original };
+    if (extra) {
+      if (extra.iCalendar !== undefined && merged.iCalendar === undefined) {
+        merged.iCalendar = extra.iCalendar;
+      }
+      if (extra.recurrenceOverrides && typeof extra.recurrenceOverrides === 'object') {
+        if (!merged.recurrenceOverrides || typeof merged.recurrenceOverrides !== 'object') {
+          merged.recurrenceOverrides = extra.recurrenceOverrides;
+        } else {
+          // Call 0 without `properties` omits `iCalendar` inside overrides too: merge any missing fields per override.
+          const mergedOvs = { ...(merged.recurrenceOverrides as Record<string, Record<string, unknown>>) };
+          for (const [k, ov] of Object.entries(extra.recurrenceOverrides as Record<string, Record<string, unknown>>)) {
+            if (!ov || typeof ov !== 'object') continue;
+            mergedOvs[k] = mergedOvs[k] ? { ...ov, ...mergedOvs[k], ...(ov.iCalendar !== undefined && mergedOvs[k].iCalendar === undefined ? { iCalendar: ov.iCalendar } : {}) } : ov;
+          }
+          merged.recurrenceOverrides = mergedOvs;
+        }
+      }
+    }
+    return { object: merged, state };
+  }
+  /** Queries the server (never the offline store) for object ids with the given `uid`, optionally scoped to one calendar. */
+  async findCalendarObjectIdsByUid(
+    uid: string,
+    targetAccountId?: string,
+    options?: { inCalendar?: string },
+  ): Promise<string[]> {
+    const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
+    const filter: Record<string, unknown> = options?.inCalendar
+      ? { uid, inCalendar: options.inCalendar }
+      : { uid };
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/query", { accountId, filter }, "0"),
+    ], this.c.calendarUsing(), { networkOnly: true });
+    const result = methodResult(response, "0", "CalendarEvent/query");
+    return (result.ids as string[] | undefined) ?? [];
+  }
+  /**
+   * Creates a raw calendar object payload with `sendSchedulingMessages: false`
+   * and `networkOnly: true`, throwing a server-refusal-marked error when the
+   * server rejects the create.
+   */
+  async createCalendarObjectRaw(
+    payload: Record<string, unknown>,
+    targetAccountId?: string,
+    createKey = "new-event",
+  ): Promise<{ id: string }> {
+    const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/set", {
+        accountId,
+        sendSchedulingMessages: false,
+        create: { [createKey]: this.#written(payload) },
+      }, "0"),
+    ], this.c.calendarUsing(), { networkOnly: true });
+    const methodErr = methodErrorOf(answerAt(response, 0));
+    if (methodErr) {
+      throw markServerRefusal(jmapError(methodErr.description || methodErr.type || "Failed to create calendar object", methodErr));
+    }
+    const result = resultOf(answerAt(response, 0), "CalendarEvent/set");
+    if (result?.notCreated?.[createKey]) {
+      const err = result.notCreated[createKey];
+      throw markServerRefusal(jmapSetError(err.description || err.type || "Failed to create calendar object", err));
+    }
+    const createdId = result?.created?.[createKey]?.id;
+    if (!createdId) {
+      throw new Error("Failed to create calendar object - no id returned");
+    }
+    return { id: createdId };
+  }
+  /**
+   * Destroys a calendar object with `sendSchedulingMessages: false` and
+   * `networkOnly: true`, optionally guarded by `ifInState`, marking explicit
+   * server refusals so callers can tell them apart from lost network responses.
+   */
+  async destroyCalendarObjectRaw(
+    id: string,
+    targetAccountId?: string,
+    options?: { ifInState?: string },
+  ): Promise<void> {
+    const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
+    const response = await sendBatch(this.c.transport, [
+      call("CalendarEvent/set", {
+        accountId,
+        sendSchedulingMessages: false,
+        ...(options?.ifInState ? { ifInState: options.ifInState } : {}),
+        destroy: [id],
+      }, "0"),
+    ], this.c.calendarUsing(), { networkOnly: true });
+    const methodErr = methodErrorOf(answerAt(response, 0));
+    if (methodErr) {
+      throw markServerRefusal(jmapError(methodErr.description || methodErr.type || "Failed to delete calendar object", methodErr));
+    }
+    const result = resultOf(answerAt(response, 0), "CalendarEvent/set");
+    if (result?.notDestroyed?.[id]) {
+      const err = result.notDestroyed[id];
+      throw markServerRefusal(jmapSetError(err.description || err.type || "Failed to delete calendar object", err));
+    }
+    if (!result) {
+      throw new Error("Failed to delete calendar object");
+    }
+    if (!Array.isArray(result.destroyed) || !result.destroyed.includes(id)) {
+      throw new Error("Failed to delete calendar object - destroy not confirmed");
+    }
+  }
+  // JMAP has no cross-account CalendarEvent move: read fresh, create in the
+  // destination account, verify, then destroy the original.
   async #moveCalendarTaskToAccount(
     source: { accountId: string; id: string },
     destAccountId: string,
     patch: Partial<CalendarTask>,
   ): Promise<string> {
-    const sourceEvents = await invoke(this.c.transport,
-      call("CalendarEvent/get", { accountId: source.accountId, ids: [source.id] }),
-      { onError: 'empty', empty: undefined }, this.c.calendarUsing(),
-    );
-    const original = sourceEvents?.list?.[0];
-    if (!original) throw new Error("Task not found");
+    const destCalId = Object.entries(patch.calendarIds ?? {}).find(([, v]) => v)?.[0];
+    if (!destCalId) throw new Error("Destination calendar is required");
+    const stepClient = {
+      getCalendarObjectFull: (id: string, accountId?: string) => this.getCalendarObjectFull(id, accountId),
+      findCalendarObjectIdsByUid: (uid: string, accountId?: string, options?: { inCalendar?: string }) =>
+        this.findCalendarObjectIdsByUid(uid, accountId, options),
+      createCalendarObjectRaw: (payload: Record<string, unknown>, accountId?: string, key?: string) =>
+        this.createCalendarObjectRaw(payload, accountId, key),
+      destroyCalendarObjectRaw: (id: string, accountId?: string, options?: { ifInState?: string }) =>
+        this.destroyCalendarObjectRaw(id, accountId, options),
+      copyBlobs: this.c.api.copyBlobs ? (...args: Parameters<IJMAPClient['copyBlobs']>) => this.c.api.copyBlobs(...args) : undefined,
+      fetchBlob: this.c.api.fetchBlob ? (...args: Parameters<IJMAPClient['fetchBlob']>) => this.c.api.fetchBlob(...args) : undefined,
+      uploadBlob: this.c.api.uploadBlob ? (...args: Parameters<IJMAPClient['uploadBlob']>) => this.c.api.uploadBlob(...args) : undefined,
+      isOfflineOnly: () => Boolean(this.c.offlineOnly),
+      getServerUrl: () => this.c.serverUrl,
+      getUsername: () => this.c.username,
+      getAccountId: () => this.c.api.getAccountId(),
+    } as unknown as IJMAPClient;
 
-    // Drop what the server sets itself; keep the uid so it stays the same task.
-    const { id: _id, created: _cr, updated: _up, sequence: _sq, isDraft: _idr, isOrigin: _io, baseEventId: _be, blobId: _bl, utcStart: _us, utcEnd: _ue, ...rest } = original as unknown as Record<string, unknown>;
-    // The patch may name members by path ("alerts/<id>/acknowledged").
-    const task = applyPatchObject(rest, patch) as Partial<CalendarTask>;
-
-    // Moving an existing task must not assign a new default time zone.
-    // Preserve floating times as well as explicitly assigned zones (#1974).
-    const created = await this.createCalendarTask(
-      { ...task, timeZone: task.timeZone ?? null },
-      destAccountId,
+    const { moveCalendarObjectAcrossAccounts } = await import("./calendar-move");
+    const fetchCalendarDefaults = async (accountId: string, calendarId: string) => {
+      try {
+        const res = await sendBatch(this.c.transport, [
+          call("Calendar/get", {
+            accountId,
+            ids: [calendarId],
+            properties: ["id", "name", "defaultAlertsWithTime", "defaultAlertsWithoutTime"],
+          }, "0"),
+        ], this.c.calendarUsing(), { networkOnly: true });
+        const list = resultOf(answerAt(res, 0), "Calendar/get")?.list as Array<{
+          name?: string;
+          defaultAlertsWithTime?: Calendar["defaultAlertsWithTime"];
+          defaultAlertsWithoutTime?: Calendar["defaultAlertsWithoutTime"];
+        }> | undefined;
+        return list?.[0] ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const result = await moveCalendarObjectAcrossAccounts(
+      { client: stepClient, accountId: source.accountId, id: source.id },
+      { client: stepClient, accountId: destAccountId, calendarId: destCalId },
+      {
+        kind: "task",
+        patch: patch as Record<string, unknown>,
+        resolveCalendarDefaults: async (sourceCalId) => {
+          const [sourceCalendar, destCalendar] = await Promise.all([
+            sourceCalId ? fetchCalendarDefaults(source.accountId, sourceCalId) : Promise.resolve(null),
+            fetchCalendarDefaults(destAccountId, destCalId),
+          ]);
+          return { sourceCalendar, destCalendar };
+        },
+      },
     );
-    await this.deleteCalendarEvent(source.id, false, source.accountId);
-    return created.id;
+    return destAccountId === this.c.api.getCalendarsAccountId()
+      ? result.createdId
+      : scopedId(destAccountId, result.createdId);
   }
   async deleteCalendarTask(taskId: string, targetAccountId?: string): Promise<void> {
     const target = targetAccountId ? { accountId: targetAccountId, id: taskId } : this.#splitCalendarObjectId(taskId);

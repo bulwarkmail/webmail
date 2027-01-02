@@ -6,7 +6,7 @@ import { isDraggedItem } from "@/lib/drag-origin";
 import { useCollectionDefaults, writableCollection } from '@/stores/collection-defaults';
 import { Fragment, useMemo, useState, useCallback, useRef, type DragEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Users, UsersGroup, Building2, User, Plus, Book, UserPlus, Upload, Tag, Pencil, Trash2, Download, Settings, Mail, Star, UsersPlus, Share, CursorText } from "@/components/icons";
+import { Users, UsersGroup, Building2, User, Plus, Book, UserPlus, Upload, Tag, Pencil, Trash2, Download, Settings, Mail, Star, UsersPlus, Share, CursorText, Merge } from "@/components/icons";
 import { splitOwnedAndShared, type OwnedAndShared } from "@/lib/owned-and-shared";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { accountDisplayLabel } from "@/lib/account-utils";
@@ -41,6 +41,7 @@ interface ContactsSidebarProps {
   /** Set while a new address book is being named in the list. */
   newAddressBook?: { onSave: (name: string) => Promise<string | null>; onClose: () => void } | null;
   onImport?: () => void;
+  onFindDuplicates?: () => void;
   onEditGroup?: (groupId: string) => void;
   onDeleteGroup?: (groupId: string) => void;
   onExportGroup?: (groupId: string) => void;
@@ -93,6 +94,7 @@ export function ContactsSidebar({
   onCreateAddressBook,
   newAddressBook,
   onImport,
+  onFindDuplicates,
   onEditGroup,
   onDeleteGroup,
   onExportGroup,
@@ -114,6 +116,7 @@ export function ContactsSidebar({
   const shownName = useCollectionNames();
   const t = useTranslations("contacts");
   const tx = useTranslations("ux_pim_contact");
+  const tMerge = useTranslations("ux_pim_cimport");
   const router = useRouter();
   const exporting = useContactExportBusy();
   const addressBooks = useMemo(() => allAddressBooks.filter(b => !isTrustedSendersBook(b)), [allAddressBooks]);
@@ -157,11 +160,12 @@ export function ContactsSidebar({
       {onCreateAddressBook && (
         <ContextMenuItem icon={Book} label={tx("new_address_book_menu")} onClick={() => { close(); onCreateAddressBook(); }} />
       )}
+      {(onImport || onFindDuplicates) && <ContextMenuSeparator />}
       {onImport && (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem icon={Upload} label={tx("import_menu")} onClick={() => { close(); onImport(); }} />
-        </>
+        <ContextMenuItem icon={Upload} label={tx("import_menu")} onClick={() => { close(); onImport(); }} />
+      )}
+      {onFindDuplicates && (
+        <ContextMenuItem icon={Merge} label={tMerge("find_duplicates")} onClick={() => { close(); onFindDuplicates(); }} />
       )}
     </>
   );

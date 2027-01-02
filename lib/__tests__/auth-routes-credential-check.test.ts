@@ -51,7 +51,7 @@ vi.mock('@/lib/auth/crypto', () => ({
   encryptPayload: () => 'encrypted',
 }));
 
-const setStalwartAuthContext = vi.fn();
+const setStalwartAuthContext = vi.fn(async (..._args: unknown[]) => true);
 const setStalwartAuthContextInStore = vi.fn();
 vi.mock('@/lib/stalwart/auth-context', () => ({
   setStalwartAuthContext: (...args: unknown[]) => setStalwartAuthContext(...args),
@@ -218,7 +218,7 @@ describe('POST /api/auth/session (GHSA-wxcm-j4jc-9fxq)', () => {
       `${SERVER}/.well-known/jmap`,
       expect.objectContaining({ headers: { Authorization: basic('alice@example.org', 'alice-secret') } }),
     );
-    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls.filter(([, value]) => value)).toHaveLength(1);
     expect(setStalwartAuthContextInStore).toHaveBeenCalledWith(
       expect.anything(), 0, expect.objectContaining({ username: 'alice@example.org', serverUrl: SERVER }),
     );
@@ -249,7 +249,7 @@ describe('POST /api/auth/session (GHSA-wxcm-j4jc-9fxq)', () => {
       `${SERVER}/.well-known/jmap`,
       expect.objectContaining({ headers: { Authorization: basic('alice@example.org', 'alice-secret') } }),
     );
-    expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(cookieSet.mock.calls.filter(([, value]) => value)).toHaveLength(1);
   });
 
   it('records the account a bare Bearer claim resolves to, so per-user data is not keyed on the claim', async () => {
@@ -373,6 +373,13 @@ describe('OAUTH_ONLY on the routes that take a password (GHSA-pgpj-r2xr-985r)', 
     });
     expect(status).toBe(200);
     expect(setStalwartAuthContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('stalwart-context says when the sign-in is too large to keep', async () => {
+    const bearer = { serverUrl: SERVER, username: 'mallory@example.org', authHeader: 'Bearer tok-mallory', slot: 0 };
+    expect((await postContext(bearer)).body.warning).toBeUndefined();
+    setStalwartAuthContext.mockResolvedValueOnce(false);
+    expect((await postContext(bearer)).body).toMatchObject({ ok: true, warning: expect.stringContaining('too large') });
   });
 
   it('stalwart-context takes Basic again when the password fallback is on', async () => {

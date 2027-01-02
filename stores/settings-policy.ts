@@ -5,11 +5,11 @@ import { isMapsProvider } from '@/lib/event-links';
 import { isSearchDefaultScope } from '@/lib/search-default-scope';
 import { UNLOCKABLE_SETTING_KEYS, isAllowedAccessibilityValue, toastDurationAtLeast } from '@/lib/accessibility-settings';
 import { isValidSubAddressDelimiter } from '@/lib/sub-addressing';
-import { isValidKeywordDefinitionId, MAX_KEYWORD_LABEL_LENGTH } from '@/lib/keyword-nesting';
 import { isHoverEntryList } from '@/lib/hover-actions';
 import { usePolicyStore } from './policy-store';
 import {
   ALL_ATTACHMENT_ACTIONS,
+  ATTACHMENT_PREVIEW_IN,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
   MESSAGE_DOUBLE_CLICK,
@@ -17,12 +17,13 @@ import {
   builtInDefault,
   isReplyQuoteDisplay,
   isSendDelaySeconds,
+  type AttachmentPreviewIn,
   type MessageDoubleClick,
   type MonthTimedEventStyle,
   type SettingsState,
   type SidebarApp,
 } from './settings-state';
-import { KEYWORD_PALETTE, type KeywordDefinition } from './settings-keywords';
+import { policyKeywordList, sameSettingValue } from './policy-keywords';
 import { parseHttpUrl } from '@/lib/http-url';
 import { isRecord } from '@/lib/is-record';
 
@@ -55,31 +56,6 @@ const POLICY_LIST_SETTINGS: Record<string, (value: unknown[]) => boolean> = {
 /** Settings a policy may give a default but never lock (#1612). */
 const POLICY_DEFAULT_ONLY_KEYS = new Set<string>(['emailKeywords']);
 
-/** The most tags a `defaults.emailKeywords` list may hold. */
-const MAX_POLICY_KEYWORDS = 50;
-
-/**
- * A `defaults.emailKeywords` value (#1612), reduced to the id, label and
- * colour of each tag, or null when it isn't one: at most 50 tags, each with
- * a valid label id (unique without case, as servers fold keywords), a name
- * and a palette colour. An empty list is valid.
- */
-function policyKeywordList(value: unknown): KeywordDefinition[] | null {
-  if (!Array.isArray(value) || value.length > MAX_POLICY_KEYWORDS) return null;
-  const seen = new Set<string>();
-  const out: KeywordDefinition[] = [];
-  for (const entry of value) {
-    if (!isRecord(entry)) return null;
-    const { id, label, color } = entry;
-    if (typeof id !== 'string' || !isValidKeywordDefinitionId(id) || seen.has(id.toLowerCase())) return null;
-    if (typeof label !== 'string' || label.trim().length === 0 || label.length > MAX_KEYWORD_LABEL_LENGTH) return null;
-    if (typeof color !== 'string' || !Object.hasOwn(KEYWORD_PALETTE, color)) return null;
-    seen.add(id.toLowerCase());
-    out.push({ id, label: label.trim(), color });
-  }
-  return out;
-}
-
 /**
  * A policy value as it is applied: a tag list without the fields it can't
  * set, the attachment reminder's words trimmed and in lowercase (they match
@@ -96,24 +72,12 @@ function policyValueFor(key: string, value: unknown): unknown {
   return value;
 }
 
-/** Same tag: id, name and colour. */
-function sameKeywordEntry(a: unknown, b: unknown): boolean {
-  return isRecord(a) && isRecord(b) && a.id === b.id && a.label === b.label && a.color === b.color;
-}
-
-/** Equal values, lists compared entry by entry (tags by id, name and colour). */
-export function sameSettingValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  return Array.isArray(a) && Array.isArray(b) && a.length === b.length
-    && a.every((entry, i) => entry === b[i] || sameKeywordEntry(entry, b[i]));
-}
-
 /**
  * Settings an admin policy may set (#1248): plain values (boolean, number,
  * string), the lists in POLICY_LIST_SETTINGS, and the tag list.
  */
 function isPolicySettingKey(key: string): boolean {
-  if (key === 'explicitSettings' || key === 'emailKeywordsChoiceTracked' || !Object.hasOwn(DEFAULT_SETTINGS, key)) return false;
+  if (key === 'explicitSettings' || key === 'emailKeywordsChoiceTracked' || key === 'emailKeywordsMoved' || !Object.hasOwn(DEFAULT_SETTINGS, key)) return false;
   if (Object.hasOwn(POLICY_LIST_SETTINGS, key) || key === 'emailKeywords') return true;
   const type = typeof builtInDefault(key);
   return type === 'boolean' || type === 'number' || type === 'string';
@@ -138,6 +102,7 @@ function isAllowedPolicyValue(key: string, value: unknown, restriction?: Setting
   if (key === 'searchDefaultScope' && !isSearchDefaultScope(value)) return false;
   if (key === 'replyQuoteDisplay' && !isReplyQuoteDisplay(value)) return false;
   if (key === 'messageDoubleClick' && !MESSAGE_DOUBLE_CLICK.includes(value as MessageDoubleClick)) return false;
+  if (key === 'attachmentPreviewIn' && !ATTACHMENT_PREVIEW_IN.includes(value as AttachmentPreviewIn)) return false;
   if (key === 'density' && !isDensity(value)) return false;
   if (key === 'calendarMonthTimedEvents' && !MONTH_TIMED_EVENT_STYLES.includes(value as MonthTimedEventStyle)) return false;
   if (key === 'defaultEventLength' && !isEventLength(value)) return false;

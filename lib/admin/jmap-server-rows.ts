@@ -38,3 +38,13 @@ export function rowToServerEntry(row: JmapServerRow): Pick<JmapServerEntry, 'id'
     ...(domains.length > 0 ? { domains } : {}),
   };
 }
+
+/**
+ * Which OAuth client an entry's secret belongs to: the client id at its
+ * provider, which is the issuer or, without one, the mail server. A stored
+ * secret stays with that client only (withStoredClientSecrets).
+ */
+export function oauthClientOf(entry: { url?: unknown; clientId?: unknown; issuerUrl?: unknown }): string {
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '');
+  return JSON.stringify([text(entry.clientId), text(entry.issuerUrl) || text(entry.url)]);
+}

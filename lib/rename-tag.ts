@@ -8,7 +8,8 @@ import { listRowSource } from "@/stores/email/routing";
 import { withCachedKeywords, withRowKeywords } from "@/stores/email/row-patches";
 import { useFilterStore } from "@/stores/filter-store";
 import type { KeywordDefinition } from "@/stores/settings-keywords";
-import { useSettingsStore } from "@/stores/settings-store";
+import { hasRoomForTags, updateOwnTag, withTag } from "@/stores/own-tags";
+import { tagPolicy } from "@/stores/tag-policy";
 
 function replaceKeywordOnLoadedMail(
   client: IJMAPClient,
@@ -90,13 +91,11 @@ export async function saveTagEdit(
   oldId: string,
   next: KeywordDefinition,
 ): Promise<RenameTagOutcome> {
-  const { updateKeyword, renameKeyword } = useSettingsStore.getState();
   const { fetchTagCounts } = useEmailStore.getState();
   const idChanged = oldId !== next.id;
 
   if (!idChanged || !client) {
-    updateKeyword(oldId, { label: next.label, color: next.color });
-    return { ok: true };
+    return { ok: updateOwnTag(oldId, { label: next.label, color: next.color }) };
   }
 
   const oldJmapKeyword = `${KEYWORD_PREFIX}${oldId}`;
@@ -104,9 +103,14 @@ export async function saveTagEdit(
   const login = useAuthStore.getState().activeAccountId ?? undefined;
   const outcome: RenameTagOutcome = { ok: true };
 
+  // Before a message changes: afterwards the tag would have no name, and as long as
+  // the organisation's word isn't there nobody knows whether this one can be saved.
+  if (!tagPolicy(login).settled) return { ok: false, migrationFailed: true };
+  if (!hasRoomForTags(withTag(oldId, next), login)) return { ok: false };
+
   try {
     const migration = await client.migrateKeyword(oldJmapKeyword, newJmapKeyword);
-    renameKeyword(oldId, next);
+    updateOwnTag(oldId, next, login);
     const emailState = useEmailStore.getState();
     if (emailState.selectedKeyword === oldId && !emailState.selectedKeywordAccountId) {
       useEmailStore.setState({ selectedKeyword: next.id });

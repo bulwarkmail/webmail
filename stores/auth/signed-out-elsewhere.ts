@@ -1,5 +1,6 @@
 import { evictAccount } from '@/lib/account-state-manager';
 import { flushComposers } from '@/lib/compose-flush-registry';
+import { forgetOwnTags } from '@/lib/own-tags-storage';
 import { forgetPrincipals } from '@/lib/delegation/known-principals';
 import { isPopoutWindow } from '@/lib/popout/window-role';
 import { useAccountStore } from '@/stores/account-store';
@@ -45,6 +46,8 @@ export async function leaveSignedOutElsewhere(set: AuthSet, get: AuthGet, accoun
     }
     const account = here();
     if (!account || signedIn()) return;
+    // The other window took them out, and this one can have written since.
+    if (!storedAsAwaitingSignIn(accountId)) forgetOwnTags(accountId, { keepUnsent: true });
     if (get().activeAccountId === accountId) {
       await startPageAgain(get, account);
       return;

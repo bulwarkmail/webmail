@@ -8,7 +8,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { isDesktopApp } from "@/lib/desktop/bridge";
 import { isComposingKey } from "@/lib/composing-key";
 import { clearMatches, findInMessage, showMatches } from "@/lib/find-in-message";
-import { isAppShortcutBlocked, shortcutKey } from "@/lib/keyboard";
+import { isAppShortcutBlocked, isMailCovered, shortcutKey } from "@/lib/keyboard";
 import { useSettingsStore } from "@/stores/settings-store";
 
 /** The message on screen: in the focused tab in Pro, the only one elsewhere. */
@@ -49,7 +49,7 @@ export function FindInMessageHost() {
       const key = shortcutKey(event);
       const inBar = event.target === inputRef.current;
       if (mod && key === "f" && !event.shiftKey) {
-        if (!inBar && isAppShortcutBlocked(event)) return;
+        if (!inBar && (isAppShortcutBlocked(event) || isMailCovered())) return;
         event.preventDefault();
         const shown = shownMessage();
         if (!shown) return;
@@ -57,7 +57,7 @@ export function FindInMessageHost() {
         inputRef.current?.select();
         inputRef.current?.focus();
       } else if ((key === "f3" && !mod) || (mod && key === "g")) {
-        if (!inputRef.current || (!inBar && isAppShortcutBlocked(event))) return;
+        if (!inputRef.current || (!inBar && (isAppShortcutBlocked(event) || isMailCovered()))) return;
         event.preventDefault();
         goRef.current(queryRef.current, event.shiftKey ? -1 : 1);
       }

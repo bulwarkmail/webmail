@@ -27,7 +27,7 @@ import { formatRejectedRecipients, SendUnconfirmedError } from "@/lib/jmap/email
 import { fileReplyWithOriginal } from "@/lib/outgoing/file-with-original";
 import { announceSent } from "@/lib/plugin-after-send";
 import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick-reply";
-import type { QuickReplyExtras } from "@/hooks/use-quick-reply";
+import type { QuickReplyDraftExtras, QuickReplyExtras } from "@/hooks/use-quick-reply";
 import { embedSignatureImages, SIGNATURE_EMBED_CLASS, signatureImageLimits, signatureLinksSent } from "@/lib/signature-inline-images";
 import { reportSignatureLinks, deferSignatureImages, fetchSignatureImage } from "@/lib/signature-image-fetch";
 import { checkProtection } from "@/lib/outgoing/data-protection";
@@ -385,7 +385,7 @@ export function useOutgoingMail({
                     return;
                   } else if (error instanceof RescheduleDroppedError) {
                     takeHeldSend(undoClient, pending);
-                    if (emailStore.getState().pendingUndoSend?.submissionId === pending.submissionId) clearPendingUndoSend();
+                    if (stillPending()) clearPendingUndoSend();
                   } else {
                     pauseHeldSend(undoClient, pending, false);
                   }
@@ -458,8 +458,8 @@ export function useOutgoingMail({
     // Not scheduled mail: Scheduled leaves it out, and asks again once the
     // server let it go (compose-p3-9). Not undone with the effect: clearing
     // the pending undo above re-runs this effect before the release.
-    if (isUndoWindow) {
-      emailStore.getState().noteUndoHold(client, pending.submissionId, pending.sendAt);
+    if (isUndoWindow && undoClient) {
+      emailStore.getState().noteUndoHold(undoClient, pending.submissionId, pending.sendAt, pending.submissionAccountId);
     }
 
     return () => clearTimeout(timer);
@@ -656,7 +656,7 @@ export function useOutgoingMail({
   };
 
   // Before an automatic sign-out: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = async (body: string, extra?: QuickReplyDraftExtras): Promise<string | void> => {
     // `email` and `login`: the message a reply that did not go out answers,
     // when the reader has moved on. Saved through that message's login, from
     // that login's addresses, as its quick reply would have been sent.
@@ -669,7 +669,7 @@ export function useOutgoingMail({
     const sharedEmail = sharedMailboxEmailOf(emailStore.getState(), answered, { clientAccountId: login });
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId, composerId: extra?.composerId,
       selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   };

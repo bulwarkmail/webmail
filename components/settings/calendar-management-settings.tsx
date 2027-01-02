@@ -298,7 +298,7 @@ export function CalendarManagementSettings() {
   const calName = (cal: { name: string }) => collectionDisplayName(cal.name, 'calendar', tWording('default_calendar'));
   const { client, serverUrl, username } = useAuthStore();
   const managedAccountId = useManagedAccountStore((s) => s.managedAccountId);
-  const { calendars, updateCalendar, reorderCalendars, shareCalendar, createCalendar, removeCalendar, clearCalendarEvents, fetchCalendars, icalSubscriptions: allSubs, removeICalSubscription, refreshICalSubscription, isSubscriptionCalendar } = useCalendarStore();
+  const { calendars, updateCalendar, reorderCalendars, shareCalendar, createCalendar, removeCalendar, countCalendarEvents, clearCalendarEvents, fetchCalendars, icalSubscriptions: allSubs, removeICalSubscription, refreshICalSubscription, isSubscriptionCalendar } = useCalendarStore();
   // Subscriptions are persisted globally but scoped per JMAP account via
   // accountId. Legacy entries with no accountId show in the active account.
   const calendarDefaults = useCollectionDefaults('calendar', calendars);
@@ -629,10 +629,17 @@ export function CalendarManagementSettings() {
 
   const handleClear = async (cal: Calendar) => {
     if (!client) return;
+    // Without an answer it asks without the number.
+    const count = await countCalendarEvents(client, cal.id).catch(() => null);
+    if (count === 0) {
+      toast.info(t('events_cleared', { count }));
+      return;
+    }
+    const question = t('confirm_clear', { name: calName(cal) });
     const ok = await ask.confirm({
       at: cal.id,
       title: tConfirm('clear_title'),
-      message: t('confirm_clear', { name: calName(cal) }),
+      message: count === null ? question : `${t('calendar_has_events', { count })} ${question}`,
       messageOnly: true,
       confirmText: t('clear_events'),
       variant: 'destructive',
@@ -707,9 +714,10 @@ export function CalendarManagementSettings() {
   // Shared calendars too, when the owner gave the user the share right (#1939).
   const canShareCalendar = (cal: Calendar) => cal.myRights?.mayShare === true && !isSubscriptionCalendar(cal.id);
   const calendarActions = (cal: Calendar) => {
-    const actions: Array<{ id: string; label: string; icon: typeof Pencil; run: () => void; destructive?: boolean }> = [
-      { id: 'clear', label: tUx('clear_all_events'), icon: TrashX, run: () => void handleClear(cal), destructive: true },
-    ];
+    const actions: Array<{ id: string; label: string; icon: typeof Pencil; run: () => void; destructive?: boolean }> = [];
+    if (cal.myRights?.mayDelete !== false) {
+      actions.push({ id: 'clear', label: tUx('clear_all_events'), icon: TrashX, run: () => void handleClear(cal), destructive: true });
+    }
     if (!cal.isDefault) {
       actions.push({ id: 'delete', label: tUx('delete_calendar'), icon: Trash2, run: () => void handleDelete(cal), destructive: true });
     }

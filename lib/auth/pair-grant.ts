@@ -147,8 +147,10 @@ export async function mintGrantWithPassword(opts: PasswordGrantOptions): Promise
     clientSecret: mobileSecret,
     redirectUri: MOBILE_REDIRECT_URI,
     trusted: opts.trusted,
+    // Without a webmail redirect to try in step 1b, fall back here when no client is configured.
+    registerUnknownClient: configured.isDefault && !opts.webmailRedirectUri,
   });
-  if (first.ok) return { ok: true, grant: oauthGrant(opts, first, MOBILE_CLIENT_ID, mobileSecret !== '') };
+  if (first.ok) return { ok: true, grant: oauthGrant(opts, first, first.clientId, mobileSecret !== '' && first.clientId === MOBILE_CLIENT_ID) };
   const firstVerdict = verdict(first);
   if (firstVerdict) return firstVerdict;
   const hasStructuredLogin = first.error !== 'login_endpoint_missing';

@@ -77,6 +77,20 @@ describe('queryCalendarEvents range handling', () => {
     expect(events.map((e) => e.id)).toEqual(['s1']);
   });
 
+  // How a search with a phrase, another word and two dates goes out.
+  it('asks for the series when the server expands no filter of several conditions (Stalwart 1.4)', async () => {
+    const { client, queries } = clientAnswering((args) => args.expandRecurrences && (args.filter as { operator?: string }).operator
+      ? ['error', { type: 'invalidArguments', description: 'The filter must be a single FilterCondition when expanding recurrences' }]
+      : ['CalendarEvent/query', { ids: ['s1'] }]);
+    const filter = {
+      operator: 'AND' as const,
+      conditions: [{ after: '2026-09-01T00:00:00' }, { before: '2026-10-01T00:00:00' }, { text: '"team sync"' }, { text: 'budget' }],
+    };
+    const events = await client.queryCalendarEvents(filter, undefined, 20);
+    expect(events.map((e) => e.id)).toEqual(['s1']);
+    expect(queries.map((q) => [q.expandRecurrences, q.filter])).toEqual([[true, filter], [undefined, filter]]);
+  });
+
   it('pages through more than one page of ids', async () => {
     const all = Array.from({ length: 1500 }, (_, i) => `e${i}`);
     const { client, queries } = clientAnswering((args) => {
@@ -376,11 +390,11 @@ describe('expanded ranges longer than maxExpandedQueryDuration', () => {
     server = installStalwartCalendarMock(fetchSpy, {
       version: '1.0',
       answer: (call) => call.method === 'CalendarEvent/query'
-        ? ['error', { type: 'invalidArguments', description: 'The filter must be a single FilterCondition when expanding recurrences' }]
+        ? ['error', { type: 'invalidArguments', description: 'Invalid sort property' }]
         : undefined,
     });
 
-    await expect(client.queryCalendarEvents(WINDOW)).rejects.toThrow(/single FilterCondition/);
+    await expect(client.queryCalendarEvents(WINDOW)).rejects.toThrow(/Invalid sort property/);
     expect(server.queries()).toHaveLength(3);
   });
 

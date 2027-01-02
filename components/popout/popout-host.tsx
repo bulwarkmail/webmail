@@ -8,6 +8,7 @@ import { usePopoutsAvailable } from "@/hooks/use-popouts-available";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { loginClient } from "@/stores/email/routing";
 import { toast } from "@/stores/toast-store";
 import { discardWithUndo, openKeptDraft, showDraftSavedToast } from "@/lib/compose/draft-close-toast";
 import { noteDraftsDeleted } from "@/lib/compose/deleted-drafts";
@@ -17,6 +18,7 @@ import { keepDiscarded, notifyDiscarded, reopenDiscarded, trashDiscardedDraft } 
 import { openPopoutChannel, type PopoutChannel, type PopoutMessage, type PopoutSentNotice, type RescuedDraft, type SavedRescue, type SharedAccountSession } from "@/lib/popout/channel";
 import { holdPopoutReply, cancelPopoutReply } from "@/lib/outgoing/popout-reply";
 import { takeOverMoved } from "@/lib/popout/moved-undo";
+import { DraftPreparationError, prepareDraftSave } from "@/lib/plugin-draft-save";
 import { keepRescuedDraft } from "@/lib/popout/rescued-drafts";
 import { commitReturnedComposer, dropReturnedComposer, offerReturnedComposer } from "@/lib/popout/return-to-main";
 import { credentialFingerprint, sealFor } from "@/lib/popout/sealed";
@@ -159,7 +161,8 @@ export function PopoutHost() {
       const holdClient = useAuthStore.getState().client;
       if (notice.releasesAt && notice.heldSubmissionId && holdClient) {
         flagged = holdPopoutReply(notice, holdClient);
-        useEmailStore.getState().noteUndoHold(holdClient, notice.heldSubmissionId, notice.releasesAt);
+        const sender = notice.accountId ? loginClient(notice.accountId) : holdClient;
+        if (sender) useEmailStore.getState().noteUndoHold(sender, notice.heldSubmissionId, notice.releasesAt, notice.heldSubmissionAccountId);
       } else if (notice.releasesAt) refreshScheduledAfter(notice.releasesAt);
       if (notice.offlineSignedImages) toast.warning(translate("email_composer.signature_images_offline_signed"));
       if (notice.linkedSignatureImages?.length) {
@@ -182,19 +185,29 @@ export function PopoutHost() {
       const client = draft.localAccountId ? auth.getClientForAccount(draft.localAccountId) : auth.client;
       try {
         if (!client) throw new Error("No login to save through");
-        const accountId = await client.resolveSendAccountId(draft.fromEmail);
+        const { to, subject, body, cc, bcc, identityId, fromEmail, attachments, fromName, htmlBody } = draft;
+        const saved = await prepareDraftSave(client, {
+          to, subject, body, cc, bcc, identityId, fromEmail, draftId: draft.draftId, attachments, fromName, htmlBody,
+        });
+        if (!saved) throw new DraftPreparationError();
+        const { accountId } = saved;
+        // Which version this one replaces is the composer's to say, not a plugin's.
         const draftId = await client.createDraft(
-          draft.to, draft.subject, draft.body, draft.cc, draft.bcc, draft.identityId, draft.fromEmail, draft.draftId,
-          draft.attachments, draft.fromName, draft.htmlBody, draft.inReplyTo, draft.references, { ...draft.options, accountId },
+          saved.to, saved.subject, saved.body, saved.cc, saved.bcc, saved.identityId, saved.fromEmail,
+          draft.draftId, saved.attachments, saved.fromName,
+          saved.htmlBody, draft.inReplyTo, draft.references, { ...draft.options, accountId },
         );
         refreshList();
         if (draft.quickReply) toast.success(tRef.current("email_composer.draft_saved"));
         return { draftId, localAccountId: draft.localAccountId ?? auth.activeAccountId ?? undefined, accountId, blobId: await client.draftBlobIdOf(draftId, accountId) };
       } catch (error) {
         // The text exists nowhere else now.
-        console.error("Failed to save a closing window's draft:", error);
         keepRescuedDraft(draft.state);
-        toast.error(tRef.current("email_composer.save_failed"));
+        if (error instanceof DraftPreparationError) toast.error(tRef.current("email_composer.plugin_save_failed"));
+        else {
+          console.error("Failed to save a closing window's draft:", error);
+          toast.error(tRef.current("email_composer.save_failed"));
+        }
         return null;
       }
     };

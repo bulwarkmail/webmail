@@ -2429,6 +2429,7 @@ exports[`JMAPClient requests, server mode errnodesc > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -2679,6 +2680,7 @@ exports[`JMAPClient requests, server mode errnodesc > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -6466,7 +6468,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -6498,7 +6508,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -6546,7 +6564,15 @@ exports[`JMAPClient requests, server mode errnodesc > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -10413,6 +10439,7 @@ exports[`JMAPClient requests, server mode error > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -10663,6 +10690,7 @@ exports[`JMAPClient requests, server mode error > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -14450,7 +14478,15 @@ exports[`JMAPClient requests, server mode error > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -14482,7 +14518,15 @@ exports[`JMAPClient requests, server mode error > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -14530,7 +14574,15 @@ exports[`JMAPClient requests, server mode error > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -16249,6 +16301,7 @@ exports[`JMAPClient requests, server mode firstok > batchCreateCalendarEvents 1`
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -16884,6 +16937,7 @@ exports[`JMAPClient requests, server mode firstok > createCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -17028,6 +17082,7 @@ exports[`JMAPClient requests, server mode firstok > createCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -19215,6 +19270,7 @@ exports[`JMAPClient requests, server mode firstok > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -19520,6 +19576,7 @@ exports[`JMAPClient requests, server mode firstok > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -19590,31 +19647,8 @@ exports[`JMAPClient requests, server mode firstok > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -24041,6 +24075,7 @@ exports[`JMAPClient requests, server mode firstok > queryAllCalendarEvents 1`] =
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -24213,6 +24248,7 @@ exports[`JMAPClient requests, server mode firstok > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -24632,7 +24668,15 @@ exports[`JMAPClient requests, server mode firstok > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -24664,7 +24708,15 @@ exports[`JMAPClient requests, server mode firstok > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -24712,7 +24764,15 @@ exports[`JMAPClient requests, server mode firstok > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -28766,6 +28826,7 @@ exports[`JMAPClient requests, server mode http500 > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -29013,6 +29074,7 @@ exports[`JMAPClient requests, server mode http500 > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -32653,7 +32715,15 @@ exports[`JMAPClient requests, server mode http500 > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -32685,7 +32755,15 @@ exports[`JMAPClient requests, server mode http500 > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -32733,7 +32811,15 @@ exports[`JMAPClient requests, server mode http500 > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -36519,6 +36605,7 @@ exports[`JMAPClient requests, server mode missing > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -36766,6 +36853,7 @@ exports[`JMAPClient requests, server mode missing > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -40500,7 +40588,15 @@ exports[`JMAPClient requests, server mode missing > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -40532,7 +40628,15 @@ exports[`JMAPClient requests, server mode missing > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -40580,7 +40684,15 @@ exports[`JMAPClient requests, server mode missing > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -45142,6 +45254,7 @@ exports[`JMAPClient requests, server mode notset > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -45462,6 +45575,7 @@ exports[`JMAPClient requests, server mode notset > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -45532,31 +45646,8 @@ exports[`JMAPClient requests, server mode notset > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -50387,6 +50478,7 @@ exports[`JMAPClient requests, server mode notset > queryAllCalendarEvents 1`] = 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -50598,6 +50690,7 @@ exports[`JMAPClient requests, server mode notset > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -51140,7 +51233,15 @@ exports[`JMAPClient requests, server mode notset > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -51172,7 +51273,15 @@ exports[`JMAPClient requests, server mode notset > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -51259,7 +51368,15 @@ exports[`JMAPClient requests, server mode notset > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -56113,6 +56230,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarEvent 1`] = 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -56433,6 +56551,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -56503,31 +56622,8 @@ exports[`JMAPClient requests, server mode notsetnodesc > getCalendarTasks 1`] = 
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -61358,6 +61454,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryAllCalendarEvents 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -61569,6 +61666,7 @@ exports[`JMAPClient requests, server mode notsetnodesc > queryCalendarEvents 1`]
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -62111,7 +62209,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -62143,7 +62249,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -62230,7 +62344,15 @@ exports[`JMAPClient requests, server mode notsetnodesc > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -64232,6 +64354,7 @@ exports[`JMAPClient requests, server mode ok > batchCreateCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -64899,6 +65022,7 @@ exports[`JMAPClient requests, server mode ok > createCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -65044,6 +65168,7 @@ exports[`JMAPClient requests, server mode ok > createCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -67383,6 +67508,7 @@ exports[`JMAPClient requests, server mode ok > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -67703,6 +67829,7 @@ exports[`JMAPClient requests, server mode ok > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -67773,31 +67900,8 @@ exports[`JMAPClient requests, server mode ok > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -72586,6 +72690,7 @@ exports[`JMAPClient requests, server mode ok > queryAllCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -72797,6 +72902,7 @@ exports[`JMAPClient requests, server mode ok > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -73477,7 +73583,15 @@ exports[`JMAPClient requests, server mode ok > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -73509,7 +73623,15 @@ exports[`JMAPClient requests, server mode ok > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -73596,7 +73718,15 @@ exports[`JMAPClient requests, server mode ok > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -78541,6 +78671,7 @@ exports[`JMAPClient requests, server mode seterror > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -78861,6 +78992,7 @@ exports[`JMAPClient requests, server mode seterror > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -78931,31 +79063,8 @@ exports[`JMAPClient requests, server mode seterror > getCalendarTasks 1`] = `
             "properties": [
               "id",
               "@type",
-              "uid",
-              "calendarIds",
-              "title",
-              "description",
-              "descriptionContentType",
-              "created",
-              "updated",
-              "start",
               "due",
-              "duration",
-              "timeZone",
-              "showWithoutTime",
               "progress",
-              "priority",
-              "privacy",
-              "color",
-              "keywords",
-              "categories",
-              "recurrenceRule",
-              "recurrenceOverrides",
-              "excludedRecurrenceRule",
-              "useDefaultAlerts",
-              "alerts",
-              "relatedTo",
-              "links",
               "percentComplete",
             ],
             "timeZone": "Europe/Berlin",
@@ -83763,6 +83872,7 @@ exports[`JMAPClient requests, server mode seterror > queryAllCalendarEvents 1`] 
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -83974,6 +84084,7 @@ exports[`JMAPClient requests, server mode seterror > queryCalendarEvents 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -84513,7 +84624,15 @@ exports[`JMAPClient requests, server mode seterror > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -84545,7 +84664,15 @@ exports[`JMAPClient requests, server mode seterror > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -84632,7 +84759,15 @@ exports[`JMAPClient requests, server mode seterror > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -89308,6 +89443,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -89387,6 +89523,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarEvent 1`] = `
               "start",
               "duration",
               "timeZone",
+              "endTimeZone",
               "showWithoutTime",
               "utcStart",
               "utcEnd",
@@ -89748,6 +89885,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -89798,6 +89936,7 @@ exports[`JMAPClient requests, server mode throw > getCalendarTask 1`] = `
               "relatedTo",
               "links",
               "percentComplete",
+              "iCalendar",
             ],
             "timeZone": "Europe/Berlin",
           },
@@ -95694,7 +95833,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95726,7 +95873,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "A",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95758,7 +95913,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95790,7 +95953,15 @@ exports[`JMAPClient requests, server mode throw > searchContacts 1`] = `
           {
             "accountId": "B",
             "filter": {
-              "text": "ann",
+              "conditions": [
+                {
+                  "text": "ann",
+                },
+                {
+                  "text": "ann*",
+                },
+              ],
+              "operator": "OR",
             },
             "limit": 50,
           },
@@ -95838,7 +96009,15 @@ exports[`JMAPClient requests, server mode throw > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",
@@ -95928,7 +96107,15 @@ exports[`JMAPClient requests, server mode throw > searchEmails 1`] = `
                   "inMailbox": "mb-inbox",
                 },
                 {
-                  "text": "invoice",
+                  "conditions": [
+                    {
+                      "text": "invoice",
+                    },
+                    {
+                      "text": "invoice*",
+                    },
+                  ],
+                  "operator": "OR",
                 },
               ],
               "operator": "AND",

@@ -49,6 +49,18 @@ describe('ImpersonationReconciler', () => {
     window.history.replaceState({}, '', '/');
   });
 
+  it('leaves what the notifications of the account set aside go by: it comes back', () => {
+    const kept = JSON.stringify({ [previous.id]: { inboxOnly: true, mutes: { accounts: [], mailboxes: {} } } });
+    localStorage.setItem('login-notification-filters', kept);
+    window.history.replaceState({}, '', '/en/mail?impersonated=1');
+    document.cookie = `${IMPERSONATION_MARKER_COOKIE}=1; path=/`;
+
+    render(<ImpersonationReconciler />);
+
+    expect(useAccountStore.getState().accounts).toEqual([]);
+    expect(localStorage.getItem('login-notification-filters')).toBe(kept);
+  });
+
   it('drops the previous account for good after an impersonation handoff', () => {
     window.history.replaceState({}, '', '/en/mail?impersonated=1&x=y');
     document.cookie = `${IMPERSONATION_MARKER_COOKIE}=1; path=/`;

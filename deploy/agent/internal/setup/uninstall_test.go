@@ -89,6 +89,14 @@ func TestUninstallUndoesTheFirewallOnce(t *testing.T) {
 	}
 }
 
+func TestUninstallClosesThePortForTheProxy(t *testing.T) {
+	rule := "from 10.0.0.5 to any port 3000 proto tcp"
+	u := newUninstallRig(t, singleInstall(), SetupRecord{Firewall: []string{"22/tcp", rule}})
+	if _, ran, err := u.uninstall(false, "ufw"); err != nil || !slices.Equal(ran, []string{"ufw delete allow " + rule}) {
+		t.Errorf("ran %q, %v", ran, err)
+	}
+}
+
 // With ufw still on, deleting the SSH rule would close the port.
 func TestUninstallKeepsTheRulesWhenUfwStaysOn(t *testing.T) {
 	u := newUninstallRig(t, singleInstall(), SetupRecord{Firewall: []string{"22/tcp"}, UFWEnabled: true})
@@ -285,4 +293,21 @@ func TestReinstallLeavesTheFirewallLeftBefore(t *testing.T) {
 			t.Fatalf("ran %s", ran)
 		}
 	})
+}
+
+// With IPV6=no in /etc/default/ufw, ufw refuses a rule for an IPv6 proxy.
+// Setup says what to do and goes on with the other rules.
+func TestFirewallWithoutIPv6(t *testing.T) {
+	u := newUninstallRig(t, singleInstall(), SetupRecord{})
+	u.command(t, "ufw", `case "$*" in "allow from fd00::5 "*) echo "ERROR: IPv6 support not enabled"; exit 1;; status) echo "Status: active";; esac`)
+	r := &run{o: &out{w: io.Discard}, p: u.p, in: singleInstall(), opts: Options{SSHOff: true}, rec: SetupRecord{TrustedProxies: []string{"fd00::5", "10.0.0.5"}}}
+	if err := r.firewall(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if want := ProxyRules([]string{"10.0.0.5"}); !slices.Equal(r.rec.Firewall, want) {
+		t.Errorf("recorded %q, want %q", r.rec.Firewall, want)
+	}
+	if len(r.o.notes) != 1 || !strings.Contains(r.o.notes[0], "IPV6=yes") || !strings.Contains(r.o.notes[0], "fd00::5") {
+		t.Errorf("notes %q", r.o.notes)
+	}
 }

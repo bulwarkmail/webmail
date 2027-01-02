@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { emailKeyFor, threadKeyFor } from "@/lib/thread-utils";
+import { pickedEmail } from "@/stores/email/slices/selection";
 import { resolveEmailBlobContext } from "@/stores/email/routing";
 import { threadDrafts, findReplyDraft } from "@/lib/reply-drafts";
 import { discardWithUndo } from "@/lib/compose/draft-close-toast";
@@ -97,7 +98,9 @@ export function useReplyDrafts({
     const known = noted && noted.threadId === open.threadId && noted.emailKey === key
       && (changed === undefined || noted.order > changed) ? noted.drafts
       : ownRead && Date.now() - ownRead.at < DRAFTS_FRESH_MS && ownRead.order > draftsChangedRef.current.order ? ownRead.drafts : null;
-    const fresh = replyDraftScan?.emailKey === key || (changed !== undefined && !known)
+    const scanPending = replyDraftScan?.emailKey === key
+      && !(noted && noted.threadId === open.threadId && noted.emailKey === key && noted.order > replyDraftScan.n);
+    const fresh = scanPending || (changed !== undefined && !known)
       || (!known && readSeparately && !cursorOnly);
     if (!fresh && !known) {
       // The conversation isn't here yet: keep what this message had.
@@ -142,8 +145,12 @@ export function useReplyDrafts({
     const order = nextInOrder();
     draftsChangedRef.current.order = order;
     if (answered) draftsChangedRef.current.messages.set(answered, order);
-    const open = emailStore.getState().selectedEmail;
-    if (open) setReplyDraftScan((prev) => ({ emailKey: emailKeyFor(open), n: (prev?.n ?? 0) + 1 }));
+    const state = emailStore.getState();
+    const open = state.selectedEmail;
+    const picked = pickedEmail(state);
+    if (open && (!picked || emailKeyFor(picked) === emailKeyFor(open))) {
+      setReplyDraftScan({ emailKey: emailKeyFor(open), n: order });
+    }
   };
   useEffect(() => {
     if (!showComposer) return;

@@ -19,10 +19,12 @@ import { type EmailActionSource, type EmailBlobContext, type EmailWriteSource } 
 import { useIdentityStore } from "@/stores/identity-store";
 import { cachedIdentitiesForAccount, useProMultiAccountIdentities } from "@/hooks/use-pro-multi-account-identities";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
-import { useOpenAttachment } from "@/components/mail/use-open-attachment";
+import { PreviewArea } from "@/components/files/preview-area";
+import { useOpenAttachment, usePreviewInArea } from "@/components/mail/use-open-attachment";
 import type { DocumentPlaceEntry } from "@/hooks/use-document-places";
 import { useIsFocusedProTab } from "@/hooks/use-pane-context";
-import { findDraftIdentityIdForLogin } from "@/lib/draft-source";
+import { composerDataFromDraft } from "@/lib/draft-composer-data";
+import type { QuickReplyDraftExtras } from "@/hooks/use-quick-reply";
 import { deliveryAddresses } from "@/lib/reply-identity";
 import { useSettingsStore } from "@/stores/settings-store";
 import { toast } from "@/stores/toast-store";
@@ -43,9 +45,7 @@ import { emailInMailbox } from "@/lib/move-targets";
 import { archiveInboxTarget } from "@/lib/archive-inbox";
 import { cn } from "@/lib/cn";
 import { getDraftComposerBody } from '@/lib/email-body-selection';
-import { messagePriorityFromHeaders } from '@/lib/message-priority';
-import { labelSourceHeaders, reopenedLabelChoice } from '@/lib/outgoing/classification';
-import { draftSignatureAtEnd } from '@/lib/compose/draft-signature';
+import { labelSourceHeaders } from '@/lib/outgoing/classification';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { confirmMailRemoval } from '@/lib/mail-removal-confirm';
 import { isFullCatalogReady, waitForFullCatalog } from '@/i18n/catalog-ready';
@@ -68,13 +68,13 @@ import { offerMoveUndo } from '@/lib/popout/moved-undo';
 import { dataIsDear } from '@/hooks/use-prefetch-mail-view';
 import { prefetchEmailContent, requestEmailContent } from '@/lib/email-prefetch';
 import { loadConversation, useViewConversation, type LoadedConversation } from './use-view-conversation';
-import dynamic from 'next/dynamic';
+import { lazyComponent } from '@/lib/lazy-component';
 import { mainMailView } from "@/stores/email/store-handle";
 
 // Only needed when the device policy turns downloads off.
-const FilePreviewModal = dynamic(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal), { ssr: false });
+const FilePreviewModal = lazyComponent(() => import('@/components/files/file-preview-modal').then((m) => m.FilePreviewModal));
 // Only a message window opens the shortcuts help from here.
-const KeyboardShortcutsModal = dynamic(() => import('@/components/keyboard-shortcuts-modal').then((m) => m.KeyboardShortcutsModal), { ssr: false });
+const KeyboardShortcutsModal = lazyComponent(() => import('@/components/keyboard-shortcuts-modal').then((m) => m.KeyboardShortcutsModal));
 
 /** A message by where it is read. */
 export interface MessagePlace {
@@ -919,6 +919,14 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   });
 
   const { openAttachment, previewAttachment, setPreviewAttachment, handlePreviewAttachmentDownload, getPreviewAttachmentContent } = useOpenAttachment();
+  const previewInArea = usePreviewInArea(!!previewAttachment);
+  const previewPlace = `${shownKey} ${replying}`;
+  const previewPlaceRef = useRef(previewPlace);
+  useEffect(() => {
+    if (previewPlaceRef.current === previewPlace) return;
+    previewPlaceRef.current = previewPlace;
+    if (previewInArea) setPreviewAttachment(null);
+  }, [previewPlace, previewInArea, setPreviewAttachment]);
   const handleDownloadAttachment = useCallback((blobId: string, name: string, type?: string, forceDownload?: boolean, source?: EmailBlobContext, place?: DocumentPlaceEntry["options"]) => {
     const messageId = source?.message?.id ?? (email?.attachments?.some((attachment) => attachment.blobId === blobId) ? email.id : undefined);
     return openAttachment({ blobId, name, type, messageId }, { ...(source ?? blobSource), policyAccount: localAccountId ?? email?.sourceClientAccountId ?? null }, {
@@ -938,7 +946,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
   ), [activeAccountId, identities]);
 
   // Before an automatic sign-out, or as its message is left: the typed quick reply is kept as a draft.
-  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: { identityId?: string; email?: Email; login?: string; draftId?: string }): Promise<string | void> => {
+  const handleSaveQuickReplyDraft = useCallback(async (body: string, extra?: QuickReplyDraftExtras): Promise<string | void> => {
     // A reply left or not gone out names the message it answers (`email`) and that one's
     // login, which by then need not be the active one.
     const answered = extra?.email ?? email;
@@ -948,7 +956,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const sharedEmail = sharedMailboxEmailOf(useEmailStore.getState(), answered, extra?.email ? { clientAccountId: login } : writeSource);
     return saveQuickReplyDraft({
       client: saveClient, email: answered, identities: identitiesOf(login), body, replyPrefix: t('email_composer.prefix.reply'),
-      pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
+      pluginIdentityId: extra?.identityId, draftId: extra?.draftId, composerId: extra?.composerId,
       selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
     });
   }, [client, email, writeSource, identitiesOf, localAccountId, t]);
@@ -974,7 +982,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     }));
   }, [email, writeSource, identitiesOf, localAccountId, activeAccountId, t]);
 
-  const handleEditDraft = useCallback(() => {
+  const handleEditDraft = useCallback(async () => {
     if (!email) return;
 
     // Where it was read, also when this view names no login: the message says, else the
@@ -982,59 +990,43 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
     const from = originSource(email, localAccountId);
     const draftLogin = from?.login ?? localAccountId ?? writeSource.clientAccountId ?? (client && client === activeClient ? activeAccountId ?? undefined : undefined);
     const draftAccount = from?.account || shown?.accountId || writeSource.accountId || (draftLogin ? sourceClient?.getAccountId?.() : undefined);
-    const { body, bodyText, plainTextMode } = getDraftComposerBody(email);
-
-    // Preserve the identity the draft was composed with — match name + address
-    // against the same list the composer renders, this login's identities
-    // first (see findDraftIdentityIdForLogin).
-    const composerIdentities = multiAccountIdentities.enabled
-      ? multiAccountIdentities.allIdentities
-      : identities;
-    const matchedIdentityId = findDraftIdentityIdForLogin(composerIdentities, email.from?.[0], draftLogin);
-
-    // Drafts saved before #1189 stored an empty subject as the composer's
-    // "(No Subject)" placeholder; reopen those with an empty field.
-    const draftSubject = email.subject && email.subject !== t('email_composer.no_subject') ? email.subject : '';
+    // Which message the composer replaces, sends or discards isn't up to a plugin.
+    const draft = emailHooks.onBeforeEditDraft.size
+      ? { ...await emailHooks.onBeforeEditDraft.transform(email), id: email.id, blobId: email.blobId }
+      : email;
+    if (shownRef.current?.key !== shownKey) return;
+    const initialData = composerDataFromDraft(draft, {
+      accountId: draftAccount,
+      localAccountId: draftLogin,
+      identities: multiAccountIdentities.enabled ? multiAccountIdentities.allIdentities : identities,
+      noSubject: t('email_composer.no_subject'),
+    });
     const addresses = (list: Email['to']) => (list ?? []).map((a) => a.email).filter(Boolean);
     openComposeTab({
       mode: 'compose',
-      title: email.subject || t('email_composer.new_message'),
-      initialData: {
-        to: email.to?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        cc: email.cc?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        bcc: email.bcc?.map((a) => a.email).filter(Boolean).join(', ') || '',
-        subject: draftSubject,
-        body,
-        // Re-open in the format the draft was written in, as the classic
-        // view does: without it the composer's setting decided.
-        plainTextMode,
-        signatureAtEnd: draftSignatureAtEnd(email.headers),
-        showCc: (email.cc?.length || 0) > 0,
-        showBcc: (email.bcc?.length || 0) > 0,
-        selectedIdentityId: matchedIdentityId,
-        subAddressTag: '',
-        mode: 'compose',
-        draftId: email.id,
-        // A draft in a shared or group folder is removed there when the
-        // composer replaces, sends or discards it, through the login it was
-        // read with (see ComposerDraftData).
-        draftAccountId: draftAccount,
-        draftBlobId: email.blobId,
-        draftLocalAccountId: draftLogin,
-        composerLogin: draftLogin,
-        // The draft's already-uploaded parts - the classic path carries them
-        // since #849; without this the Pro draft tab still opened the
-        // composer without its files and the next save stripped them.
-        attachments: email.attachments,
-        priority: messagePriorityFromHeaders(email.headers),
-        classification: reopenedLabelChoice(email.headers, draftLogin),
-      },
-    }, { to: addresses(email.to), cc: addresses(email.cc), subject: draftSubject, body: bodyText }, () => leave(shownKey));
+      title: draft.subject || t('email_composer.new_message'),
+      initialData,
+    }, {
+      to: addresses(draft.to), cc: addresses(draft.cc), subject: initialData.subject, body: getDraftComposerBody(draft).bodyText,
+    }, () => leave(shownKey));
   }, [email, shown?.accountId, client, sourceClient, activeClient, activeAccountId, writeSource, localAccountId, identities, multiAccountIdentities, openComposeTab, leave, shownKey, t]);
+
+  const preview = previewAttachment && (
+    <FilePreviewModal
+      name={previewAttachment.name}
+      onClose={() => setPreviewAttachment(null)}
+      onDownload={handlePreviewAttachmentDownload}
+      getFileContent={getPreviewAttachmentContent}
+      linksOff={previewAttachment.linksOff}
+      policyAccount={previewAttachment.policyAccount ?? null}
+      layer={previewInArea ? "area" : "page"}
+    />
+  );
 
   return (
     <div ref={viewRef} aria-busy={(isLoading && !!shown) || undefined} className={cn("relative flex h-full flex-col bg-background", className)}>
       {isLoading && shown && <SlowLoadLine />}
+      <div inert={previewInArea} className={cn("contents", previewInArea && "invisible")}>
       <MailAskProvider value={ask}>
       <ErrorBoundary fallback={EmailViewerErrorFallback}>
         <EmailViewer
@@ -1096,6 +1088,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
         />
       </ErrorBoundary>
       </MailAskProvider>
+      </div>
       {askFallback}
       {inOwnWindow && showShortcuts && <KeyboardShortcutsModal isOpen={showShortcuts} onClose={() => setShowShortcuts(false)} />}
       {moveDialogOpen && (
@@ -1107,16 +1100,7 @@ export function ProEmailView({ emailId, client: clientOverride, clientAccountId,
           onMove={(mailboxId) => void handleMoveToMailbox(mailboxId)}
         />
       )}
-      {previewAttachment && (
-        <FilePreviewModal
-          name={previewAttachment.name}
-          onClose={() => setPreviewAttachment(null)}
-          onDownload={handlePreviewAttachmentDownload}
-          getFileContent={getPreviewAttachmentContent}
-          linksOff={previewAttachment.linksOff}
-          policyAccount={previewAttachment.policyAccount ?? null}
-        />
-      )}
+      {previewInArea ? <PreviewArea>{preview}</PreviewArea> : preview}
     </div>
   );
 }

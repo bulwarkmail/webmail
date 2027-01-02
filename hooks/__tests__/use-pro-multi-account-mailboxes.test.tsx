@@ -17,12 +17,12 @@ import { emitPushStateChange } from '@/lib/push-events';
  * every connected account on each connection cost 1 + 2 + … + N folder lists.
  * Each login must now be loaded once.
  */
-type FakeClient = { getMailboxes: ReturnType<typeof vi.fn>; getAllMailboxes: ReturnType<typeof vi.fn> };
+type FakeClient = { getAccountId: () => string; getMailboxes: ReturnType<typeof vi.fn>; getAllMailboxes: ReturnType<typeof vi.fn> };
 const clients = new Map<string, FakeClient>();
 const client = (id: string) => {
   // The Pro shell loads each login's own and shared folders in one call (#1486).
   const folders = async () => [{ id: `${id}-inbox`, role: 'inbox' }];
-  if (!clients.has(id)) clients.set(id, { getMailboxes: vi.fn(folders), getAllMailboxes: vi.fn(folders) });
+  if (!clients.has(id)) clients.set(id, { getAccountId: () => id, getMailboxes: vi.fn(folders), getAllMailboxes: vi.fn(folders) });
   return clients.get(id)!;
 };
 

@@ -8,6 +8,7 @@ import { X, CheckCircle, AlertCircle, Info, AlertTriangle, Loader2, Puzzle } fro
 import { cn } from "@/lib/cn";
 import { TOUCH_HIT_AREA } from "@/components/ui/button";
 import { useContextMenuOpen } from "@/components/ui/context-menu";
+import { useEdgeDrawerOpen } from "@/hooks/use-edge-drawer";
 import { useMediaQuery, narrowerThan } from "@/hooks/use-media-query";
 import { UndoDeck } from "@/components/ui/toast-deck";
 import { useToastSwipe } from "@/components/ui/use-toast-swipe";
@@ -615,6 +616,11 @@ function pointerNearStack(stack: HTMLElement | null, x: number, y: number): bool
   });
 }
 
+const NO_TOASTS: ReadonlySet<string> = new Set();
+
+/** A toast updated in place says something new. */
+const toastVersion = (toast: Toast) => `${toast.id} ${toast.revision ?? 0}`;
+
 export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: (id: string) => void }) {
   const tCenter = useTranslations("notification_center");
   const [mounted, setMounted] = useState(false);
@@ -624,6 +630,15 @@ export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: 
   const menuOpen = useContextMenuOpen();
   const phone = useMediaQuery(narrowerThan(640));
   const held = menuOpen && phone;
+  // A drawer is as wide as the toasts there and covered the same way, for
+  // longer. The toasts from before it opened step aside like that; what comes
+  // while it is open is about something done in it, and shows. One whose
+  // action stops working at a fixed time (Undo of a send) can't wait.
+  const drawerOpen = useEdgeDrawerOpen() && phone;
+  const [aside, setAside] = useState<{ open: boolean; toasts: ReadonlySet<string> }>({ open: false, toasts: NO_TOASTS });
+  if (aside.open !== drawerOpen) {
+    setAside({ open: drawerOpen, toasts: drawerOpen ? new Set(toasts.filter((toast) => toast.pauseOnHover !== false).map(toastVersion)) : NO_TOASTS });
+  }
   const containerRef = useRef<HTMLDivElement>(null);
   // Where the focus was before the shortcut moved it into a toast.
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -737,17 +752,22 @@ export function ToastContainer({ toasts, onClose }: { toasts: Toast[]; onClose: 
         }, STACK_FOLD_AFTER_MS);
       }}
     >
-      {toasts.map((toast) =>
-        toast.behind !== undefined ? (
-          <UndoDeck key={toast.id} toast={toast} expanded={stackHovered}>
-            {(onExit, holding, dismissRef) => <ToastItem toast={toast} onClose={onClose} held={held || holding} stackHovered={stackHovered} onFocusLost={returnFocus} onExit={onExit} dismissRef={dismissRef} />}
-          </UndoDeck>
-        ) : (
-          <div key={toast.id} style={{ pointerEvents: "auto" }}>
-            <ToastItem toast={toast} onClose={onClose} held={held} stackHovered={stackHovered} onFocusLost={returnFocus} />
+      {toasts.map((toast) => {
+        const waits = aside.toasts.has(toastVersion(toast));
+        return (
+          <div key={toast.id} className={cn("contents", waits && "invisible")}>
+            {toast.behind !== undefined ? (
+              <UndoDeck toast={toast} expanded={stackHovered}>
+                {(onExit, holding, dismissRef) => <ToastItem toast={toast} onClose={onClose} held={held || waits || holding} stackHovered={stackHovered} onFocusLost={returnFocus} onExit={onExit} dismissRef={dismissRef} />}
+              </UndoDeck>
+            ) : (
+              <div style={{ pointerEvents: "auto" }}>
+                <ToastItem toast={toast} onClose={onClose} held={held || waits} stackHovered={stackHovered} onFocusLost={returnFocus} />
+              </div>
+            )}
           </div>
-        )
-      )}
+        );
+      })}
     </div>,
     document.body
   );

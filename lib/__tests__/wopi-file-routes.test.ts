@@ -71,7 +71,8 @@ interface FakeNode {
   blobId: string;
   size: number;
   modified: string;
-  myRights: Record<string, boolean>;
+  /** None on a file in Stalwart 1.x. */
+  myRights?: Record<string, boolean>;
 }
 
 type MethodCall = [string, Record<string, unknown>, string];
@@ -121,7 +122,7 @@ function fakeJmapServer() {
             continue;
           }
           const target = drive[id];
-          if (sharee && !target.myRights.mayModifyContent) {
+          if (sharee && !(target.myRights ?? drive[target.parentId!]?.myRights)?.mayModifyContent) {
             notUpdated[id] = { type: 'forbidden', description: 'You are not allowed to modify the content of this file node.' };
             continue;
           }
@@ -350,6 +351,33 @@ describe('WOPI for a node in a shared drive', () => {
     drives[OWNER].n5.myRights = ALL_RIGHTS;
     expect(await info()).toMatchObject({ UserCanWrite: true });
     expect((await save(call)).status).toBe(200);
+  });
+
+  it('goes by the folder for a file without rights of its own', async () => {
+    const READ_ONLY = { ...ALL_RIGHTS, mayModifyContent: false, mayAddChildren: false, mayRename: false, mayDelete: false, mayShare: false };
+    drives[OWNER].n5 = { ...drives[OWNER].n5, parentId: 'dir', myRights: undefined };
+    drives[OWNER].dir = { ...node('dir'), name: 'Plans', myRights: ALL_RIGHTS };
+    const { data } = await launchFile({ fileId: 'n5', accountId: OWNER });
+    const call = editorCall(data);
+    expect(data.readOnly).toBe(false);
+
+    drives[OWNER].dir.myRights = READ_ONLY;
+    expect((await save(call)).status).toBe(403);
+    expect(uploads()).toEqual([]);
+    expect((await launchFile({ fileId: 'n5', accountId: OWNER })).data.readOnly).toBe(true);
+
+    // A folder the user can't read says nothing about the file.
+    drives[OWNER].dir.myRights = { ...READ_ONLY, mayRead: false };
+    expect((await launchFile({ fileId: 'n5', accountId: OWNER })).data.readOnly).toBe(false);
+  });
+
+  it('GetFile reads the file alone, not its folder', async () => {
+    drives[OWNER].n5 = { ...drives[OWNER].n5, parentId: 'dir', myRights: undefined };
+    drives[OWNER].dir = { ...node('dir'), name: 'Plans', myRights: ALL_RIGHTS };
+    const { documentId, token } = editorCall((await launchFile({ fileId: 'n5', accountId: OWNER })).data);
+    sent.length = 0;
+    await getFile(request(`/api/wopi/files/${documentId}/contents?${token}`), params(documentId));
+    expect(sent.map(([method, args]) => [method, args.ids])).toEqual([['FileNode/get', ['n5']]]);
   });
 
   // A share with the content right but not the rename right.

@@ -1,15 +1,18 @@
 import { evictAll } from '@/lib/account-state-manager';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
 import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
+import { noteSignedIn } from '@/lib/auth/unfinished-sign-out';
 import { apiFetch, getLocaleFromPath, getPathPrefix, replaceWindowLocation } from '@/lib/browser-navigation';
 import { noteParkedSlots } from '@/lib/impersonation/parked-slots';
 import { IS_LITE } from '@/lib/lite';
+import { forgetOwnTags } from '@/lib/own-tags-storage';
 import { useAccountStore, type AccountEntry } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useCalendarNotificationStore } from '@/stores/calendar-notification-store';
 import { useCalendarStore } from '@/stores/calendar-store';
 import { useContactStore } from '@/stores/contact-store';
 import { useIdentityStore } from '@/stores/identity-store';
+import { forgetTagsOf } from '@/stores/shared-tags-store';
 
 /**
  * The browser side of "Return to my account" after an impersonation handoff
@@ -141,8 +144,14 @@ export async function returnToOwnAccount(): Promise<void> {
   }
   const body = await res.json().catch(() => null) as { registry?: unknown } | null;
   const registry = parseAccountRegistry(body?.registry);
+  // The names of that mailbox's tags, also from before this version kept none.
+  for (const { id } of useAccountStore.getState().accounts.filter((account) => account.impersonated)) {
+    forgetTagsOf(id);
+    forgetOwnTags(id);
+  }
   dropPersistedAccountState();
   noteParkedSlots([]);
+  noteSignedIn(0);
   if (registry) {
     // Written to storage only: the live store still shows the target until
     // the reload, and its writes go nowhere now.

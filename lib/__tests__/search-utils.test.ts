@@ -3,6 +3,10 @@ import {
   buildJMAPFilter,
   isFilterEmpty,
   activeFilterCount,
+  olderThanCutoff,
+  parseOlderThanShorthand,
+  sanitizeOlderThan,
+  sanitizeSavedSearches,
   splitSearchText,
   textConditions,
   textFilter,
@@ -10,6 +14,7 @@ import {
   DEFAULT_SEARCH_FILTERS,
 } from '../jmap/search-utils';
 import type { SearchFilters } from '../jmap/search-utils';
+import { asTyped, filterForServer, wordStarts } from '../jmap/word-starts';
 
 type Filter = Record<string, unknown>;
 
@@ -85,6 +90,7 @@ function fieldMatches(version: Version, value: string, field: string, hasPositio
 
 function messageMatches(version: Version, filter: Filter, m: Message): boolean {
   if (filter.operator === 'AND') return (filter.conditions as Filter[]).every((c) => messageMatches(version, c, m));
+  if (filter.operator === 'OR') return (filter.conditions as Filter[]).some((c) => messageMatches(version, c, m));
   const entries = Object.entries(filter) as [string, string][];
   return entries.every(([key, value]) => {
     switch (key) {
@@ -153,9 +159,9 @@ describe('splitSearchText', () => {
 describe('textConditions / textFilter', () => {
   it('makes one condition per part on the given property', () => {
     expect(textConditions('"annual report" 2024 "draft"')).toEqual([
-      { text: '"annual report"' }, { text: '2024' }, { text: '"draft"' },
+      { text: '"annual report"' }, wordStarts('2024', 'text'), { text: '"draft"' },
     ]);
-    expect(textConditions('anna mül*', 'from')).toEqual([{ from: 'anna' }, { from: 'mül*' }]);
+    expect(textConditions('anna mül*', 'from')).toEqual([wordStarts('anna', 'from'), { from: 'mül*' }]);
   });
 
   it('sends the input as before when no part is left', () => {
@@ -164,10 +170,10 @@ describe('textConditions / textFilter', () => {
   });
 
   it('returns a single condition as is and ANDs several', () => {
-    expect(textFilter('project budget')).toEqual({ text: 'project budget' });
+    expect(textFilter('project budget')).toEqual(wordStarts('project budget', 'text'));
     expect(textFilter('"annual report" 2024')).toEqual({
       operator: 'AND',
-      conditions: [{ text: '"annual report"' }, { text: '2024' }],
+      conditions: [{ text: '"annual report"' }, wordStarts('2024', 'text')],
     });
   });
 });
@@ -190,17 +196,87 @@ describe('text search results', () => {
     expect(hits('0.16', textFilter('project budg*'))).toEqual([]);
   });
 
-  it('sends plain queries unchanged, with the same hits on 0.16 and 1.0', () => {
+  it('finds the same with plain queries on 0.16 and 1.0', () => {
     const plain: Array<[string, string[]]> = [
       ['project budget', ['budget']],
       ['anna@firma.de', ['report']],
       ['Geschäftsführung', ['board']],
     ];
     for (const [query, expected] of plain) {
-      expect(textFilter(query)).toEqual({ text: query });
       expect(hits('0.16', textFilter(query))).toEqual(expected);
       expect(hits('1.0', textFilter(query))).toEqual(expected);
     }
+  });
+});
+
+describe('beginnings of words', () => {
+  it('finds a word by its beginning, in every field', () => {
+    expect(hits('1.0', textFilter('budg'))).toEqual(['budget']);
+    expect(hits('1.0', textFilter('proj budg'))).toEqual(['budget']);
+    expect(hits('1.0', textFilter('ann', 'from'))).toEqual(['report']);
+    expect(hits('1.0', textFilter('entsch', 'body'))).toEqual(['board']);
+  });
+
+  it('keeps every hit of the words as typed', () => {
+    expect(textFilter('invoices from anna')).toEqual({
+      operator: 'OR',
+      conditions: [
+        { text: 'invoices from anna' },
+        {
+          operator: 'AND',
+          conditions: ['invoices', 'from', 'anna'].map((word) => ({ operator: 'OR', conditions: [{ text: word }, { text: `${word}*` }] })),
+        },
+      ],
+    });
+  });
+
+  it('leaves quotes and typed stars alone', () => {
+    expect(textFilter('"budg"')).toEqual({ text: '"budg"' });
+    expect(textFilter('budg*')).toEqual({ text: 'budg*' });
+    expect(textFilter('b*dget')).toEqual({ text: 'b*dget' });
+  });
+
+  it('takes one and two letters as whole words', () => {
+    expect(textFilter('in')).toEqual({ text: 'in' });
+    expect(hits('1.0', textFilter('an budg'))).toEqual([]);
+    expect(hits('1.0', textFilter('on ann'))).toEqual(['shuffled']);
+  });
+
+  it('takes a single Chinese, Japanese or Korean character as a beginning', () => {
+    expect(textFilter('会')).toEqual({ operator: 'OR', conditions: [{ text: '会' }, { text: '会*' }] });
+  });
+
+  it('finds an address or a word with a dash while its last part is unfinished', () => {
+    expect(hits('1.0', textFilter('anna@fir'))).toEqual(['report']);
+    expect(hits('1.0', textFilter('ben@fir', 'from'))).toEqual(['shuffled']);
+    expect(hits('1.0', textFilter('(project-budg)'))).toEqual(['budget']);
+  });
+
+  it('takes a complete address as it is', () => {
+    expect(textFilter('anna@firma.com', 'from')).toEqual({ from: 'anna@firma.com' });
+  });
+
+  it('sends more than four words as typed', () => {
+    expect(textFilter('one two three four five')).toEqual({ text: 'one two three four five' });
+  });
+
+  it('gives other servers the words as typed', () => {
+    const filter = buildJMAPFilter('anna budg', { ...DEFAULT_SEARCH_FILTERS, subject: 'proj', quick: { text: 'q3 num', where: ['body'] } }, 'inbox');
+    const typed = { operator: 'AND', conditions: [{ text: 'anna budg' }, { subject: 'proj' }, { body: 'q3 num' }, { inMailbox: 'inbox' }] };
+    const server = (stalwart: boolean) => ({ hasAccountCapability: () => stalwart });
+    expect(filterForServer(server(false), filter)).toEqual(typed);
+    expect(filterForServer(server(true), filter)).toEqual(filter);
+  });
+
+  it('finds beginnings in an account another user shares, where Stalwart leaves its capability out', () => {
+    const filter = buildJMAPFilter('budg', DEFAULT_SEARCH_FILTERS);
+    const session = { hasAccountCapability: (_capability: string, accountId = 'own') => accountId === 'own' };
+    expect(filterForServer(session, filter)).toEqual(filter);
+  });
+
+  it('changes no filter but its own when going back to the words as typed', () => {
+    const plugin = { operator: 'OR', conditions: [{ text: 'invoice' }, { text: 'bill*' }] };
+    expect(asTyped(plugin)).toEqual(plugin);
   });
 });
 
@@ -212,11 +288,6 @@ describe('buildJMAPFilter', () => {
 
   // -- text query ----------------------------------------------------------
   describe('text query', () => {
-    it('keeps a multi-word query as one text condition', () => {
-      const result = buildJMAPFilter('hello world', emptyFilters);
-      expect(result).toEqual({ text: 'hello world' });
-    });
-
     it('returns empty object when no query and no filters', () => {
       const result = buildJMAPFilter('', emptyFilters);
       expect(result).toEqual({});
@@ -232,7 +303,7 @@ describe('buildJMAPFilter', () => {
         operator: 'AND',
         conditions: [
           { text: '"annual report"' },
-          { text: '2024' },
+          wordStarts('2024', 'text'),
           { text: 'budg*' },
           { inMailbox: 'inbox-1' },
         ],
@@ -252,12 +323,12 @@ describe('buildJMAPFilter', () => {
       expect(result).toEqual({
         operator: 'AND',
         conditions: [
-          { from: 'anna' },
+          wordStarts('anna', 'from'),
           { from: 'mül*' },
           { to: 'team@firma.de' },
           { subject: '"Q3 report"' },
-          { subject: 'draft' },
-          { body: 'annual report' },
+          wordStarts('draft', 'subject'),
+          wordStarts('annual report', 'body'),
         ],
       });
       expectNoMixedKeys(result);
@@ -362,7 +433,7 @@ describe('buildJMAPFilter', () => {
       expect(result).toEqual({
         operator: 'AND',
         conditions: [
-          { text: 'pri' },
+          wordStarts('pri', 'text'),
           { inMailbox: 'inbox-1' },
         ],
       });
@@ -382,9 +453,9 @@ describe('buildJMAPFilter', () => {
       expect(result).toEqual({
         operator: 'AND',
         conditions: [
-          { text: 'report' },
+          wordStarts('report', 'text'),
           { from: 'ceo@corp.com' },
-          { subject: 'quarterly' },
+          wordStarts('quarterly', 'subject'),
           { hasAttachment: true },
           { inMailbox: 'mb-42' },
         ],
@@ -468,6 +539,7 @@ describe('activeFilterCount', () => {
       hasAttachment: true,
       dateAfter: '2024-01-01',
       dateBefore: '2024-12-31',
+      olderThan: null,
       isUnread: true,
       isStarred: true,
       minSizeKb: '',
@@ -489,7 +561,7 @@ describe('untagged filter', () => {
   it('leaves out every known tag under both prefixes, ANDed with the rest', () => {
     expect(buildJMAPFilter('report', { ...untagged, isUnread: true }, 'mb-1', ['work', 'red'])).toEqual({
       operator: 'AND',
-      conditions: [{ text: 'report' }, { notKeyword: '$seen' }, ...notTagged, { inMailbox: 'mb-1' }],
+      conditions: [wordStarts('report', 'text'), { notKeyword: '$seen' }, ...notTagged, { inMailbox: 'mb-1' }],
     });
   });
 
@@ -500,7 +572,7 @@ describe('untagged filter', () => {
   it('adds nothing without known tags', () => {
     expect(buildJMAPFilter('', untagged, 'mb-1', [])).toEqual({ inMailbox: 'mb-1' });
     expect(buildJMAPFilter('', untagged)).toEqual({});
-    expect(buildJMAPFilter('report', untagged, undefined, [])).toEqual({ text: 'report' });
+    expect(buildJMAPFilter('report', untagged, undefined, [])).toEqual(wordStarts('report', 'text'));
   });
 
   it('adds nothing when off, even with known tags', () => {
@@ -529,5 +601,103 @@ describe('size filters', () => {
     expect(isFilterEmpty({ ...base, minSizeKb: '0', maxSizeKb: '' })).toBe(true);
     expect(isFilterEmpty({ ...base, minSizeKb: '5' })).toBe(false);
     expect(activeFilterCount({ ...base, minSizeKb: '5', maxSizeKb: '9' })).toBe(2);
+  });
+});
+
+describe('olderThan filter (#2629)', () => {
+  const base = { ...DEFAULT_SEARCH_FILTERS };
+
+  it('clamps calendar month ends (31 March minus 1 month is the last day of February)', () => {
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2026-03-31T12:00:00Z'))?.toISOString())
+      .toBe('2026-02-28T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2024-03-31T12:00:00Z'))?.toISOString())
+      .toBe('2024-02-29T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2026-05-31T12:00:00Z'))?.toISOString())
+      .toBe('2026-04-30T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 1, unit: 'months' }, 'UTC', new Date('2026-01-31T12:00:00Z'))?.toISOString())
+      .toBe('2025-12-31T00:00:00.000Z');
+  });
+
+  it('clamps leap day when subtracting calendar years', () => {
+    expect(olderThanCutoff({ value: 1, unit: 'years' }, 'UTC', new Date('2024-02-29T15:00:00Z'))?.toISOString())
+      .toBe('2023-02-28T00:00:00.000Z');
+    expect(olderThanCutoff({ value: 4, unit: 'years' }, 'UTC', new Date('2024-02-29T15:00:00Z'))?.toISOString())
+      .toBe('2020-02-29T00:00:00.000Z');
+  });
+
+  it('subtracts calendar days and weeks across DST transitions without shifting the midnight hour', () => {
+    // Europe/Berlin falls back on 2026-10-25 (a 25-hour day). Two calendar days before 2026-10-26
+    // is 2026-10-24 00:00 CEST (UTC+2) = 2026-10-23T22:00:00.000Z.
+    expect(olderThanCutoff({ value: 2, unit: 'days' }, 'Europe/Berlin', new Date('2026-10-26T10:00:00Z'))?.toISOString())
+      .toBe('2026-10-23T22:00:00.000Z');
+    expect(olderThanCutoff({ value: 2, unit: 'weeks' }, 'Europe/Berlin', new Date('2026-10-26T10:00:00Z'))?.toISOString())
+      .toBe('2026-10-11T22:00:00.000Z');
+  });
+
+  it('resolves the day boundary in the chosen time zone rather than UTC or the browser zone', () => {
+    // At 2026-12-28T23:30:00Z it is 2026-12-28 in America/New_York and 2026-12-29 in Europe/Berlin.
+    const instant = new Date('2026-12-28T23:30:00Z');
+    // 3 months before 2026-12-28 in New York -> 2026-09-28 00:00 EDT (UTC-4) = 2026-09-28T04:00:00.000Z.
+    expect(buildJMAPFilter('', { ...base, olderThan: { value: 3, unit: 'months' } }, undefined, [], 'America/New_York', instant))
+      .toEqual({ before: '2026-09-28T04:00:00.000Z' });
+    // 3 months before 2026-12-29 in Berlin -> 2026-09-29 00:00 CEST (UTC+2) = 2026-09-28T22:00:00.000Z.
+    expect(buildJMAPFilter('', { ...base, olderThan: { value: 3, unit: 'months' } }, undefined, [], 'Europe/Berlin', instant))
+      .toEqual({ before: '2026-09-28T22:00:00.000Z' });
+  });
+
+  it('ignores fixed dates when olderThan is set', () => {
+    const instant = new Date('2026-12-28T12:00:00Z');
+    expect(buildJMAPFilter('', {
+      ...base,
+      dateAfter: '2026-01-01',
+      dateBefore: '2026-06-01',
+      olderThan: { value: 3, unit: 'months' },
+    }, undefined, [], 'UTC', instant)).toEqual({ before: '2026-09-28T00:00:00.000Z' });
+  });
+
+  it('counts valid olderThan in isFilterEmpty and activeFilterCount and ignores invalid values', () => {
+    expect(isFilterEmpty({ ...base, olderThan: { value: 3, unit: 'months' } })).toBe(false);
+    expect(activeFilterCount({ ...base, olderThan: { value: 3, unit: 'months' } })).toBe(1);
+    expect(isFilterEmpty({ ...base, olderThan: { value: 0, unit: 'months' } })).toBe(true);
+    expect(activeFilterCount({ ...base, olderThan: { value: -2, unit: 'days' } })).toBe(0);
+    expect(sanitizeOlderThan({ value: 1000, unit: 'years' })).toBeNull();
+    expect(sanitizeOlderThan({ value: 1.5, unit: 'months' })).toBeNull();
+    expect(sanitizeOlderThan({ value: 3, unit: 'decades' })).toBeNull();
+  });
+
+  it('parses Gmail-style shorthand and rejects bad values', () => {
+    expect(parseOlderThanShorthand('3m')).toEqual({ value: 3, unit: 'months' });
+    expect(parseOlderThanShorthand('10d')).toEqual({ value: 10, unit: 'days' });
+    expect(parseOlderThanShorthand('2w')).toEqual({ value: 2, unit: 'weeks' });
+    expect(parseOlderThanShorthand('1Y')).toEqual({ value: 1, unit: 'years' });
+    expect(parseOlderThanShorthand('0m')).toBeNull();
+    expect(parseOlderThanShorthand('-3m')).toBeNull();
+    expect(parseOlderThanShorthand('3x')).toBeNull();
+    expect(parseOlderThanShorthand('1000y')).toBeNull();
+  });
+
+  it('keeps olderThan relative in saved searches and strips fixed dates if both are present', () => {
+    const cleaned = sanitizeSavedSearches({
+      acc1: [
+        {
+          id: 's1',
+          name: 'Old mail',
+          query: '',
+          mailboxId: '',
+          filters: { ...DEFAULT_SEARCH_FILTERS, dateAfter: '2025-01-01', olderThan: { value: 6, unit: 'months' } },
+        },
+        {
+          id: 's2',
+          name: 'Broken',
+          query: '',
+          mailboxId: '',
+          filters: { ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 0, unit: 'months' } },
+        },
+      ],
+    });
+    expect(cleaned.acc1).toHaveLength(1);
+    expect(cleaned.acc1[0].filters.olderThan).toEqual({ value: 6, unit: 'months' });
+    expect(cleaned.acc1[0].filters.dateAfter).toBe('');
+    expect(cleaned.acc1[0].filters.dateBefore).toBe('');
   });
 });

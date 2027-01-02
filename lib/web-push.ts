@@ -17,7 +17,16 @@ import { noThirdPartyTraffic } from '@/lib/third-party-mode';
 import { usePolicyStore } from '@/stores/policy-store';
 import { IS_LITE } from '@/lib/lite';
 import { appServiceWorker, serviceWorkerUrl, SW_SCOPE } from '@/lib/app-update';
-import { forgetRelayRegistration, keepRelayRegistration, readRelayRegistrations } from '@/lib/pwa-notify/worker-state';
+import { loginOfClient } from '@/lib/account-utils';
+import {
+  clearRelayRegistrations,
+  forgetRelayRegistration,
+  hasLegacyPushRegistrations,
+  keepRelayRegistration,
+  readRelayRegistrations,
+  syncRelayLegacyState,
+} from '@/lib/pwa-notify/worker-state';
+import { useAccountStore } from '@/stores/account-store';
 import { stableJson } from '@/lib/stable-json';
 import { NOTE_KEYWORD } from '@/lib/team-mailboxes/hidden-folders';
 import {
@@ -29,25 +38,46 @@ import {
 } from '@/lib/notification-mutes';
 import { withTimeout } from '@/lib/timeout';
 import { randomHex } from '@/lib/hex';
-import { matchingKeys } from '@/lib/browser-storage';
+import { matchingKeys, removeKeys } from '@/lib/browser-storage';
+import { onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 
-// Per-account keys: a single browser may be signed in to multiple accounts,
-// each with its own JMAP PushSubscription and its own relay record. Scoping
-// the deviceClientId per account is what makes per-account notifications work
-// at all - the relay keys subscriptions on subscriptionId (= deviceClientId),
-// so a globally-shared key meant re-registering account B overwrote A.
-const DEVICE_CLIENT_ID_PREFIX = 'bulwark.push.deviceClientId.v1.';
-const SUBSCRIPTION_ID_PREFIX = 'bulwark.push.subscriptionId.v1.';
+// Legacy v1 keys (1.26.4 and earlier), keyed by bare JMAP account id.
+// Each login moves off them on its own at its first renewal: first creating
+// its own v2 subscription and relay record, then destroying any v1 subscription
+// on its own server, and retiring the v1 keys only once no other login in the
+// account list still needs them.
+const LEGACY_DEVICE_CLIENT_ID_PREFIX = 'bulwark.push.deviceClientId.v1.';
+const LEGACY_SUBSCRIPTION_ID_PREFIX = 'bulwark.push.subscriptionId.v1.';
+const LEGACY_RELAY_BASE_PREFIX = 'bulwark.push.relayBase.v1.';
+const LEGACY_ENDPOINT_PREFIX = 'bulwark.push.endpoint.v1.';
+const LEGACY_EMPTY_TYPES_TRIED_PREFIX = 'bulwark.push.emptyTypesTried.v1.';
+const LEGACY_DISMISSED_PREFIX = 'bulwark.push.onboarding.dismissed.v1.';
 // Accounts the server refused in the emailPush map, which earlier builds kept
 // per account. Nothing reads it now; enabling push clears it.
 const STALE_EMAIL_PUSH_REFUSED_PREFIX = 'bulwark.push.emailPushRefused.v1.';
 
-function deviceClientIdKey(accountId: string): string {
-  return DEVICE_CLIENT_ID_PREFIX + accountId;
+// Per-login keys: a single browser may be signed in to multiple logins on
+// different servers that happen to assign the same bare JMAP account id ("a",
+// "b"). Keying every registration by the account list's login id keeps each
+// login's JMAP PushSubscription, relay record and renewal state separate.
+const DEVICE_CLIENT_ID_PREFIX = 'bulwark.push.deviceClientId.v2.';
+const SUBSCRIPTION_ID_PREFIX = 'bulwark.push.subscriptionId.v2.';
+const DISMISSED_PREFIX = 'bulwark.push.onboarding.dismissed.v2.';
+// Per bare JMAP account id: which logins have already finished handling the
+// current legacy v1 entry (keyed by its deviceClientId/subId tag, so a new v1
+// entry made after rolling back to 1.26.4 resets cleanly).
+const LEGACY_MOVED_PREFIX = 'bulwark.push.legacyMoved.v2.';
+
+function deviceClientIdKey(loginKey: string): string {
+  return DEVICE_CLIENT_ID_PREFIX + loginKey;
 }
 
-function subscriptionIdKey(accountId: string): string {
-  return SUBSCRIPTION_ID_PREFIX + accountId;
+function subscriptionIdKey(loginKey: string): string {
+  return SUBSCRIPTION_ID_PREFIX + loginKey;
+}
+
+function legacyMovedKey(jmapAccountId: string): string {
+  return LEGACY_MOVED_PREFIX + jmapAccountId;
 }
 
 /**
@@ -55,20 +85,167 @@ function subscriptionIdKey(accountId: string): string {
  * points at it, so a later change of relay (the admin's list, or the built-in
  * one going away with no third-party traffic, #903) needs a new record.
  */
-const RELAY_BASE_PREFIX = 'bulwark.push.relayBase.v1.';
-function relayBaseKey(accountId: string): string {
-  return RELAY_BASE_PREFIX + accountId;
+const RELAY_BASE_PREFIX = 'bulwark.push.relayBase.v2.';
+function relayBaseKey(loginKey: string): string {
+  return RELAY_BASE_PREFIX + loginKey;
 }
 
-/** The browser endpoint this account last gave the relay: see relayDroppedOurEndpoint. */
-const ENDPOINT_PREFIX = 'bulwark.push.endpoint.v1.';
-function endpointKey(accountId: string): string {
-  return ENDPOINT_PREFIX + accountId;
+/** The browser endpoint this login last gave the relay: see relayDroppedOurEndpoint. */
+const ENDPOINT_PREFIX = 'bulwark.push.endpoint.v2.';
+function endpointKey(loginKey: string): string {
+  return ENDPOINT_PREFIX + loginKey;
 }
 
 // Match the mobile app's lifetime hint. The JMAP server may clamp this down.
 const SUBSCRIPTION_EXPIRES_DAYS = 90;
 const SUBSCRIPTION_REFRESH_THRESHOLD_DAYS = 7;
+
+// Relay deletions that could not complete during sign-out, disable, or wipe.
+// Kept outside `bulwark.push.*` so sign-out cleanup leaves them intact for the
+// next page start, and holds only the random id, relay URL, and timestamp.
+export const PENDING_RELAY_DELETES_KEY = 'bulwark-push-pending-deletes';
+const PENDING_RELAY_DELETE_MAX_AGE_MS = SUBSCRIPTION_EXPIRES_DAYS * 24 * 60 * 60 * 1000;
+
+interface PendingRelayDelete {
+  id: string;
+  relay: string;
+  at: number;
+}
+
+function readPendingRelayDeletes(now = Date.now()): PendingRelayDelete[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(PENDING_RELAY_DELETES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      localStorage.removeItem(PENDING_RELAY_DELETES_KEY);
+      return [];
+    }
+    const fresh: PendingRelayDelete[] = [];
+    for (const item of parsed) {
+      if (
+        item && typeof item === 'object'
+        && typeof item.id === 'string' && item.id
+        && typeof item.relay === 'string' && item.relay
+        && typeof item.at === 'number' && Number.isFinite(item.at)
+        && now - item.at < PENDING_RELAY_DELETE_MAX_AGE_MS
+      ) {
+        fresh.push({ id: item.id, relay: item.relay, at: item.at });
+      }
+    }
+    if (fresh.length !== parsed.length) writePendingRelayDeletes(fresh);
+    return fresh;
+  } catch {
+    return [];
+  }
+}
+
+function writePendingRelayDeletes(entries: PendingRelayDelete[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    if (entries.length === 0) localStorage.removeItem(PENDING_RELAY_DELETES_KEY);
+    else localStorage.setItem(PENDING_RELAY_DELETES_KEY, JSON.stringify(entries));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function queuePendingRelayDelete(relayBaseUrl: string, deviceClientId: string): void {
+  if (!relayBaseUrl || !deviceClientId || !relayAllowed(relayBaseUrl)) return;
+  const entries = readPendingRelayDeletes();
+  if (entries.some((e) => e.relay === relayBaseUrl && e.id === deviceClientId)) return;
+  entries.push({ id: deviceClientId, relay: relayBaseUrl, at: Date.now() });
+  writePendingRelayDeletes(entries);
+}
+
+function unqueuePendingRelayDelete(relayBaseUrl: string, deviceClientId: string): void {
+  const entries = readPendingRelayDeletes();
+  const next = entries.filter((e) => !(e.relay === relayBaseUrl && e.id === deviceClientId));
+  if (next.length !== entries.length) writePendingRelayDeletes(next);
+}
+
+async function deviceInUseAtRelay(relayBaseUrl: string, deviceClientId: string): Promise<boolean> {
+  if (!relayBaseUrl || !deviceClientId) return false;
+  if (typeof localStorage !== 'undefined') {
+    for (const key of matchingKeys((k) => k.startsWith(DEVICE_CLIENT_ID_PREFIX))) {
+      if (localStorage.getItem(key) !== deviceClientId) continue;
+      const loginKey = key.slice(DEVICE_CLIENT_ID_PREFIX.length);
+      if (localStorage.getItem(subscriptionIdKey(loginKey)) === null) continue;
+      const r = localStorage.getItem(relayBaseKey(loginKey)) ?? relayBase(undefined);
+      if (r === relayBaseUrl) return true;
+    }
+    for (const key of matchingKeys((k) => k.startsWith(LEGACY_DEVICE_CLIENT_ID_PREFIX))) {
+      if (localStorage.getItem(key) !== deviceClientId) continue;
+      const acct = key.slice(LEGACY_DEVICE_CLIENT_ID_PREFIX.length);
+      if (localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + acct) === null) continue;
+      const r = localStorage.getItem(LEGACY_RELAY_BASE_PREFIX + acct) ?? relayBase(undefined);
+      if (r === relayBaseUrl) return true;
+    }
+  }
+  const cached = await readRelayRegistrations();
+  for (const entry of Object.values(cached)) {
+    if (entry && entry.relay === relayBaseUrl && entry.subscriptionId === deviceClientId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Retry relay deletions that could not finish during an earlier sign-out or
+ * teardown. Works when nobody is signed in, shares the cross-tab push lock,
+ * re-reads the queue before each deletion, skips any id currently in use at
+ * that relay, and drops entries once accepted or past the 90-day relay window.
+ */
+export async function flushPendingRelayDeletes(): Promise<void> {
+  if (readPendingRelayDeletes().length === 0) return;
+  await oneTabAtATime(async () => {
+    const initial = readPendingRelayDeletes();
+    for (const entry of initial) {
+      const stillPending = readPendingRelayDeletes().some(
+        (e) => e.relay === entry.relay && e.id === entry.id,
+      );
+      if (!stillPending) continue;
+      if (await deviceInUseAtRelay(entry.relay, entry.id)) {
+        unqueuePendingRelayDelete(entry.relay, entry.id);
+        continue;
+      }
+      if (await dropRelayRecord(entry.relay, entry.id)) {
+        unqueuePendingRelayDelete(entry.relay, entry.id);
+      }
+    }
+  });
+}
+
+// Monotonic sign-out counters so an in-flight renewal or move never writes
+// keys or cached registrations back after the login (or all logins) signed out.
+let globalSignOutGen = 0;
+const loginSignOutGen = new Map<string, number>();
+
+function bumpGlobalSignOut(): void {
+  globalSignOutGen++;
+}
+
+function bumpLoginSignOut(loginKey: string): void {
+  loginSignOutGen.set(loginKey, (loginSignOutGen.get(loginKey) ?? 0) + 1);
+}
+
+if (typeof window !== 'undefined') {
+  onSignedOutElsewhere(() => bumpGlobalSignOut());
+}
+
+function registryHasLogin(loginKey: string): boolean {
+  try {
+    const raw = localStorage.getItem('account-registry');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { state?: { accounts?: Array<{ id?: unknown }> } };
+    const list = parsed?.state?.accounts;
+    return Array.isArray(list) && list.some((a) => a?.id === loginKey);
+  } catch {
+    return false;
+  }
+}
 
 // Only `EmailDelivery` state-changes when new mail is actually delivered.
 // `Email` fires for any mutation (sending, drafting, moving, marking read,
@@ -85,11 +262,442 @@ const PUSH_TYPES = ['EmailDelivery'] as const;
 // list goes out empty on create; an update keeps what the subscription has.
 //
 // Subscriptions made before this have EmailDelivery and are replaced once per
-// browser and account; this key says the empty list was tried here.
-const EMPTY_TYPES_TRIED_PREFIX = 'bulwark.push.emptyTypesTried.v1.';
+// browser and login; this key says the empty list was tried here.
+const EMPTY_TYPES_TRIED_PREFIX = 'bulwark.push.emptyTypesTried.v2.';
 
-function emptyTypesTriedKey(accountId: string): string {
-  return EMPTY_TYPES_TRIED_PREFIX + accountId;
+function emptyTypesTriedKey(loginKey: string): string {
+  return EMPTY_TYPES_TRIED_PREFIX + loginKey;
+}
+
+function serverOriginKey(serverUrl: string): string {
+  try {
+    const parsed = new URL(serverUrl);
+    return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '');
+  } catch {
+    return serverUrl.replace(/\/+$/, '');
+  }
+}
+
+/**
+ * Storage and in-memory scope for a login's push registration: the account
+ * list's login id, never the bare JMAP account id when the login can be named.
+ */
+export function pushLoginKey(client: IJMAPClient, loginId?: string | null): string {
+  if (loginId) return loginId;
+  const accounts = useAccountStore.getState?.()?.accounts ?? [];
+  const resolved = loginOfClient(client as { getUsername?: () => string; getServerUrl?: () => string }, accounts);
+  if (resolved) return resolved;
+  return client.getAccountId();
+}
+
+function legacyOwnershipState(jmapAccountId?: string | null): 'none' | 'certain' | 'ambiguous' {
+  if (!jmapAccountId) return 'none';
+  if (localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + jmapAccountId) === null) return 'none';
+  const accounts = useAccountStore.getState?.()?.accounts ?? [];
+  if (accounts.length <= 1) return 'certain';
+  const servers = new Set(accounts.map((a) => serverOriginKey(a.serverUrl)));
+  return servers.size <= 1 ? 'certain' : 'ambiguous';
+}
+
+/** True when a legacy v1 onboarding dismissal exists and unambiguously belongs to this single-server browser. */
+export function isLegacyPushDismissed(jmapAccountId?: string | null): boolean {
+  if (!jmapAccountId || typeof localStorage === 'undefined') return false;
+  try {
+    if (localStorage.getItem(LEGACY_DISMISSED_PREFIX + jmapAccountId) === null) return false;
+    const accounts = useAccountStore.getState?.()?.accounts ?? [];
+    if (accounts.length <= 1) return true;
+    const servers = new Set(accounts.map((a) => serverOriginKey(a.serverUrl)));
+    return servers.size <= 1;
+  } catch {
+    return false;
+  }
+}
+
+function safeAccountId(client: IJMAPClient): string {
+  try {
+    return client.getAccountId();
+  } catch {
+    return '';
+  }
+}
+
+function safeUsername(client: IJMAPClient): string {
+  try {
+    return client.getUsername?.() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function legacyTagOf(jmapAccountId: string): string | null {
+  if (!jmapAccountId || typeof localStorage === 'undefined') return null;
+  const dev = localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId);
+  const sub = localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + jmapAccountId);
+  if (dev === null && sub === null) return null;
+  return `${dev ?? ''}\0${sub ?? ''}`;
+}
+
+async function legacyTagFor(jmapAccountId: string): Promise<string | null> {
+  const base = legacyTagOf(jmapAccountId);
+  if (base === null) return null;
+  const entry = (await readRelayRegistrations())[jmapAccountId];
+  const label = entry && entry.perLogin !== true && typeof entry.accountLabel === 'string'
+    ? entry.accountLabel.toLowerCase()
+    : '';
+  return `${base}\0${label}`;
+}
+
+// The label comes from the cache, which the browser may clear on its own. Not
+// knowing it must not undo what is recorded: a login that turned push off
+// would get it back.
+function sameLegacyTag(a: string, b: string): boolean {
+  const [deviceA, subA, labelA = ''] = a.split('\0');
+  const [deviceB, subB, labelB = ''] = b.split('\0');
+  return deviceA === deviceB && subA === subB && (!labelA || !labelB || labelA === labelB);
+}
+
+function readLegacyMoved(jmapAccountId: string, tag: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(legacyMovedKey(jmapAccountId));
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as { tag?: unknown; moved?: unknown };
+    if (typeof parsed?.tag !== 'string' || !Array.isArray(parsed.moved)) return new Set();
+    if (!sameLegacyTag(parsed.tag, tag)) return new Set();
+    return new Set(parsed.moved.filter((id): id is string => typeof id === 'string'));
+  } catch {
+    return new Set();
+  }
+}
+
+function recordLegacyMoved(jmapAccountId: string, tag: string, loginKey: string): void {
+  try {
+    const moved = readLegacyMoved(jmapAccountId, tag);
+    moved.add(loginKey);
+    localStorage.setItem(legacyMovedKey(jmapAccountId), JSON.stringify({ tag, moved: [...moved] }));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+function hasUnmovedLegacySync(jmapAccountId: string, loginKey: string): boolean {
+  const base = legacyTagOf(jmapAccountId);
+  if (base === null) return false;
+  return !readLegacyMoved(jmapAccountId, base).has(loginKey);
+}
+
+async function hasUnmovedLegacyFor(jmapAccountId: string, loginKey: string): Promise<boolean> {
+  const tag = await legacyTagFor(jmapAccountId);
+  if (tag === null) return false;
+  return !readLegacyMoved(jmapAccountId, tag).has(loginKey);
+}
+
+function removeLegacyKeys(jmapAccountId: string): void {
+  localStorage.removeItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId);
+  localStorage.removeItem(LEGACY_SUBSCRIPTION_ID_PREFIX + jmapAccountId);
+  localStorage.removeItem(LEGACY_RELAY_BASE_PREFIX + jmapAccountId);
+  localStorage.removeItem(LEGACY_ENDPOINT_PREFIX + jmapAccountId);
+  localStorage.removeItem(LEGACY_EMPTY_TYPES_TRIED_PREFIX + jmapAccountId);
+  localStorage.removeItem(LEGACY_DISMISSED_PREFIX + jmapAccountId);
+  localStorage.removeItem(STALE_EMAIL_PUSH_REFUSED_PREFIX + jmapAccountId);
+  localStorage.removeItem(legacyMovedKey(jmapAccountId));
+}
+
+async function destroyUnlessGone(client: IJMAPClient, id: string): Promise<void> {
+  try {
+    await client.destroyPushSubscription(id);
+  } catch (err) {
+    if (!(isJmapSetError(err) && jmapErrorType(err) === 'notFound')) throw err;
+  }
+}
+
+// Every server subscription that used it is gone by the time this is asked, so
+// a relay this browser has left gets one request and not one every 15 minutes.
+function hasLeftRelay(relay: string): boolean {
+  const inUse = matchingKeys((key) => key.startsWith(RELAY_BASE_PREFIX)).map((key) => localStorage.getItem(key));
+  return inUse.length > 0 && !inUse.includes(relay);
+}
+
+function clearLoginLocalKeys(loginKey: string): void {
+  localStorage.removeItem(subscriptionIdKey(loginKey));
+  localStorage.removeItem(relayBaseKey(loginKey));
+  localStorage.removeItem(endpointKey(loginKey));
+  localStorage.removeItem(emptyTypesTriedKey(loginKey));
+  localStorage.removeItem(deviceClientIdKey(loginKey));
+  localStorage.removeItem(DISMISSED_PREFIX + loginKey);
+}
+
+/**
+ * True when another account in the account list (including one awaiting
+ * sign-in or currently offline) could still have `jmapAccountId` and has not
+ * moved off `tag` yet.
+ */
+async function otherAccountStillNeedsLegacy(
+  jmapAccountId: string,
+  tag: string,
+  leavingLoginKey?: string,
+  knownAccounts?: Map<string, string>,
+): Promise<boolean> {
+  const accounts = useAccountStore.getState?.()?.accounts ?? [];
+  const moved = readLegacyMoved(jmapAccountId, tag);
+  if (knownAccounts) {
+    for (const [id, acct] of knownAccounts) {
+      if (id === leavingLoginKey) continue;
+      if (!moved.has(id) && acct === jmapAccountId) return true;
+    }
+  }
+  const connectedIds = new Map<string, string>(knownAccounts);
+  try {
+    const { useAuthStore } = await import('@/stores/auth-store');
+    const auth = useAuthStore.getState?.();
+    for (const [id, other] of auth?.getAllConnectedClients?.() ?? []) {
+      if (other && !connectedIds.has(id)) {
+        const acct = safeAccountId(other);
+        if (acct) connectedIds.set(id, acct);
+      }
+    }
+    if (auth?.activeAccountId && auth.client && !connectedIds.has(auth.activeAccountId)) {
+      const acct = safeAccountId(auth.client);
+      if (acct) connectedIds.set(auth.activeAccountId, acct);
+    }
+  } catch {
+    /* ignore */
+  }
+
+  // A server's primary account id belongs to at most one login on that server:
+  // only a login whose live client actually reported `jmapAccountId` rules out
+  // other offline logins on the same server (an offline-removed login recorded
+  // in `moved` never proved it owned `jmapAccountId`).
+  const ownerServers = new Set<string>();
+  for (const [id, acct] of connectedIds) {
+    if (acct !== jmapAccountId) continue;
+    const acc = accounts.find((a) => a.id === id);
+    if (acc) ownerServers.add(serverOriginKey(acc.serverUrl));
+  }
+  const v1RelayEntry = (await readRelayRegistrations())[jmapAccountId];
+
+  for (const entry of accounts) {
+    if (entry.id === leavingLoginKey) continue;
+    if (moved.has(entry.id)) continue;
+    const knownAcct = connectedIds.get(entry.id);
+    if (knownAcct !== undefined) {
+      if (knownAcct === jmapAccountId) return true;
+      continue;
+    }
+    // Offline, restoring, or awaitingSignIn: keep v1 unless another connected
+    // login on the same server already owns jmapAccountId, or if v1's relay
+    // label names this login.
+    if (!ownerServers.has(serverOriginKey(entry.serverUrl))) return true;
+    if (v1RelayEntry?.accountLabel && entry.username.toLowerCase() === v1RelayEntry.accountLabel.toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+type LegacyRetireOutcome = 'none' | 'waiting' | 'retired' | 'failed';
+
+/**
+ * Step 3 of the per-login move: retire the legacy v1 keys and old relay record
+ * only once no other login in the account list still needs them. When
+ * `forceLocalCleanup` is off (move/resync), a failed relay DELETE keeps the v1
+ * keys and cache entry so a later resync retries it. Sign-out and wipe pass
+ * `forceLocalCleanup: true` so no local keys stay behind if the relay is down.
+ */
+async function retireLegacyIfDone(
+  jmapAccountId: string,
+  opts: { leavingLoginKey?: string; knownAccounts?: Map<string, string>; forceLocalCleanup?: boolean } = {},
+): Promise<LegacyRetireOutcome> {
+  if (!jmapAccountId || typeof localStorage === 'undefined') return 'none';
+  const tag = await legacyTagFor(jmapAccountId);
+  if (tag === null) {
+    localStorage.removeItem(legacyMovedKey(jmapAccountId));
+    return 'none';
+  }
+  if (await otherAccountStillNeedsLegacy(jmapAccountId, tag, opts.leavingLoginKey, opts.knownAccounts)) {
+    return 'waiting';
+  }
+  const v1DeviceId = localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId);
+  // Guard against an ABA rollback to 1.26.4 (another login moved, rolled back
+  // to 1.26.4 reusing v1DeviceId, then a second rollback restored the old tag):
+  // if another connected login with the same bare account id still holds
+  // v1DeviceId on its own server, unmark it so its own login ends it first.
+  // One without a registration of its own turned push off while its server
+  // could not be told: end the old one there, or its renewal would take it
+  // for a login that still wants push.
+  if (v1DeviceId && !opts.forceLocalCleanup) {
+    try {
+      const { useAuthStore } = await import('@/stores/auth-store');
+      const connected = useAuthStore.getState?.()?.getAllConnectedClients?.() ?? new Map<string, IJMAPClient>();
+      let reopened = false;
+      const moved = readLegacyMoved(jmapAccountId, tag);
+      for (const [otherId, otherClient] of connected) {
+        if (otherId === opts.leavingLoginKey) continue;
+        if (opts.knownAccounts?.has(otherId)) continue;
+        if (safeAccountId(otherClient) !== jmapAccountId) continue;
+        const otherSubs = await otherClient.listPushSubscriptions();
+        const otherV2Dev = localStorage.getItem(deviceClientIdKey(otherId));
+        const stale = v1DeviceId === otherV2Dev ? [] : otherSubs.filter((s) => s.deviceClientId === v1DeviceId);
+        if (stale.length === 0) continue;
+        if (localStorage.getItem(subscriptionIdKey(otherId)) === null) {
+          for (const s of stale) await destroyUnlessGone(otherClient, s.id);
+          continue;
+        }
+        moved.delete(otherId);
+        reopened = true;
+      }
+      if (reopened) {
+        localStorage.setItem(legacyMovedKey(jmapAccountId), JSON.stringify({ tag, moved: [...moved] }));
+        return 'waiting';
+      }
+    } catch {
+      return 'failed';
+    }
+  }
+  const v1RelayEntry = (await readRelayRegistrations())[jmapAccountId];
+  const v1Relay = localStorage.getItem(LEGACY_RELAY_BASE_PREFIX + jmapAccountId) ?? v1RelayEntry?.relay ?? '';
+  const deviceStillUsedByV2 = !!v1DeviceId && matchingKeys((key) =>
+    key.startsWith(DEVICE_CLIENT_ID_PREFIX) && localStorage.getItem(key) === v1DeviceId,
+  ).length > 0;
+  let relayDropFailed = false;
+  if (v1DeviceId && v1Relay && !deviceStillUsedByV2) {
+    const dropped = await dropRelayRecord(v1Relay, v1DeviceId);
+    if (!dropped && !hasLeftRelay(v1Relay)) {
+      if (!opts.forceLocalCleanup) return 'failed';
+      queuePendingRelayDelete(v1Relay, v1DeviceId);
+      relayDropFailed = true;
+    }
+  }
+  // Order matters for a push arriving in the service worker mid-retirement:
+  // 1. dropRelayRecord above already stopped the v1 relay record delivering.
+  // 2. Remove v1 keys from localStorage first.
+  // 3. Only then update Cache API so legacyLeft flips to false only after
+  //    no v1 key remains anywhere in localStorage.
+  removeLegacyKeys(jmapAccountId);
+  if (v1RelayEntry && v1RelayEntry.perLogin !== true) {
+    await forgetRelayRegistration(jmapAccountId);
+  } else {
+    await syncRelayLegacyState();
+  }
+  return relayDropFailed ? 'failed' : 'retired';
+}
+
+/**
+ * Local-only retirement for sign-out and wipe: removes v1 keys and Cache API
+ * entry before any network call, returning the relay pair (if any) so the
+ * caller can queue and delete it afterwards.
+ */
+async function retireLegacyLocal(
+  jmapAccountId: string,
+  opts: { leavingLoginKey?: string; knownAccounts?: Map<string, string> } = {},
+): Promise<{ retired: boolean; relay?: string; deviceId?: string }> {
+  if (!jmapAccountId || typeof localStorage === 'undefined') return { retired: false };
+  const tag = await legacyTagFor(jmapAccountId);
+  if (tag === null) {
+    localStorage.removeItem(legacyMovedKey(jmapAccountId));
+    return { retired: false };
+  }
+  if (await otherAccountStillNeedsLegacy(jmapAccountId, tag, opts.leavingLoginKey, opts.knownAccounts)) {
+    return { retired: false };
+  }
+  const v1DeviceId = localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId);
+  const v1RelayEntry = (await readRelayRegistrations())[jmapAccountId];
+  const v1Relay = localStorage.getItem(LEGACY_RELAY_BASE_PREFIX + jmapAccountId) ?? v1RelayEntry?.relay ?? '';
+  const deviceStillUsedByV2 = !!v1DeviceId && matchingKeys((key) =>
+    key.startsWith(DEVICE_CLIENT_ID_PREFIX) && localStorage.getItem(key) === v1DeviceId,
+  ).length > 0;
+  const pair = v1DeviceId && v1Relay && !deviceStillUsedByV2 ? { relay: v1Relay, deviceId: v1DeviceId } : undefined;
+  if (pair) queuePendingRelayDelete(pair.relay, pair.deviceId);
+  removeLegacyKeys(jmapAccountId);
+  if (v1RelayEntry && v1RelayEntry.perLogin !== true) {
+    await forgetRelayRegistration(jmapAccountId);
+  } else {
+    await syncRelayLegacyState();
+  }
+  return { retired: true, ...pair };
+}
+
+async function retireAllDoneLegacyLocal(opts: {
+  leavingLoginKey?: string;
+  knownAccounts?: Map<string, string>;
+  skipAccountId?: string;
+} = {}): Promise<{ retiredAny: boolean; relayPairs: Array<{ relay: string; deviceId: string }> }> {
+  if (typeof localStorage === 'undefined') return { retiredAny: false, relayPairs: [] };
+  const legacyAccounts = new Set<string>([
+    ...matchingKeys((k) => k.startsWith(LEGACY_SUBSCRIPTION_ID_PREFIX)).map((k) => k.slice(LEGACY_SUBSCRIPTION_ID_PREFIX.length)),
+    ...matchingKeys((k) => k.startsWith(LEGACY_DEVICE_CLIENT_ID_PREFIX)).map((k) => k.slice(LEGACY_DEVICE_CLIENT_ID_PREFIX.length)),
+  ]);
+  let retiredAny = false;
+  const relayPairs: Array<{ relay: string; deviceId: string }> = [];
+  for (const acct of legacyAccounts) {
+    if (opts.skipAccountId && acct === opts.skipAccountId) continue;
+    const res = await retireLegacyLocal(acct, opts);
+    if (res.retired) retiredAny = true;
+    if (res.relay && res.deviceId) relayPairs.push({ relay: res.relay, deviceId: res.deviceId });
+  }
+  return { retiredAny, relayPairs };
+}
+
+/** Retire every legacy v1 entry that no remaining login in the account list needs. */
+async function retireAllDoneLegacy(opts: {
+  leavingLoginKey?: string;
+  knownAccounts?: Map<string, string>;
+  forceLocalCleanup?: boolean;
+  skipAccountId?: string;
+} = {}): Promise<{ retiredAny: boolean; failedAny: boolean }> {
+  if (typeof localStorage === 'undefined') return { retiredAny: false, failedAny: false };
+  const legacyAccounts = new Set<string>([
+    ...matchingKeys((k) => k.startsWith(LEGACY_SUBSCRIPTION_ID_PREFIX)).map((k) => k.slice(LEGACY_SUBSCRIPTION_ID_PREFIX.length)),
+    ...matchingKeys((k) => k.startsWith(LEGACY_DEVICE_CLIENT_ID_PREFIX)).map((k) => k.slice(LEGACY_DEVICE_CLIENT_ID_PREFIX.length)),
+  ]);
+  let retiredAny = false;
+  let failedAny = false;
+  for (const acct of legacyAccounts) {
+    if (opts.skipAccountId && acct === opts.skipAccountId) continue;
+    const outcome = await retireLegacyIfDone(acct, opts);
+    if (outcome === 'retired') retiredAny = true;
+    else if (outcome === 'failed') failedAny = true;
+  }
+  return { retiredAny, failedAny };
+}
+
+/**
+ * Step 2 + 3 of the per-login move: only after the login's own v2 subscription
+ * and relay record are live, destroy any legacy v1 subscription on THIS login's
+ * server, record this login as moved once every destroy succeeded (notFound
+ * counts as gone), and retire the v1 keys if nobody else waits. Returns false
+ * when a destroy or relay DELETE failed so the caller retries later.
+ */
+async function finishLegacyMoveForLogin(
+  client: IJMAPClient,
+  loginKey: string,
+  jmapAccountId: string,
+  newDeviceClientId: string,
+  keepServerId: string,
+  existingSubs: ReadonlyArray<{ id: string; deviceClientId: string }>,
+  isAborted?: () => boolean,
+): Promise<boolean> {
+  const tag = await legacyTagFor(jmapAccountId);
+  if (tag === null) return true;
+  if (isAborted?.()) return false;
+  const v1DeviceId = localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId);
+  if (v1DeviceId && v1DeviceId !== newDeviceClientId) {
+    let allDestroyed = true;
+    for (const s of existingSubs) {
+      if (s.id === keepServerId) continue;
+      if (s.deviceClientId === v1DeviceId) {
+        await destroyUnlessGone(client, s.id).catch(() => { allDestroyed = false; });
+      }
+    }
+    if (!allDestroyed) return false;
+  }
+  if (isAborted?.()) return false;
+  const dismissed = localStorage.getItem(LEGACY_DISMISSED_PREFIX + jmapAccountId);
+  if (dismissed !== null && localStorage.getItem(DISMISSED_PREFIX + loginKey) === null && legacyOwnershipState(jmapAccountId) === 'certain') {
+    localStorage.setItem(DISMISSED_PREFIX + loginKey, dismissed);
+  }
+  recordLegacyMoved(jmapAccountId, tag, loginKey);
+  const outcome = await retireLegacyIfDone(jmapAccountId, { knownAccounts: new Map([[loginKey, jmapAccountId]]) });
+  return outcome !== 'failed';
 }
 
 // The types a refresh keeps: an empty list only where the subscription has one
@@ -312,6 +920,8 @@ export function mailAccountsWithoutPush(client: IJMAPClient, accountIds: Iterabl
 
 export interface EnableWebPushParams {
   client: IJMAPClient;
+  // The login id (AccountEntry.id) this registration belongs to.
+  loginId?: string;
   // Optional - falls back to DEFAULT_RELAY_BASE_URL.
   relayBaseUrl?: string;
   // Free-form label (callers pass the sign-in name). The relay stores it with
@@ -328,12 +938,17 @@ export interface EnableWebPushParams {
   forceRecreate?: boolean;
   // For a re-sync: stop if another tab turned push off while this waited its turn.
   onlyIfStillOn?: boolean;
-  // Scope OS push notifications to Inbox-only mail. Mirrors settings-store's
-  // pushNotifyInboxOnly. Required, not optional: it changes the server-side
-  // delivery filter, so every caller must decide explicitly.
+  // Scope OS push notifications to Inbox-only mail: the login's own
+  // pushNotifyInboxOnly (stores/login-notification-filters.ts). Required, not
+  // optional: it changes the server-side delivery filter, so every caller
+  // must decide explicitly.
   inboxOnly: boolean;
-  // Muted accounts and folders, settings-store's notificationMutes (#1169).
+  // The login's muted accounts and folders, its notificationMutes (#1169).
   mutes?: NotificationMutes;
+  // This device knows none of the login's own settings (not on screen yet, or
+  // its copy could not be read): its subscription keeps the delivery filter it
+  // has. Only a new subscription is built from inboxOnly and mutes.
+  keepServerFilter?: boolean;
 }
 
 export interface EnableWebPushResult {
@@ -350,9 +965,15 @@ export class WebPushUnsupportedError extends Error {
 export const PUSH_REGISTRATION_CHANGE = 'bulwark:push-registration-change';
 
 /** A saved opt-in survives a dropped browser subscription while renewal repairs it. */
-export function hasStoredPushSubscription(accountId: string): boolean | null {
+export function hasStoredPushSubscription(loginId: string, jmapAccountId?: string | null): boolean | null {
   try {
-    return localStorage.getItem(subscriptionIdKey(accountId)) !== null;
+    if (localStorage.getItem(subscriptionIdKey(loginId)) !== null) return true;
+    const acct = jmapAccountId ?? loginId;
+    if (!acct || !hasUnmovedLegacySync(acct, loginId)) return false;
+    const legacy = legacyOwnershipState(acct);
+    if (legacy === 'certain') return true;
+    if (legacy === 'ambiguous') return null;
+    return false;
   } catch {
     // When storage is unavailable, skip onboarding for this load.
     return null;
@@ -388,18 +1009,22 @@ function expiresFromNow(days: number): string {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
-function getOrCreateDeviceClientId(accountId: string): string {
-  const key = deviceClientIdKey(accountId);
+function getOrCreateDeviceClientId(loginKey: string, avoid?: string | null): string {
+  const key = deviceClientIdKey(loginKey);
   const existing = localStorage.getItem(key);
-  if (existing) return existing;
-  const next = randomHex(16);
+  if (existing && existing !== avoid) return existing;
+  let next = randomHex(16);
+  while (avoid && next === avoid) next = randomHex(16);
   localStorage.setItem(key, next);
   return next;
 }
 
-function anyOtherAccountHasSubscription(accountId: string): boolean {
-  const skip = subscriptionIdKey(accountId);
-  return matchingKeys((key) => key !== skip && key.startsWith(SUBSCRIPTION_ID_PREFIX)).length > 0;
+function anyOtherAccountHasSubscription(loginKey: string): boolean {
+  const skipSub = subscriptionIdKey(loginKey);
+  return matchingKeys((key) =>
+    key !== skipSub
+    && (key.startsWith(SUBSCRIPTION_ID_PREFIX)
+      || key.startsWith(LEGACY_SUBSCRIPTION_ID_PREFIX))).length > 0;
 }
 
 // A browser that doesn't expose the key it subscribed with counts as a
@@ -476,6 +1101,9 @@ async function registerWithRelay(params: {
   if (!endpoint || !keys?.p256dh || !keys?.auth) {
     throw new Error('Browser returned an incomplete PushSubscription');
   }
+  // Drop any queued deletion for this id at this relay before sending POST so
+  // a later flush (or another tab) cannot remove the record we are creating.
+  unqueuePendingRelayDelete(params.relayBaseUrl, params.subscriptionId);
   const res = await fetch(buildRelayUrl(params.relayBaseUrl, '/api/push/register/web'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -546,13 +1174,13 @@ const VERIFICATION_TIMEOUT_MS = 80_000;
  * after another account moved the browser on, a missing record means nothing.
  */
 async function relayDroppedOurEndpoint(
-  accountId: string,
+  loginKey: string,
   relayBaseUrl: string,
   subscriptionId: string,
   endpoint: string,
 ): Promise<boolean> {
-  if (localStorage.getItem(relayBaseKey(accountId)) !== relayBaseUrl) return false;
-  if (localStorage.getItem(endpointKey(accountId)) !== endpoint) return false;
+  if (localStorage.getItem(relayBaseKey(loginKey)) !== relayBaseUrl) return false;
+  if (localStorage.getItem(endpointKey(loginKey)) !== endpoint) return false;
   try {
     const res = await fetch(buildRelayUrl(relayBaseUrl, `/api/push/active/${encodeURIComponent(subscriptionId)}`));
     if (res.status !== 404) return false;
@@ -565,8 +1193,8 @@ async function relayDroppedOurEndpoint(
 }
 
 /** The browser moved to a new endpoint: every other login's relay record has to follow, connected in this tab or not. */
-async function moveOtherLogins(accountId: string, subscription: PushSubscription): Promise<void> {
-  const others = Object.entries(await readRelayRegistrations()).filter(([id]) => id !== accountId);
+async function moveOtherLogins(loginKey: string, subscription: PushSubscription): Promise<void> {
+  const others = Object.entries(await readRelayRegistrations()).filter(([id]) => id !== loginKey);
   for (const [, entry] of others) {
     await registerWithRelay({
       relayBaseUrl: entry.relay,
@@ -677,9 +1305,30 @@ function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
 // every tab and every login, for good. Verification alone can take 80 s.
 const PUSH_SETUP_LIMIT_MS = 120_000;
 
-export async function enableWebPush(
+interface InternalEnableWebPushResult extends EnableWebPushResult {
+  legacyCleanupIncomplete?: boolean;
+  abortedBySignOut?: boolean;
+}
+
+interface SignOutFence {
+  globalGen: number;
+  loginGen: number;
+  hadRegistryEntry: boolean;
+  hadStoreEntry: boolean;
+}
+
+function captureSignOutFence(loginKey: string): SignOutFence {
+  return {
+    globalGen: globalSignOutGen,
+    loginGen: loginSignOutGen.get(loginKey) ?? 0,
+    hadRegistryEntry: registryHasLogin(loginKey),
+    hadStoreEntry: useAccountStore.getState?.()?.accounts.some((a) => a.id === loginKey) ?? false,
+  };
+}
+
+async function enableWebPushInternal(
   params: EnableWebPushParams,
-): Promise<EnableWebPushResult> {
+): Promise<InternalEnableWebPushResult> {
   if (!isWebPushSupported()) {
     throw new WebPushUnsupportedError(
       'This browser does not support Web Push. On iOS the site needs to be installed to the home screen.',
@@ -689,21 +1338,113 @@ export async function enableWebPush(
   const relayBaseUrl = relayBase(params.relayBaseUrl);
   if (!relayBaseUrl) throw new Error('relayBaseUrl is required');
 
+  const loginKey = pushLoginKey(params.client, params.loginId);
+  const fence = captureSignOutFence(loginKey);
+
   // Outside the lock: the browser's question must come with the user's click.
   await ensurePermission();
-  return oneTabAtATime(() => enableWebPushForThisTab(params, relayBaseUrl));
+  return oneTabAtATime(() => enableWebPushForThisTab(params, relayBaseUrl, fence));
+}
+
+export async function enableWebPush(
+  params: EnableWebPushParams,
+): Promise<EnableWebPushResult> {
+  const { subscriptionId } = await enableWebPushInternal(params);
+  return { subscriptionId };
 }
 
 async function enableWebPushForThisTab(
   params: EnableWebPushParams,
   relayBaseUrl: string,
-): Promise<EnableWebPushResult> {
-  if (params.onlyIfStillOn && !localStorage.getItem(subscriptionIdKey(params.client.getAccountId()))) {
-    return { subscriptionId: '' };
+  fence: SignOutFence,
+): Promise<InternalEnableWebPushResult> {
+  const jmapAccountId = params.client.getAccountId();
+  const loginKey = pushLoginKey(params.client, params.loginId);
+  const hadV2AtStart = localStorage.getItem(subscriptionIdKey(loginKey)) !== null;
+  const legacyTag = await legacyTagFor(jmapAccountId);
+  const unmovedLegacy = legacyTag !== null && !readLegacyMoved(jmapAccountId, legacyTag).has(loginKey);
+  const v1DeviceId = legacyTag !== null ? localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId) : null;
+  const v1SubId = unmovedLegacy ? localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + jmapAccountId) : null;
+  const hasV2 = hadV2AtStart;
+
+  let writtenDeviceClientId: string | null = null;
+  let finishingLegacyOurselves = false;
+  const abortedBySignOut = (): boolean => {
+    if (globalSignOutGen !== fence.globalGen) return true;
+    if ((loginSignOutGen.get(loginKey) ?? 0) !== fence.loginGen) return true;
+    if (fence.hadRegistryEntry && !registryHasLogin(loginKey)) return true;
+    if (fence.hadStoreEntry && !useAccountStore.getState?.()?.accounts.some((a) => a.id === loginKey)) return true;
+    if (params.onlyIfStillOn && hadV2AtStart && localStorage.getItem(subscriptionIdKey(loginKey)) === null) return true;
+    if (!finishingLegacyOurselves && params.onlyIfStillOn && !hadV2AtStart && unmovedLegacy && !hasUnmovedLegacySync(jmapAccountId, loginKey)) return true;
+    if (writtenDeviceClientId !== null && localStorage.getItem(deviceClientIdKey(loginKey)) !== writtenDeviceClientId) return true;
+    return false;
+  };
+  const rollbackAborted = async (opts: { serverSubId?: string; deviceId?: string } = {}): Promise<InternalEnableWebPushResult> => {
+    const currentDev = localStorage.getItem(deviceClientIdKey(loginKey));
+    const replacedByNewLogin = currentDev !== null && writtenDeviceClientId !== null && currentDev !== writtenDeviceClientId;
+    if (!replacedByNewLogin) {
+      clearLoginLocalKeys(loginKey);
+      await forgetRelayRegistration(loginKey);
+    }
+    if (opts.serverSubId) {
+      await params.client.destroyPushSubscription(opts.serverSubId).catch(() => undefined);
+    }
+    if (opts.deviceId && !(await deviceInUseAtRelay(relayBaseUrl, opts.deviceId))) {
+      queuePendingRelayDelete(relayBaseUrl, opts.deviceId);
+      if (await dropRelayRecord(relayBaseUrl, opts.deviceId)) {
+        unqueuePendingRelayDelete(relayBaseUrl, opts.deviceId);
+      }
+    }
+    return { subscriptionId: '', abortedBySignOut: true };
+  };
+
+  if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
+
+  let preListedSubs: Awaited<ReturnType<IJMAPClient['listPushSubscriptions']>> | null = null;
+  if (params.onlyIfStillOn && !hasV2) {
+    if (!unmovedLegacy) return { subscriptionId: '' };
+    // Before creating anything for a login with no v2 registration yet, verify
+    // it actually had notifications on under v1 rather than stealing another
+    // server's v1 keys while this login had notifications off.
+    preListedSubs = await params.client.listPushSubscriptions();
+    if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
+    const serverHoldsLegacy = !!v1DeviceId && preListedSubs.some((s) => s.deviceClientId === v1DeviceId);
+    if (!serverHoldsLegacy) {
+      let hadLegacyPush = false;
+      if (v1SubId !== null) {
+        const certain = legacyOwnershipState(jmapAccountId) === 'certain';
+        const v1RelayEntry = (await readRelayRegistrations())[jmapAccountId];
+        if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
+        const cachedLabel = v1RelayEntry?.accountLabel?.toLowerCase() ?? '';
+        const thisName = (params.accountLabel || safeUsername(params.client) || '').toLowerCase();
+        if (cachedLabel) {
+          if (thisName && cachedLabel === thisName) {
+            const accounts = useAccountStore.getState?.()?.accounts ?? [];
+            const sharedLabel = accounts.filter((a) => a.username.toLowerCase() === cachedLabel).length > 1;
+            hadLegacyPush = certain || !sharedLabel;
+          }
+        } else {
+          hadLegacyPush = certain;
+        }
+      }
+      if (!hadLegacyPush) {
+        if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
+        const knownAccounts = new Map([[loginKey, jmapAccountId]]);
+        recordLegacyMoved(jmapAccountId, legacyTag!, loginKey);
+        const outcome = await retireLegacyIfDone(jmapAccountId, { knownAccounts });
+        let legacyCleanupIncomplete = outcome === 'failed';
+        if (hasLegacyPushRegistrations() && !abortedBySignOut()) {
+          const extra = await retireAllDoneLegacy({ knownAccounts, skipAccountId: jmapAccountId });
+          if (extra.failedAny) legacyCleanupIncomplete = true;
+        }
+        return { subscriptionId: '', legacyCleanupIncomplete };
+      }
+    }
   }
   const registration = await ensureServiceWorker();
 
   const vapidPublicKey = await fetchVapidPublicKey(relayBaseUrl);
+  if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
 
   // Reuse an existing browser PushSubscription when possible - resubscribing
   // with the same VAPID key produces the same endpoint, but the call still
@@ -722,6 +1463,7 @@ async function enableWebPushForThisTab(
   // subscribe() and let its own error surface if the push service is really
   // unreachable.
   let pushSubscription = await registration.pushManager.getSubscription().catch(() => null);
+  if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
   if (
     pushSubscription
     && !sameKey(pushSubscription.options?.applicationServerKey, applicationServerKey)
@@ -731,23 +1473,27 @@ async function enableWebPushForThisTab(
     await pushSubscription.unsubscribe().catch(() => undefined);
     pushSubscription = null;
   }
-  const accountId = params.client.getAccountId();
-  const deviceClientId = getOrCreateDeviceClientId(accountId);
+  if (abortedBySignOut()) return { subscriptionId: '', abortedBySignOut: true };
+  const deviceClientId = getOrCreateDeviceClientId(loginKey, v1DeviceId);
+  writtenDeviceClientId = deviceClientId;
   let endpointGivenUp = false;
-  if (pushSubscription && await relayDroppedOurEndpoint(accountId, relayBaseUrl, deviceClientId, pushSubscription.endpoint)) {
+  if (pushSubscription && await relayDroppedOurEndpoint(loginKey, relayBaseUrl, deviceClientId, pushSubscription.endpoint)) {
+    if (abortedBySignOut()) return rollbackAborted();
     await pushSubscription.unsubscribe().catch(() => undefined);
     pushSubscription = null;
     endpointGivenUp = true;
-    // The other accounts' records point at the old endpoint: their turn comes too.
+    // The other logins' records point at the old endpoint: their turn comes too.
     lastResync.clear();
   }
   if (!pushSubscription) {
+    if (abortedBySignOut()) return rollbackAborted();
     pushSubscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey,
     });
-    if (endpointGivenUp) await moveOtherLogins(accountId, pushSubscription);
+    if (endpointGivenUp) await moveOtherLogins(loginKey, pushSubscription);
   }
+  if (abortedBySignOut()) return rollbackAborted();
 
   await registerWithRelay({
     relayBaseUrl,
@@ -761,12 +1507,14 @@ async function enableWebPushForThisTab(
     },
     accountLabel: params.accountLabel,
   });
-  localStorage.setItem(endpointKey(accountId), pushSubscription.endpoint);
-  await keepRelayRegistration(accountId, {
+  if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
+  localStorage.setItem(endpointKey(loginKey), pushSubscription.endpoint);
+  await keepRelayRegistration(loginKey, {
     relay: relayBaseUrl,
     subscriptionId: deviceClientId,
     ...(params.accountLabel ? { accountLabel: params.accountLabel } : {}),
   }, vapidPublicKey);
+  if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
 
   // Reuse the JMAP-side PushSubscription if the server still has it, just
   // refreshing the expiry so it doesn't time out between sessions. With
@@ -780,29 +1528,56 @@ async function enableWebPushForThisTab(
   // A failed listing ends the run here: taken for "the server has no
   // subscription", it would drop the key of a working registration and push
   // would read as off from then on.
-  const existingSubs = await params.client.listPushSubscriptions();
-  localStorage.removeItem(STALE_EMAIL_PUSH_REFUSED_PREFIX + accountId);
-  const emailPush = serverSupportsEmailPush(params.client)
-    ? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
-    : null;
-  const subIdKey = subscriptionIdKey(accountId);
+  const existingSubs = preListedSubs ?? await params.client.listPushSubscriptions();
+  if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
+  localStorage.removeItem(STALE_EMAIL_PUSH_REFUSED_PREFIX + jmapAccountId);
+  const subIdKey = subscriptionIdKey(loginKey);
   const storedServerId = localStorage.getItem(subIdKey);
+  // By device too: Stalwart gives the id of an expired subscription to the next
+  // one, which may be another device's.
+  const match = storedServerId
+    ? existingSubs.find((s) => s.id === storedServerId && s.deviceClientId === deviceClientId)
+    : undefined;
+  const legacyMatch = !match && unmovedLegacy && v1DeviceId
+    ? existingSubs.find((s) => s.deviceClientId === v1DeviceId)
+    : undefined;
+  const keptEmailPush = params.keepServerFilter ? (match?.emailPush ?? legacyMatch?.emailPush ?? null) : null;
+  const emailPush = serverSupportsEmailPush(params.client)
+    ? keptEmailPush ?? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
+    : null;
+  if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
   let replacedServerId: string | null = null;
   if (storedServerId) {
-    // By device too: Stalwart gives the id of an expired subscription to the next
-    // one, which may be another device's.
-    const match = existingSubs.find((s) => s.id === storedServerId && s.deviceClientId === deviceClientId);
     if (match) {
       // Made with EmailDelivery before the empty list was tried in this browser.
       const emptyTypesUntried = emailPush !== null
         && sameTypes(match.types, PUSH_TYPES)
-        && !localStorage.getItem(emptyTypesTriedKey(accountId));
+        && !localStorage.getItem(emptyTypesTriedKey(loginKey));
       if (!params.forceRecreate && !emptyTypesUntried) {
         const refreshed = await refreshSubscriptionExpires(params.client, match, emailPush);
+        if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
         if (refreshed) {
           // Unless it moved, which goes the other way, this is where it lives.
-          if (!localStorage.getItem(relayBaseKey(accountId))) localStorage.setItem(relayBaseKey(accountId), relayBaseUrl);
-          return { subscriptionId: storedServerId };
+          if (!localStorage.getItem(relayBaseKey(loginKey))) localStorage.setItem(relayBaseKey(loginKey), relayBaseUrl);
+          let legacyCleanupIncomplete = false;
+          const hasLegacySubHere = !!v1DeviceId && v1DeviceId !== deviceClientId
+            && existingSubs.some((s) => s.id !== storedServerId && s.deviceClientId === v1DeviceId);
+          if (unmovedLegacy || hasLegacySubHere) {
+            finishingLegacyOurselves = true;
+            const moveOk = await finishLegacyMoveForLogin(
+              params.client, loginKey, jmapAccountId, deviceClientId, storedServerId, existingSubs, abortedBySignOut,
+            );
+            if (!moveOk) legacyCleanupIncomplete = true;
+          }
+          if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
+          if (hasLegacyPushRegistrations()) {
+            const extra = await retireAllDoneLegacy({
+              knownAccounts: new Map([[loginKey, jmapAccountId]]),
+              skipAccountId: (unmovedLegacy || hasLegacySubHere) ? jmapAccountId : undefined,
+            });
+            if (extra.failedAny) legacyCleanupIncomplete = true;
+          }
+          return { subscriptionId: storedServerId, legacyCleanupIncomplete };
         }
       }
       // The server refused the refresh, the caller asked for a fresh record,
@@ -812,7 +1587,7 @@ async function enableWebPushForThisTab(
     }
     // When the server no longer has it (expired, or revoked elsewhere), the
     // stored id stays until the replacement is verified below: it is
-    // what tells resyncWebPush this account opted in, so dropping it here
+    // what tells resyncWebPush this login opted in, so dropping it here
     // would end recovery for good after one interrupted attempt.
   }
 
@@ -823,13 +1598,17 @@ async function enableWebPushForThisTab(
   // deviceClientId, so we decide what's safe to remove like this:
   //   - same deviceClientId as ours: a previous attempt from THIS browser,
   //     always safe to reap.
+  //   - legacy v1DeviceId we are moving off: kept untouched until our new
+  //     subscription is verified below, so a failed setup never drops it.
   //   - a different deviceClientId: could be another live device or the mobile
   //     app on this account. Ask the relay whether it's still alive and only
   //     reap the ones it confirms are dead. Anything live - or anything the
   //     relay can't vouch for (a different relay, a non-Bulwark client, a
   //     network blip) - is left untouched.
   for (const s of existingSubs) {
+    if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
     if (s.id === replacedServerId) continue;
+    if (v1DeviceId && s.deviceClientId === v1DeviceId) continue;
     if (s.deviceClientId === deviceClientId) {
       await params.client.destroyPushSubscription(s.id).catch(() => undefined);
       continue;
@@ -838,12 +1617,13 @@ async function enableWebPushForThisTab(
       await params.client.destroyPushSubscription(s.id).catch(() => undefined);
     }
   }
+  if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
+  if (emailPush !== null) localStorage.setItem(emptyTypesTriedKey(loginKey), '1');
 
   // Empty only when the filter covers every account the subscription fans out
   // to: one left out of the map gets its mail as an EmailDelivery state change.
   const typesFor = (filter: Record<string, EmailPushConfig> | null): string[] =>
     emailPush !== null && filter === emailPush ? [] : [...PUSH_TYPES];
-  if (emailPush !== null) localStorage.setItem(emptyTypesTriedKey(accountId), '1');
   const create = () => writeWithEmailPush(params.client, emailPush, (filter) =>
     params.client.createPushSubscription({
       deviceClientId,
@@ -862,43 +1642,76 @@ async function enableWebPushForThisTab(
     // its replacement. The user asked for a new record: free the old one's
     // place and try once more. Should that fail too, push is off and the
     // error says why.
+    if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
     if (!params.forceRecreate || !replacedServerId || jmapErrorType(err) !== 'overQuota') throw err;
     await params.client.destroyPushSubscription(replacedServerId);
+    if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
     localStorage.removeItem(subIdKey);
     replacedServerId = null;
-    created = await create();
+    try {
+      created = await create();
+    } catch (retryErr) {
+      if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
+      throw retryErr;
+    }
   }
   const serverAssignedId = created.result;
+  if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
 
   try {
     const verificationCode = await pollVerificationCode(relayBaseUrl, deviceClientId, () =>
       params.client.updatePushSubscription(serverAssignedId, { expires: expiresFromNow(SUBSCRIPTION_EXPIRES_DAYS) }),
     );
+    if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
     await params.client.verifyPushSubscription(serverAssignedId, verificationCode);
   } catch (err) {
     // Unverified, it never delivers anything, takes up one of the account's
     // places and stands in the way of the next verification.
     await params.client.destroyPushSubscription(serverAssignedId).catch(() => undefined);
+    if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
     throw err;
   }
-  const previousRelay = localStorage.getItem(relayBaseKey(accountId));
+  if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
+  const previousRelay = localStorage.getItem(relayBaseKey(loginKey));
   localStorage.setItem(subIdKey, serverAssignedId);
   // Storage events only reach other windows. Settings may be a tab in this one.
   window.dispatchEvent(new Event(PUSH_REGISTRATION_CHANGE));
-  localStorage.setItem(relayBaseKey(accountId), relayBaseUrl);
+  localStorage.setItem(relayBaseKey(loginKey), relayBaseUrl);
   if (replacedServerId) {
     await params.client.destroyPushSubscription(replacedServerId).catch(() => undefined);
   }
   // Moved: the old relay would otherwise keep this browser's endpoint for 90 days.
   if (previousRelay && previousRelay !== relayBaseUrl) {
-    await dropRelayRecord(previousRelay, deviceClientId);
+    if (!(await dropRelayRecord(previousRelay, deviceClientId))) {
+      queuePendingRelayDelete(previousRelay, deviceClientId);
+    }
+  }
+  if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
+  let legacyCleanupIncomplete = false;
+  const hasLegacySubHere = !!v1DeviceId && v1DeviceId !== deviceClientId
+    && existingSubs.some((s) => s.id !== serverAssignedId && s.deviceClientId === v1DeviceId);
+  if (unmovedLegacy || hasLegacySubHere) {
+    finishingLegacyOurselves = true;
+    const moveOk = await finishLegacyMoveForLogin(
+      params.client, loginKey, jmapAccountId, deviceClientId, serverAssignedId, existingSubs, abortedBySignOut,
+    );
+    if (!moveOk) legacyCleanupIncomplete = true;
+  }
+  if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
+  if (hasLegacyPushRegistrations()) {
+    const extra = await retireAllDoneLegacy({
+      knownAccounts: new Map([[loginKey, jmapAccountId]]),
+      skipAccountId: (unmovedLegacy || hasLegacySubHere) ? jmapAccountId : undefined,
+    });
+    if (extra.failedAny) legacyCleanupIncomplete = true;
   }
 
-  return { subscriptionId: serverAssignedId };
+  return { subscriptionId: serverAssignedId, legacyCleanupIncomplete };
 }
 
 export interface DisableWebPushParams {
   client: IJMAPClient;
+  loginId?: string;
   relayBaseUrl?: string;
 }
 
@@ -917,25 +1730,35 @@ async function dropRelayRecord(relayBaseUrl: string, deviceClientId: string): Pr
 }
 
 // Teardown: clear the JMAP subscription, the relay mapping, and (only when no
-// other accounts still need it) the browser-wide PushSubscription. A failed step
+// other logins still need it) the browser-wide PushSubscription. A failed step
 // doesn't stop the others, and the browser always ends up "disabled" locally, so
 // a later page load won't bring push back. But a server or relay that couldn't be
 // told keeps pinging this browser for days, so the caller hears about it at the end.
 export function disableWebPush(params: DisableWebPushParams): Promise<void> {
   // Read now: a client signing out loses it while this waits its turn.
-  const accountId = params.client.getAccountId();
-  return oneTabAtATime(() => disableWebPushForThisTab(params, accountId));
+  const jmapAccountId = params.client.getAccountId();
+  const loginKey = pushLoginKey(params.client, params.loginId);
+  return oneTabAtATime(() => disableWebPushForThisTab(params, loginKey, jmapAccountId));
 }
 
-async function disableWebPushForThisTab(params: DisableWebPushParams, accountId: string): Promise<void> {
+async function disableWebPushForThisTab(
+  params: DisableWebPushParams,
+  loginKey: string,
+  jmapAccountId: string,
+  opts: { forgetLogin?: boolean } = {},
+): Promise<void> {
   const relayBaseUrl = relayBase(params.relayBaseUrl);
 
-  const subIdKey = subscriptionIdKey(accountId);
-  const devIdKey = deviceClientIdKey(accountId);
+  const subIdKey = subscriptionIdKey(loginKey);
+  const devIdKey = deviceClientIdKey(loginKey);
 
   const storedServerId = localStorage.getItem(subIdKey);
   const deviceClientId = localStorage.getItem(devIdKey);
-  const registeredWith = localStorage.getItem(relayBaseKey(accountId));
+  const registeredWith = localStorage.getItem(relayBaseKey(loginKey));
+  const legacyTag = await legacyTagFor(jmapAccountId);
+  const unmovedLegacy = legacyTag !== null && !readLegacyMoved(jmapAccountId, legacyTag).has(loginKey);
+  const v1DeviceId = legacyTag !== null ? localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId) : null;
+  const v1SubId = unmovedLegacy ? localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + jmapAccountId) : null;
 
   // Destroy every subscription the server holds for this device, not just the
   // id we happen to have recorded. A destroy that lost its round-trip, a failed
@@ -944,15 +1767,19 @@ async function disableWebPushForThisTab(params: DisableWebPushParams, accountId:
   // until it expires, so "disable" has to mean gone (#841).
   const failed: string[] = [];
   const idsToDestroy = new Set<string>();
+  const deviceIdsToMatch = new Set<string>();
+  if (deviceClientId) deviceIdsToMatch.add(deviceClientId);
+  if (v1DeviceId) deviceIdsToMatch.add(v1DeviceId);
   // The stored id alone can have gone to another device since (Stalwart reuses them).
   if (storedServerId && !deviceClientId) idsToDestroy.add(storedServerId);
-  if (deviceClientId) {
+  if (v1SubId && !v1DeviceId && legacyOwnershipState(jmapAccountId) === 'certain') idsToDestroy.add(v1SubId);
+  if (deviceIdsToMatch.size > 0) {
     const existingSubs = await params.client.listPushSubscriptions().catch(() => {
       failed.push('listing the subscriptions');
       return [];
     });
     for (const s of existingSubs) {
-      if (s.deviceClientId === deviceClientId) idsToDestroy.add(s.id);
+      if (deviceIdsToMatch.has(s.deviceClientId)) idsToDestroy.add(s.id);
     }
   }
   for (const id of idsToDestroy) {
@@ -960,24 +1787,52 @@ async function disableWebPushForThisTab(params: DisableWebPushParams, accountId:
       failed.push('destroying a subscription');
     });
   }
-  localStorage.removeItem(subIdKey);
-  localStorage.removeItem(relayBaseKey(accountId));
-  localStorage.removeItem(endpointKey(accountId));
-  await forgetRelayRegistration(accountId);
+  if (opts.forgetLogin) {
+    clearLoginLocalKeys(loginKey);
+    lastResync.delete(loginKey);
+  } else {
+    localStorage.removeItem(subIdKey);
+    localStorage.removeItem(relayBaseKey(loginKey));
+    localStorage.removeItem(endpointKey(loginKey));
+  }
+  await forgetRelayRegistration(loginKey);
 
   if (deviceClientId) {
     // The relay this device registered with can differ from the current choice.
     for (const relay of new Set([registeredWith ?? relayBaseUrl, relayBaseUrl])) {
-      if (!(await dropRelayRecord(relay, deviceClientId))) failed.push('dropping the relay record');
+      if (!(await dropRelayRecord(relay, deviceClientId))) {
+        queuePendingRelayDelete(relay, deviceClientId);
+        failed.push('dropping the relay record');
+      }
     }
   }
-  // Keep the deviceClientId around so a later re-enable for this account
-  // reuses the same relay subscriptionId rather than scattering orphans.
+  // When signing out, also retire any legacy v1 entry that no other login needs.
+  // When staying signed in and turning push off, record this login as done with
+  // v1 so its next renewal does not re-enable push from v1.
+  const knownAccounts = new Map([[loginKey, jmapAccountId]]);
+  if (legacyTag !== null) {
+    recordLegacyMoved(jmapAccountId, legacyTag, loginKey);
+    const outcome = await retireLegacyIfDone(jmapAccountId, {
+      leavingLoginKey: opts.forgetLogin ? loginKey : undefined,
+      knownAccounts,
+      forceLocalCleanup: true,
+    });
+    if (outcome === 'failed') failed.push('dropping the relay record');
+  }
+  if (opts.forgetLogin && hasLegacyPushRegistrations()) {
+    const extra = await retireAllDoneLegacy({
+      leavingLoginKey: loginKey,
+      knownAccounts,
+      forceLocalCleanup: true,
+      skipAccountId: legacyTag !== null ? jmapAccountId : undefined,
+    });
+    if (extra.failedAny) failed.push('dropping the relay record');
+  }
 
-  // The browser-wide PushSubscription is shared by every account on this
-  // origin, so only tear it down if no other account is still using it.
+  // The browser-wide PushSubscription is shared by every login on this
+  // origin, so only tear it down if no other login is still using it.
   if (
-    !anyOtherAccountHasSubscription(accountId)
+    !anyOtherAccountHasSubscription(loginKey)
     && typeof navigator !== 'undefined'
     && 'serviceWorker' in navigator
   ) {
@@ -993,43 +1848,216 @@ async function disableWebPushForThisTab(params: DisableWebPushParams, accountId:
 }
 
 /**
- * A login is signing out or being removed: nothing for it should wake this
- * browser any more, and it won't be there to refresh anything. Takes no relay
- * from the settings: what counts is the one it registered with.
+ * A login is signing out or being removed: read what is needed, clear its
+ * local keys and cached registration before waiting on any lock or network
+ * call, and then tear down the server subscription and relay record.
  */
-export async function endWebPushForSignOut(client: IJMAPClient): Promise<void> {
-  let accountId: string;
+export async function endWebPushForSignOut(client: IJMAPClient, loginId?: string): Promise<void> {
+  let jmapAccountId: string;
   try {
-    accountId = client.getAccountId();
+    jmapAccountId = client.getAccountId();
   } catch {
+    if (loginId) await dropWebPushRegistrationForLogin(loginId);
     return;
   }
-  if (!accountId || typeof localStorage === 'undefined' || !localStorage.getItem(subscriptionIdKey(accountId))) return;
-  const relayBaseUrl = localStorage.getItem(relayBaseKey(accountId)) ?? undefined;
-  await disableWebPush({ client, relayBaseUrl }).catch(() => undefined);
+  const loginKey = pushLoginKey(client, loginId);
+  if (!loginKey || typeof localStorage === 'undefined') return;
+
+  // 1. Read local state and clear this login's keys synchronously before any
+  //    await, lock, or network call so an early navigation leaves no address.
+  bumpLoginSignOut(loginKey);
+  const storedServerId = localStorage.getItem(subscriptionIdKey(loginKey));
+  const deviceClientId = localStorage.getItem(deviceClientIdKey(loginKey));
+  const registeredWith = localStorage.getItem(relayBaseKey(loginKey));
+  const v1BaseTag = legacyTagOf(jmapAccountId);
+  const v1DeviceId = v1BaseTag !== null ? localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId) : null;
+  const v1SubId = v1BaseTag !== null ? localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + jmapAccountId) : null;
+  const v1Certain = legacyOwnershipState(jmapAccountId) === 'certain';
+  const hasOwn = storedServerId !== null;
+  const hadUnmovedV1Sync = v1BaseTag !== null && hasUnmovedLegacySync(jmapAccountId, loginKey);
+
+  clearLoginLocalKeys(loginKey);
+  lastResync.delete(loginKey);
+
+  const pendingRelayPairs: Array<{ relay: string; deviceId: string }> = [];
+  const ownRelay = registeredWith ?? (deviceClientId ? relayBase(undefined) : '');
+  if (deviceClientId && ownRelay) {
+    queuePendingRelayDelete(ownRelay, deviceClientId);
+    pendingRelayPairs.push({ relay: ownRelay, deviceId: deviceClientId });
+  }
+
+  // 2. Clear the cached registration and retire any completed legacy entries
+  //    locally before any network call.
+  const v1RelayEntry = v1BaseTag !== null ? (await readRelayRegistrations())[jmapAccountId] : undefined;
+  const legacyTag = v1BaseTag !== null
+    ? `${v1BaseTag}\0${v1RelayEntry && v1RelayEntry.perLogin !== true && typeof v1RelayEntry.accountLabel === 'string' ? v1RelayEntry.accountLabel.toLowerCase() : ''}`
+    : null;
+  const hasLegacy = legacyTag !== null && !readLegacyMoved(jmapAccountId, legacyTag).has(loginKey);
+  await forgetRelayRegistration(loginKey);
+
+  const knownAccounts = new Map([[loginKey, jmapAccountId]]);
+  let retiredLegacy = false;
+  if (legacyTag !== null) {
+    recordLegacyMoved(jmapAccountId, legacyTag, loginKey);
+    const v1Res = await retireLegacyLocal(jmapAccountId, { leavingLoginKey: loginKey, knownAccounts });
+    if (v1Res.retired) retiredLegacy = true;
+    if (v1Res.relay && v1Res.deviceId) {
+      pendingRelayPairs.push({ relay: v1Res.relay, deviceId: v1Res.deviceId });
+    }
+  }
+  if (hasLegacyPushRegistrations()) {
+    const extra = await retireAllDoneLegacyLocal({
+      leavingLoginKey: loginKey,
+      knownAccounts,
+      skipAccountId: legacyTag !== null ? jmapAccountId : undefined,
+    });
+    if (extra.retiredAny) retiredLegacy = true;
+    pendingRelayPairs.push(...extra.relayPairs);
+  }
+
+  // 3. Unsubscribe the browser subscription if no login still needs it, then
+  //    do the best-effort network teardown.
+  if (
+    (hasOwn || hasLegacy || hadUnmovedV1Sync || retiredLegacy)
+    && !anyOtherAccountHasSubscription(loginKey)
+    && typeof navigator !== 'undefined'
+    && 'serviceWorker' in navigator
+  ) {
+    const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE);
+    const sub = await registration?.pushManager.getSubscription().catch(() => null);
+    if (sub) await sub.unsubscribe().catch(() => undefined);
+  }
+
+  if (hasOwn || hasLegacy || deviceClientId) {
+    const idsToDestroy = new Set<string>();
+    const deviceIdsToMatch = new Set<string>();
+    if (deviceClientId) deviceIdsToMatch.add(deviceClientId);
+    if (v1DeviceId) deviceIdsToMatch.add(v1DeviceId);
+    if (storedServerId && !deviceClientId) idsToDestroy.add(storedServerId);
+    if (v1SubId && !v1DeviceId && v1Certain) idsToDestroy.add(v1SubId);
+    if (deviceIdsToMatch.size > 0) {
+      const existingSubs = await client.listPushSubscriptions().catch(() => []);
+      for (const s of existingSubs) {
+        if (deviceIdsToMatch.has(s.deviceClientId)) idsToDestroy.add(s.id);
+      }
+    }
+    for (const id of idsToDestroy) {
+      await client.destroyPushSubscription(id).catch(() => undefined);
+    }
+  }
+
+  for (const { relay, deviceId } of pendingRelayPairs) {
+    if (await dropRelayRecord(relay, deviceId)) {
+      unqueuePendingRelayDelete(relay, deviceId);
+    }
+  }
 }
 
 /**
- * Nobody stays signed in here. A login without a connection can't reach its mail
- * server, but the relay needs no login: without the record its pings go nowhere.
- * Whatever is left of the keys goes, so nothing keeps the browser subscription.
+ * A login without a live client is leaving (removed offline, wiped, or
+ * forgotten): clear its local keys and cached registration first, then drop
+ * its relay record without touching any other login's registration.
+ */
+export async function dropWebPushRegistrationForLogin(
+  loginId: string,
+  opts: { lockTimeoutMs?: number; skipBrowserUnsubscribe?: boolean } = {},
+): Promise<void> {
+  if (!loginId || typeof localStorage === 'undefined') return;
+  bumpLoginSignOut(loginId);
+  const hadOwnSub = localStorage.getItem(subscriptionIdKey(loginId)) !== null;
+  const relay = localStorage.getItem(relayBaseKey(loginId));
+  const dev = localStorage.getItem(deviceClientIdKey(loginId));
+  clearLoginLocalKeys(loginId);
+  lastResync.delete(loginId);
+
+  const pendingRelayPairs: Array<{ relay: string; deviceId: string }> = [];
+  if (relay && dev) {
+    queuePendingRelayDelete(relay, dev);
+    pendingRelayPairs.push({ relay, deviceId: dev });
+  }
+
+  await forgetRelayRegistration(loginId);
+  // Mark this leaving login as done with any remaining legacy v1 entries so
+  // signing back in later never revives a pre-sign-out v1 registration.
+  for (const key of matchingKeys((k) => k.startsWith(LEGACY_SUBSCRIPTION_ID_PREFIX) || k.startsWith(LEGACY_DEVICE_CLIENT_ID_PREFIX))) {
+    const acct = key.startsWith(LEGACY_SUBSCRIPTION_ID_PREFIX)
+      ? key.slice(LEGACY_SUBSCRIPTION_ID_PREFIX.length)
+      : key.slice(LEGACY_DEVICE_CLIENT_ID_PREFIX.length);
+    const tag = await legacyTagFor(acct);
+    if (tag !== null) recordLegacyMoved(acct, tag, loginId);
+  }
+  const extra = await retireAllDoneLegacyLocal({ leavingLoginKey: loginId });
+  pendingRelayPairs.push(...extra.relayPairs);
+
+  if (
+    !opts.skipBrowserUnsubscribe
+    && (hadOwnSub || extra.retiredAny)
+    && !anyOtherAccountHasSubscription(loginId)
+    && typeof navigator !== 'undefined'
+    && 'serviceWorker' in navigator
+  ) {
+    const registration = await appServiceWorker();
+    const browserSub = await registration?.pushManager.getSubscription().catch(() => null);
+    await browserSub?.unsubscribe().catch(() => undefined);
+  }
+
+  for (const { relay: r, deviceId: d } of pendingRelayPairs) {
+    if (await dropRelayRecord(r, d)) {
+      unqueuePendingRelayDelete(r, d);
+    }
+  }
+}
+
+/**
+ * Nobody stays signed in here. Read all device/relay pairs, clear local keys
+ * and cached registrations first so nothing with an address stays behind if
+ * the network stalls, then unsubscribe the browser and drop the relay records.
  */
 export async function dropAllWebPushRegistrations(): Promise<void> {
   if (typeof localStorage === 'undefined') return;
-  const accounts = matchingKeys((key) => key.startsWith(SUBSCRIPTION_ID_PREFIX)).map((key) => key.slice(SUBSCRIPTION_ID_PREFIX.length));
-  if (accounts.length === 0) return;
-  for (const accountId of accounts) {
-    const relay = localStorage.getItem(relayBaseKey(accountId));
-    const device = localStorage.getItem(deviceClientIdKey(accountId));
-    if (relay && device) await dropRelayRecord(relay, device);
-    localStorage.removeItem(subscriptionIdKey(accountId));
-    localStorage.removeItem(relayBaseKey(accountId));
-    localStorage.removeItem(endpointKey(accountId));
-    await forgetRelayRegistration(accountId);
+  bumpGlobalSignOut();
+  const pushKeys = matchingKeys((k) => k.startsWith('bulwark.push.'));
+  const pairs = new Map<string, { relay: string; deviceId: string }>();
+  const recordPair = (device: string | null | undefined, relay: string | null | undefined) => {
+    if (device && relay) pairs.set(`${relay}\0${device}`, { relay, deviceId: device });
+  };
+
+  for (const key of pushKeys) {
+    if (key.startsWith(DEVICE_CLIENT_ID_PREFIX)) {
+      const loginKey = key.slice(DEVICE_CLIENT_ID_PREFIX.length);
+      recordPair(localStorage.getItem(key), localStorage.getItem(relayBaseKey(loginKey)));
+    } else if (key.startsWith(LEGACY_DEVICE_CLIENT_ID_PREFIX)) {
+      const accountId = key.slice(LEGACY_DEVICE_CLIENT_ID_PREFIX.length);
+      recordPair(localStorage.getItem(key), localStorage.getItem(LEGACY_RELAY_BASE_PREFIX + accountId));
+    }
   }
-  const registration = await appServiceWorker();
-  const sub = await registration?.pushManager.getSubscription().catch(() => null);
-  await sub?.unsubscribe().catch(() => undefined);
+  let hasAnySub = pushKeys.some((k) => k.startsWith(SUBSCRIPTION_ID_PREFIX) || k.startsWith(LEGACY_SUBSCRIPTION_ID_PREFIX));
+  for (const { relay, deviceId } of pairs.values()) {
+    queuePendingRelayDelete(relay, deviceId);
+  }
+  if (pushKeys.length > 0) removeKeys((key) => key.startsWith('bulwark.push.'));
+  lastResync.clear();
+
+  const relayEntries = await readRelayRegistrations();
+  if (Object.keys(relayEntries).length > 0) {
+    hasAnySub = true;
+    for (const entry of Object.values(relayEntries)) {
+      recordPair(entry.subscriptionId, entry.relay);
+      if (entry.subscriptionId && entry.relay) queuePendingRelayDelete(entry.relay, entry.subscriptionId);
+    }
+  }
+  await clearRelayRegistrations();
+
+  if (hasAnySub) {
+    const registration = await appServiceWorker();
+    const sub = await registration?.pushManager.getSubscription().catch(() => null);
+    await sub?.unsubscribe().catch(() => undefined);
+  }
+  for (const { relay, deviceId } of pairs.values()) {
+    if (await dropRelayRecord(relay, deviceId)) {
+      unqueuePendingRelayDelete(relay, deviceId);
+    }
+  }
 }
 
 export interface PushDevice {
@@ -1055,13 +2083,21 @@ export interface PushDevice {
  */
 export async function listPushDevices(params: {
   client: IJMAPClient;
+  loginId?: string;
   relayBaseUrl?: string;
 }): Promise<PushDevice[]> {
   const relayBaseUrl = relayBase(params.relayBaseUrl);
-  const accountId = params.client.getAccountId();
-  const thisDeviceClientId = typeof localStorage === 'undefined'
-    ? null
-    : localStorage.getItem(deviceClientIdKey(accountId));
+  const jmapAccountId = params.client.getAccountId();
+  const loginKey = pushLoginKey(params.client, params.loginId);
+  const thisDeviceClientIds = new Set<string>();
+  if (typeof localStorage !== 'undefined') {
+    const v2Id = localStorage.getItem(deviceClientIdKey(loginKey));
+    if (v2Id) thisDeviceClientIds.add(v2Id);
+    if (await hasUnmovedLegacyFor(jmapAccountId, loginKey)) {
+      const v1Id = localStorage.getItem(LEGACY_DEVICE_CLIENT_ID_PREFIX + jmapAccountId);
+      if (v1Id) thisDeviceClientIds.add(v1Id);
+    }
+  }
 
   const subs = await params.client.listPushSubscriptions();
   return Promise.all(
@@ -1069,7 +2105,7 @@ export async function listPushDevices(params: {
       id: s.id,
       deviceClientId: s.deviceClientId,
       expires: s.expires ?? null,
-      isThisDevice: thisDeviceClientId !== null && s.deviceClientId === thisDeviceClientId,
+      isThisDevice: thisDeviceClientIds.has(s.deviceClientId),
       relayStatus: await relayStatusFor(relayBaseUrl, s.deviceClientId),
     })),
   );
@@ -1084,30 +2120,46 @@ export async function listPushDevices(params: {
  */
 export async function revokePushDevice(params: {
   client: IJMAPClient;
+  loginId?: string;
   device: Pick<PushDevice, 'id' | 'deviceClientId' | 'isThisDevice'>;
   relayBaseUrl?: string;
 }): Promise<void> {
   const relayBaseUrl = relayBase(params.relayBaseUrl);
 
   if (params.device.isThisDevice) {
-    await disableWebPush({ client: params.client, relayBaseUrl });
+    await disableWebPush({ client: params.client, loginId: params.loginId, relayBaseUrl });
     return;
   }
 
   await params.client.destroyPushSubscription(params.device.id);
-  if (params.device.deviceClientId) await dropRelayRecord(relayBaseUrl, params.device.deviceClientId);
+  if (params.device.deviceClientId) {
+    if (!(await dropRelayRecord(relayBaseUrl, params.device.deviceClientId))) {
+      queuePendingRelayDelete(relayBaseUrl, params.device.deviceClientId);
+    }
+  }
 }
 
-export async function isWebPushEnabled(accountId: string): Promise<boolean> {
+export async function isWebPushEnabled(loginId: string, jmapAccountId?: string | null): Promise<boolean> {
   if (!isWebPushSupported()) return false;
   if (Notification.permission !== 'granted') return false;
   const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE);
   if (!registration) return false;
   const sub = await registration.pushManager.getSubscription().catch(() => null);
-  return sub !== null && localStorage.getItem(subscriptionIdKey(accountId)) !== null;
+  if (sub === null) return false;
+  if (localStorage.getItem(subscriptionIdKey(loginId)) !== null) return true;
+  const acct = jmapAccountId ?? loginId;
+  if (!acct || localStorage.getItem(LEGACY_SUBSCRIPTION_ID_PREFIX + acct) === null) return false;
+  if (!(await hasUnmovedLegacyFor(acct, loginId))) return false;
+  if (legacyOwnershipState(acct) === 'certain') return true;
+  const entry = (await readRelayRegistrations())[acct];
+  const accounts = useAccountStore.getState?.()?.accounts ?? [];
+  const acc = accounts.find((a) => a.id === loginId);
+  const label = entry?.accountLabel?.toLowerCase();
+  if (!label || !acc || label !== acc.username.toLowerCase()) return false;
+  return accounts.filter((a) => a.username.toLowerCase() === label).length <= 1;
 }
 
-// When each account was last re-synced during this page load, and whether
+// When each login was last re-synced during this page load, and whether
 // that attempt worked. Once a day is enough for the drift between sessions
 // (a client update that changed what we subscribe to, a recreated Junk
 // mailbox), but not only once: Stalwart clamps `expires` to 7 days, so a tab
@@ -1121,18 +2173,20 @@ interface ResyncAttempt {
   ok: boolean;
 }
 const lastResync = new Map<string, ResyncAttempt>();
-// Re-syncs still running, per account. One at a time per login: they share
+// Re-syncs still running, per login. One at a time per login: they share
 // the browser's single PushSubscription, and a parallel re-create would race
 // on it.
 const inFlightResync = new Map<string, Promise<boolean>>();
 
 export interface ResyncWebPushParams {
   client: IJMAPClient;
+  loginId?: string;
   relayBaseUrl?: string;
   accountLabel?: string;
-  // Mirrors settings-store's pushNotifyInboxOnly - see EnableWebPushParams.
+  // The login's own - see EnableWebPushParams.
   inboxOnly: boolean;
   mutes?: NotificationMutes;
+  keepServerFilter?: boolean;
   // Skip the once-a-day limit: the filter itself changed (a folder was
   // muted) and has to reach the server now.
   force?: boolean;
@@ -1147,14 +2201,15 @@ export interface ResyncWebPushParams {
  * its key as they were. Returns true when a re-sync actually ran.
  */
 export function resyncWebPush(params: ResyncWebPushParams): Promise<boolean> {
-  let accountId: string;
+  let jmapAccountId: string;
   try {
-    accountId = params.client.getAccountId();
+    jmapAccountId = params.client.getAccountId();
   } catch {
     return Promise.resolve(false);
   }
-  if (!accountId) return Promise.resolve(false);
-  const pending = inFlightResync.get(accountId);
+  if (!jmapAccountId) return Promise.resolve(false);
+  const loginKey = pushLoginKey(params.client, params.loginId);
+  const pending = inFlightResync.get(loginKey);
   if (pending) {
     if (!params.force) return pending;
     // The filter changed while a re-sync runs: send it once that one is done.
@@ -1162,21 +2217,43 @@ export function resyncWebPush(params: ResyncWebPushParams): Promise<boolean> {
   }
   // Registered before the first await, so a waiter that asks in the same
   // tick already sees this run.
-  const run: Promise<boolean> = runResync(accountId, params).finally(() => {
-    if (inFlightResync.get(accountId) === run) inFlightResync.delete(accountId);
+  const run: Promise<boolean> = runResync(loginKey, jmapAccountId, params).finally(() => {
+    if (inFlightResync.get(loginKey) === run) inFlightResync.delete(loginKey);
   });
-  inFlightResync.set(accountId, run);
+  inFlightResync.set(loginKey, run);
   return run;
 }
 
-async function runResync(accountId: string, params: ResyncWebPushParams): Promise<boolean> {
+async function runResync(loginKey: string, jmapAccountId: string, params: ResyncWebPushParams): Promise<boolean> {
+  const startGlobalGen = globalSignOutGen;
+  const startLoginGen = loginSignOutGen.get(loginKey) ?? 0;
+  const signedOutSinceStart = () =>
+    globalSignOutGen !== startGlobalGen || (loginSignOutGen.get(loginKey) ?? 0) !== startLoginGen;
   try {
+    if (!isWebPushSupported() || Notification.permission !== 'granted') return false;
+    if (localStorage.getItem(PENDING_RELAY_DELETES_KEY)) {
+      void flushPendingRelayDeletes().catch(() => undefined);
+    }
+    const hasV2 = localStorage.getItem(subscriptionIdKey(loginKey)) !== null;
+    const unmovedLegacy = await hasUnmovedLegacyFor(jmapAccountId, loginKey);
+    if (signedOutSinceStart()) return false;
+    const anyLegacyLeft = hasLegacyPushRegistrations();
     // The browser may have lost its endpoint while our saved opt-in and
     // server registration survived. Recreate it through the normal enable
-    // flow instead of skipping the account in that state, which is what
+    // flow instead of skipping the login in that state, which is what
     // isWebPushEnabled (it requires a live browser subscription) would do.
-    if (!isWebPushSupported() || Notification.permission !== 'granted'
-      || !localStorage.getItem(subscriptionIdKey(accountId))) return false;
+    if (!hasV2 && !unmovedLegacy) {
+      if (anyLegacyLeft) {
+        const last = lastResync.get(loginKey);
+        if (params.force || !last || last.ok || Date.now() - last.at >= RESYNC_RETRY_MS) {
+          const { failedAny } = await oneTabAtATime(() => retireAllDoneLegacy({ knownAccounts: new Map([[loginKey, jmapAccountId]]) }));
+          if (signedOutSinceStart()) return false;
+          if (failedAny) lastResync.set(loginKey, { at: Date.now(), ok: false });
+          else if (last && !last.ok) lastResync.set(loginKey, { at: Date.now(), ok: true });
+        }
+      }
+      return false;
+    }
     // Registered with the built-in relay before third-party traffic was
     // turned off, and no relay of the organisation's own to move to: drop the
     // server's PushSubscription so the mail server stops pinging that relay
@@ -1187,7 +2264,7 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
       // until a full server or cached policy confirms none is configured (#2128).
       const { partial, source } = usePolicyStore.getState();
       if (partial || source === 'fallback') return false;
-      await disableWebPush({ client: params.client });
+      await disableWebPush({ client: params.client, loginId: loginKey });
       return false;
     }
     // The registration points at another relay than the one to use now (the
@@ -1196,33 +2273,54 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
     // registration from before the relay was remembered counts as the
     // built-in one in that mode.
     const current = relayBase(params.relayBaseUrl);
-    const registeredWith = localStorage.getItem(relayBaseKey(accountId));
-    const moved = !!current && (
+    const registeredWith = localStorage.getItem(relayBaseKey(loginKey));
+    const moved = hasV2 && !!current && (
       (registeredWith !== null && registeredWith !== current)
       || (noThirdPartyTraffic() && (registeredWith === null || isBuiltInHost(registeredWith)) && !isBuiltInHost(current))
     );
-    if (!moved && !params.force && !(await resyncDue(accountId))) return false;
-    await enableWebPush({
+    // A failed attempt always waits out the retry pause (even when moving off
+    // v1 or switching relays) unless the caller forced an immediate update.
+    const last = lastResync.get(loginKey);
+    if (!params.force && last && !last.ok && Date.now() - last.at < RESYNC_RETRY_MS) return false;
+    if (!moved && !unmovedLegacy && !params.force && !(await resyncDue(loginKey))) {
+      if (signedOutSinceStart()) return false;
+      if (anyLegacyLeft) {
+        const { failedAny } = await oneTabAtATime(() => retireAllDoneLegacy({ knownAccounts: new Map([[loginKey, jmapAccountId]]) }));
+        if (signedOutSinceStart()) return false;
+        if (failedAny) lastResync.set(loginKey, { at: Date.now(), ok: false });
+      }
+      return false;
+    }
+    const result = await enableWebPushInternal({
       client: params.client,
+      loginId: loginKey,
       onlyIfStillOn: true,
       forceRecreate: moved,
       relayBaseUrl: params.relayBaseUrl,
       accountLabel: params.accountLabel,
       inboxOnly: params.inboxOnly,
       mutes: params.mutes,
+      keepServerFilter: params.keepServerFilter,
     });
-    lastResync.set(accountId, { at: Date.now(), ok: true });
-    return true;
+    if (result.abortedBySignOut || signedOutSinceStart()) return false;
+    if (!result.subscriptionId) {
+      if (result.legacyCleanupIncomplete) lastResync.set(loginKey, { at: Date.now(), ok: false });
+      return false;
+    }
+    const ok = !result.legacyCleanupIncomplete;
+    lastResync.set(loginKey, { at: Date.now(), ok });
+    return ok;
   } catch {
+    if (signedOutSinceStart()) return false;
     // A failed attempt must not wait a day for the next one, nor rerun the
     // whole enable on every tab focus.
-    lastResync.set(accountId, { at: Date.now(), ok: false });
+    lastResync.set(loginKey, { at: Date.now(), ok: false });
     return false;
   }
 }
 
-async function resyncDue(accountId: string): Promise<boolean> {
-  const last = lastResync.get(accountId);
+async function resyncDue(loginKey: string): Promise<boolean> {
+  const last = lastResync.get(loginKey);
   if (!last) return true;
   const elapsed = Date.now() - last.at;
   if (!last.ok) return elapsed >= RESYNC_RETRY_MS;
@@ -1245,7 +2343,7 @@ async function browserSubscriptionLost(): Promise<boolean> {
   return sub === null;
 }
 
-// Test hook: forget which accounts were re-synced during this page load.
+// Test hook: forget which logins were re-synced during this page load.
 export function resetWebPushResyncState(): void {
   lastResync.clear();
   inFlightResync.clear();
@@ -1267,8 +2365,8 @@ export interface BulkWebPushResult {
  * Enable push for several accounts against one browser subscription.
  *
  * The browser only ever holds a single PushSubscription: `enableWebPush` reuses
- * it and registers one server-side subscription per account, which is why every
- * account has to be walked separately. Sequential on purpose - the first call
+ * it and registers one server-side subscription per login, which is why every
+ * login has to be walked separately. Sequential on purpose - the first call
  * is the one that may prompt for permission, and parallel prompts race.
  *
  * A browser-level refusal (unsupported, permission denied or dismissed) applies
@@ -1276,8 +2374,8 @@ export interface BulkWebPushResult {
  */
 export async function enableWebPushForAccounts(
   targets: BulkWebPushTarget[],
-  // inboxOnly mirrors settings-store's pushNotifyInboxOnly, as for a single account.
-  options: { relayBaseUrl?: string; forceRecreate?: boolean; inboxOnly: boolean; mutes?: NotificationMutes },
+  // The filter of the targets' login, as for a single account.
+  options: { relayBaseUrl?: string; forceRecreate?: boolean; inboxOnly: boolean; mutes?: NotificationMutes; keepServerFilter?: boolean },
 ): Promise<BulkWebPushResult> {
   const result: BulkWebPushResult = { enabled: [], failed: [] };
   let browserRefusal: unknown;
@@ -1289,11 +2387,13 @@ export async function enableWebPushForAccounts(
     try {
       await enableWebPush({
         client: target.client,
+        loginId: target.accountId,
         relayBaseUrl: options.relayBaseUrl,
         accountLabel: target.accountLabel,
         forceRecreate: options.forceRecreate,
         inboxOnly: options.inboxOnly,
         mutes: options.mutes,
+        keepServerFilter: options.keepServerFilter,
       });
       result.enabled.push(target.accountId);
     } catch (error) {

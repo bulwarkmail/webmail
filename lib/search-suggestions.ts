@@ -2,7 +2,7 @@
 // recent searches with contact/sender matches, and splitting a label into
 // highlighted / plain segments for the matched substring.
 
-import { lowerCaseSameLength } from './lower-case-same-length';
+import { foldCase } from './lower-case-same-length';
 
 export interface ContactSuggestion {
   name: string;
@@ -34,7 +34,7 @@ export function buildSearchSuggestions(
   recentSearches: readonly string[],
   contacts: readonly ContactSuggestion[],
 ): SearchSuggestion[] {
-  const q = query.trim().toLowerCase();
+  const q = foldCase(query.trim());
   const suggestions: SearchSuggestion[] = [];
 
   if (!q) {
@@ -47,7 +47,7 @@ export function buildSearchSuggestions(
   let recentCount = 0;
   for (const recent of recentSearches) {
     if (recentCount >= MAX_RECENT_TYPING) break;
-    const lower = recent.toLowerCase();
+    const lower = foldCase(recent);
     if (lower === q || !lower.includes(q)) continue;
     suggestions.push({ kind: "recent", query: recent });
     recentCount++;
@@ -77,7 +77,7 @@ export function listSenderMatches(
   query: string,
   limit = MAX_CONTACT_SUGGESTIONS,
 ): ContactSuggestion[] {
-  const q = query.trim().toLowerCase();
+  const q = foldCase(query.trim());
   if (!q) return [];
   const found: ContactSuggestion[] = [];
   const seen = new Set<string>();
@@ -88,7 +88,7 @@ export function listSenderMatches(
     const key = address.toLowerCase();
     if (seen.has(key)) continue;
     const name = sender?.name?.trim() ?? "";
-    if (!key.includes(q) && !name.toLowerCase().includes(q)) continue;
+    if (!foldCase(address).includes(q) && !foldCase(name).includes(q)) continue;
     seen.add(key);
     found.push({ name, email: address });
     if (found.length >= limit) break;
@@ -107,11 +107,11 @@ export interface HighlightSegment {
  * the whole text as a single non-matching segment.
  */
 export function splitHighlight(text: string, query: string): HighlightSegment[] {
-  const needle = lowerCaseSameLength(query.trim());
+  const needle = foldCase(query.trim());
   if (!needle || !text) return [{ text, match: false }];
 
   const segments: HighlightSegment[] = [];
-  const haystack = lowerCaseSameLength(text);
+  const haystack = foldCase(text);
   let cursor = 0;
   let idx = haystack.indexOf(needle, cursor);
   while (idx !== -1) {

@@ -3,12 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { EventModal } from '../event-modal';
 import type { Calendar, CalendarEvent } from '@/lib/jmap/types';
 
-// With two logins the editor lists every login's calendars. Moving an existing
-// event into another login's calendar sent that calendar's raw id to the
-// event's own server, which either moved it into an unrelated calendar there
-// or failed. An existing event now moves only within its own login; a new
-// event can still go anywhere.
-
+// With two logins the editor lists every login's writable calendars so an
+// event can be created in or moved to a calendar of another signed-in login.
 
 const rights = {
   mayReadFreeBusy: true, mayReadItems: true, mayWriteAll: true, mayWriteOwn: true,
@@ -32,18 +28,19 @@ function options(): string[] {
 }
 
 describe('EventModal calendar choice with several logins', () => {
-  it("offers only the event's own login's calendars when editing", () => {
+  it('offers writable calendars across all logins when editing', () => {
     render(<EventModal event={event} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
     fireEvent.click(screen.getByText('events.edit'));
-    expect(options()).toEqual(['A Personal', 'A Work']);
+    expect(options()).toEqual(['A Personal', 'A Work', 'B Personal']);
   });
 
-  it("keeps another login's event in that login", () => {
-    const other = { ...event, calendarIds: { 'login-b:b': true } } as CalendarEvent;
+  it("keeps another login's event selected on its own calendar while offering other logins", () => {
+    const other = { ...event, calendarIds: { 'login-b:b': true }, localAccountId: 'login-b' } as CalendarEvent;
     render(<EventModal event={other} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} currentUserEmails={['me@example.com']} />);
     fireEvent.click(screen.getByText('events.edit'));
-    // One calendar left: no select at all.
-    expect(options()).toEqual([]);
+    const select = document.querySelector('select[id$="calendar_select"]') as HTMLSelectElement;
+    expect(select.value).toBe('login-b:b');
+    expect(options()).toEqual(['A Personal', 'A Work', 'B Personal']);
   });
 
   it('offers every login for a new event', () => {

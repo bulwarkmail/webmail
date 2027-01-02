@@ -72,9 +72,10 @@ export type StalwartLoginOutcome =
   /**
    * The server refused the authorization request itself (unknown client,
    * redirect URI not registered, scope not allowed), before looking at the
-   * credentials.
+   * credentials. `preAuth` marks `type: "invalid"` refusals, which Stalwart
+   * sends when client or redirect validation fails before checking credentials.
    */
-  | { kind: 'rejected'; error: string; description?: string };
+  | { kind: 'rejected'; error: string; description?: string; reason?: string; preAuth?: boolean };
 
 function locationParams(location: string): URLSearchParams | null {
   try {
@@ -97,12 +98,20 @@ export function readStalwartLoginResponse(body: unknown, state: string): Stalwar
     }
     case 'mfaRequired':
       return { kind: 'mfa_required' };
-    case 'invalid':
+    case 'invalid': {
+      const description = typeof res.description === 'string'
+        ? res.description
+        : typeof res.detail === 'string'
+          ? res.detail
+          : undefined;
       return {
         kind: 'rejected',
         error: typeof res.error === 'string' ? res.error : 'invalid_request',
-        ...(typeof res.description === 'string' ? { description: res.description } : {}),
+        ...(description ? { description } : {}),
+        ...(typeof res.reason === 'string' ? { reason: res.reason } : {}),
+        preAuth: true,
       };
+    }
     case 'redirect': {
       // Errors the server may show the client go to the redirect URI.
       const params = typeof res.location === 'string' ? locationParams(res.location) : null;
@@ -119,6 +128,26 @@ export function readStalwartLoginResponse(body: unknown, state: string): Stalwar
 }
 
 /**
+ * Why Stalwart refused the built-in default client before checking credentials:
+ * - `unknown_client`: the server knows no client by that id (`invalid_client`).
+ * - `redirect_mismatch`: the client exists for another install's redirect URIs
+ *   (1.3+/1.4+: `reason: "redirectUriMismatch"`; 1.0: `description` naming
+ *   `redirect_uri`).
+ * Null for any other refusal, including `type: "redirect"` errors where the
+ * client and redirect already matched.
+ */
+export function defaultClientFallbackReason(outcome: StalwartLoginOutcome): 'unknown_client' | 'redirect_mismatch' | null {
+  if (outcome.kind !== 'rejected' || !outcome.preAuth) return null;
+  if (outcome.error === 'invalid_client') return 'unknown_client';
+  if (outcome.error !== 'invalid_request') return null;
+  if (outcome.reason === 'redirectUriMismatch') return 'redirect_mismatch';
+  if (!outcome.reason && typeof outcome.description === 'string' && outcome.description.includes('redirect_uri')) {
+    return 'redirect_mismatch';
+  }
+  return null;
+}
+
+/**
  * Redirect URI of the client Bulwark registers at a Stalwart that knows none
  * of its own (see {@link stalwartClientRegistration}). No browser is ever
  * sent there: /api/auth hands the redirect location back in its answer and
@@ -126,6 +155,21 @@ export function readStalwartLoginResponse(body: unknown, state: string): Stalwar
  * loopback or private-use redirect URI.
  */
 export const STALWART_LOOPBACK_REDIRECT_URI = 'http://127.0.0.1/bulwark-webmail/callback';
+
+/** Maximum length accepted for a `client_id` handed out by a server. */
+export const MAX_OAUTH_CLIENT_ID_LENGTH = 512;
+
+// RFC 6749 Appendix A.1: client-id = *VSCHAR, VSCHAR = %x20-7E.
+// Require 1 to 512 characters and at least one non-space character so a
+// server cannot blow cookie or store limits or inject control characters.
+const OAUTH_CLIENT_ID_RE = /^[\x20-\x7e]{1,512}$/;
+
+/** The `client_id` if it matches RFC 6749 Appendix A.1 within the 512-character limit, else null. */
+export function parseOAuthClientId(value: unknown): string | null {
+  return typeof value === 'string' && OAUTH_CLIENT_ID_RE.test(value) && value.trim().length > 0
+    ? value
+    : null;
+}
 
 /**
  * Body of the RFC 7591 registration (POST /auth/register) of Bulwark as a

@@ -70,7 +70,7 @@ describe('push registrations made before the mode', () => {
       configurable: true,
       value: { getRegistration: async () => undefined },
     });
-    localStorage.setItem('bulwark.push.subscriptionId.v1.acc1', 'ps1');
+    localStorage.setItem('bulwark.push.subscriptionId.v2.acc1', 'ps1');
     return {
       getAccountId: () => 'acc1',
       destroyPushSubscription: vi.fn(async () => {}),
@@ -84,7 +84,7 @@ describe('push registrations made before the mode', () => {
       setNoThirdPartyTraffic(true);
       await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false });
       expect(client.destroyPushSubscription).toHaveBeenCalledWith('ps1');
-      expect(localStorage.getItem('bulwark.push.subscriptionId.v1.acc1')).toBeNull();
+      expect(localStorage.getItem('bulwark.push.subscriptionId.v2.acc1')).toBeNull();
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       delete (navigator as unknown as Record<string, unknown>).serviceWorker;
@@ -103,14 +103,14 @@ describe('push registrations made before the mode', () => {
       usePolicyStore.setState(policyState);
       expect(await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false })).toBe(false);
       expect(client.destroyPushSubscription).not.toHaveBeenCalled();
-      expect(localStorage.getItem('bulwark.push.subscriptionId.v1.acc1')).toBe('ps1');
+      expect(localStorage.getItem('bulwark.push.subscriptionId.v2.acc1')).toBe('ps1');
       expect(fetchSpy).not.toHaveBeenCalled();
 
       // Once a full server policy confirms no relay is configured, teardown proceeds.
       usePolicyStore.setState({ loaded: true, partial: false, source: 'server' });
       expect(await resyncWebPush({ client, relayBaseUrl: '', inboxOnly: false })).toBe(false);
       expect(client.destroyPushSubscription).toHaveBeenCalledWith('ps1');
-      expect(localStorage.getItem('bulwark.push.subscriptionId.v1.acc1')).toBeNull();
+      expect(localStorage.getItem('bulwark.push.subscriptionId.v2.acc1')).toBeNull();
     } finally {
       usePolicyStore.setState({ loaded: prev.loaded, partial: prev.partial, source: prev.source });
       delete (navigator as unknown as Record<string, unknown>).serviceWorker;
@@ -259,7 +259,8 @@ describe('before the config is known (#903 review)', () => {
       const { fetchConfig } = await import('@/hooks/use-config');
       expect((await fetchConfig()).noThirdPartyTraffic).toBe(true);
       expect(mode.thirdPartyModeState()).toBe('on');
-      expect(String(warn.mock.calls[0]?.[0])).toMatch(/no third-party traffic/);
+      // Among others: the theme store reads its list meanwhile and gets the same answer.
+      expect(warn.mock.calls.map(([message]) => String(message))).toContainEqual(expect.stringMatching(/no third-party traffic/));
     } finally {
       vi.doUnmock('@/lib/lite');
       warn.mockRestore();

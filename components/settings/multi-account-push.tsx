@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { SettingItem, ToggleSwitch } from './settings-section';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
-import { useSettingsStore } from '@/stores/settings-store';
+import { pushFilterFor } from '@/stores/login-notification-filters';
 import { disableWebPush, enableWebPushForAccounts, isWebPushEnabled, isWebPushSupported } from '@/lib/web-push';
 import { webPushErrorKey } from '@/lib/web-push-errors';
 
@@ -48,12 +48,10 @@ export function AccountPushSwitches({ relayBaseUrl, disabled = false, onChanged 
   };
 
   const refresh = useCallback(async () => {
-    // Push state is stored under the JMAP account id the server assigned (see
-    // enableWebPush), not under the login's own id: read it back the same way.
     const entries = await Promise.all(
       useAccountStore.getState().accounts.map(async (a) => {
         const jmapAccountId = useAuthStore.getState().getClientForAccount(a.id)?.getAccountId();
-        return [a.id, jmapAccountId ? await isWebPushEnabled(jmapAccountId) : false] as const;
+        return [a.id, jmapAccountId ? await isWebPushEnabled(a.id, jmapAccountId) : false] as const;
       }),
     );
     setEnabled(Object.fromEntries(entries));
@@ -70,18 +68,15 @@ export function AccountPushSwitches({ relayBaseUrl, disabled = false, onChanged 
     setFailures(({ [account.id]: _dropped, ...rest }) => rest);
     try {
       if (on) {
+        // The login's own choices, not the active one's.
         const outcome = await enableWebPushForAccounts(
           [{ accountId: account.id, client, accountLabel: account.username }],
-          {
-            relayBaseUrl,
-            inboxOnly: useSettingsStore.getState().pushNotifyInboxOnly,
-            mutes: useSettingsStore.getState().notificationMutes,
-          },
+          { relayBaseUrl, ...pushFilterFor(account.id) },
         );
         const failed = outcome.failed[0];
         if (failed) setFailures((prev) => ({ ...prev, [account.id]: failureReason(failed.error) }));
       } else {
-        await disableWebPush({ client, relayBaseUrl });
+        await disableWebPush({ client, loginId: account.id, relayBaseUrl });
       }
     } catch (error) {
       setFailures((prev) => ({ ...prev, [account.id]: failureReason(error) }));

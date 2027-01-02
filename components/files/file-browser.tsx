@@ -34,6 +34,9 @@ import { useFilesNaming } from "@/components/files/use-files-naming";
 import { FolderPickerDialog } from "@/components/files/folder-picker-dialog";
 import { fileNameProblem } from "@/lib/file-name-rules";
 import { EmptyFolder, NoSearchResults } from "@/components/files/file-empty-state";
+import { FileSearchResults } from "@/components/files/file-search-results";
+import { useFileSearch, type FoundFile } from "@/components/files/use-file-search";
+import { wordMatcher } from "@/lib/word-matcher";
 import { PluginFileSearchResults, usePluginFileSearchResults } from "@/components/files/plugin-file-search-results";
 import { EmptyState } from "@/components/ui/empty-state";
 import { isImageFile } from "@/components/files/file-icons";
@@ -63,6 +66,7 @@ import { toast } from "@/stores/toast-store";
 import { ShareCollectionDialog } from "@/components/settings/share-collection-dialog";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
 import type { FileNodeRights } from "@/lib/jmap/types";
+import { mayEditContent } from "@/lib/jmap/filenode-rights";
 import type { FileResourceView } from "@/lib/plugin-types";
 import { isAppShortcutBlocked, isArrowKeyWidgetTarget } from "@/lib/keyboard";
 import { isSingleKeyShortcutOff } from "@/lib/single-key-shortcuts";
@@ -151,6 +155,8 @@ interface FileBrowserProps {
   onToggleFavorite: (path: string) => void;
   /** Open a recently used file wherever it now lives. */
   onOpenRecent: (id: string) => void;
+  /** Open what the search found outside the list. */
+  onOpenFound?: (found: FoundFile) => void;
   /** Sidebar actions on items that need not be in the open folder. */
   onRenameNode: (id: string, newName: string) => Promise<string | null | void>;
   onDeleteNode: (id: string, name: string, at?: string) => Promise<void>;
@@ -254,6 +260,7 @@ export function FileBrowser({
   recentFiles,
   onToggleFavorite,
   onOpenRecent,
+  onOpenFound,
   onRenameNode,
   onDeleteNode,
   onDownloadNode,
@@ -404,11 +411,16 @@ export function FileBrowser({
 
   // ---- Sharing ---------------------------------------------------------------
   // A node is shareable when the server supports JMAP Sharing, the viewer owns
-  // it (not a shared-with-me node), and holds the mayShare right (owned nodes
-  // report full rights; treat missing myRights as allowed).
+  // it (not a shared-with-me node), and holds the mayShare right. Without
+  // myRights a folder counts as allowed and a file doesn't: Stalwart 1.x takes
+  // shares on folders only and gives files no rights of their own, while 0.16
+  // reports them for files too.
   const canShare = useCallback((r: FileResource | null | undefined): boolean =>
-    !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? true)),
+    !!(sharingEnabled && onShare && client && r && !r.isShared && !r.isSymlink && (r.myRights?.mayShare ?? r.isDirectory)),
     [sharingEnabled, onShare, client]);
+  const mayEdit = useCallback((file: FileResource): boolean =>
+    mayEditContent(file, file.parentId === null ? null : allFolders.find((f) => f.id === file.parentId)),
+    [allFolders]);
   // Files have content to preview, open, download or duplicate. Folders and
   // symlinks don't: a symlink row only supports rename, move and delete.
   const hasContent = useCallback((name: string): boolean => {
@@ -435,8 +447,8 @@ export function FileBrowser({
       : resources;
     if (!settings.showHiddenFiles) list = list.filter((r) => !r.name.startsWith("."));
     if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter((r) => r.name.toLowerCase().includes(q));
+      const matches = wordMatcher(searchQuery);
+      list = list.filter((r) => matches(r.name));
     }
     return [...list].sort((a, b) => {
       // Folders always first
@@ -463,16 +475,16 @@ export function FileBrowser({
   // the user's own (#1181).
   const sharedAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = searchQuery.toLowerCase();
-    return sharedRoots.filter((r) => r.isDirectory && (!q || r.name.toLowerCase().includes(q)));
+    const matches = wordMatcher(searchQuery);
+    return sharedRoots.filter((r) => r.isDirectory && matches(r.name));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery]);
   // Files shared on their own are listed on one page per owner.
   const sharedPagesAtRoot = useMemo(() => {
     if (currentPath !== "/" || accountPickerMode) return [];
-    const q = searchQuery.toLowerCase();
+    const matches = wordMatcher(searchQuery);
     return sharedFilePages(sharedRoots)
       .map((page) => ({ ...page, name: t("shared_files_from", { name: page.ownerName }) }))
-      .filter((page) => !q || page.name.toLowerCase().includes(q));
+      .filter((page) => matches(page.name));
   }, [currentPath, accountPickerMode, sharedRoots, searchQuery, t]);
 
   // What plugins find for the search bar's text in the open folder
@@ -481,6 +493,15 @@ export function FileBrowser({
   const searchFolder = useMemo(() => ({ id: currentParentId ?? null, path: currentPath }), [currentParentId, currentPath]);
   const pluginSearch = usePluginFileSearchResults(searchQuery, searchFolder, !inTrash && !accountPickerMode);
   const pluginSearchSpeaks = pluginSearch.results.length > 0 || pluginSearch.pending;
+
+  // The folders below and what is inside files, shown under the list.
+  const listedIds = useMemo(() => new Set([...displayResources, ...sharedAtRoot].map((r) => r.id)), [displayResources, sharedAtRoot]);
+  const login = useFileStore((s) => s.currentAccountId);
+  const fileSearch = useFileSearch({
+    query: searchQuery, client: storeClient, login, folderId: currentParentId, listed: listedIds, resources,
+    showHidden: settings.showHiddenFiles, enabled: !inTrash && !accountPickerMode,
+  });
+  const fileSearchSpeaks = fileSearch.named.length > 0 || fileSearch.inside.length > 0 || fileSearch.pending || fileSearch.failed;
 
   const pathOf = useCallback((r: FileResource) => (currentPath === "/" ? `/${r.name}` : `${currentPath}/${r.name}`), [currentPath]);
   const starredPaths = useMemo(() => new Set(favorites), [favorites]);
@@ -647,7 +668,6 @@ export function FileBrowser({
   // ---- Deleting --------------------------------------------------------------
   // Where a delete for good asks. Named after the login and folder too: ids repeat from
   // login to login, and a yes must not count for what is listed there.
-  const login = useFileStore((s) => s.currentAccountId);
   const placeOf = useCallback((kind: "row" | "pane" | "bar" | "trash", id = "") => `${kind}:${login}|${currentParentId}|${id}`, [login, currentParentId]);
   const treePlace = (id: string) => `tree:${login}|${id}`;
   // After what is selected: another item ticked takes the question away.
@@ -1033,7 +1053,7 @@ export function FileBrowser({
     const isFile = !resource.isDirectory && !resource.isSymlink;
     const officeEditable = !!isOfficeEditable?.(resource.name);
     const places = isFile && onOpenAt ? placesOf({
-      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: resource.myRights?.mayModifyContent === false,
+      name: resource.name, type: resource.contentType, inEditor: officeEditable, readOnly: !mayEdit(resource),
     }) : [];
     const appAction = isFile ? appActionFor?.(resource) : null;
     // Details and Cut are always there, so More actions is never empty.
@@ -1077,7 +1097,7 @@ export function FileBrowser({
                 <ContextMenuItem key="preview" icon={Eye} label={t("preview")} onClick={() => { closeMenu(); previewResource(resource); }} />
               ),
               isFile && officeEditable && onEditFile && (
-                <ContextMenuItem key="edit" icon={Pencil} label={t("office_edit")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
+                <ContextMenuItem key="edit" icon={mayEdit(resource) ? Pencil : File} label={t(mayEdit(resource) ? "office_edit" : "open")} onClick={() => { closeMenu(); onEditFile(resource.name); }} />
               ),
               // Neither previewed nor edited here: Open shows what there is (pim-16).
               isFile && !isFilePreviewable(resource.name) && !(officeEditable && onEditFile) && onShowFileInfo && (
@@ -1257,8 +1277,8 @@ export function FileBrowser({
     if (!naming && (isLoading || !hasListed) && resources.length === 0) return <FilesListingSkeleton view={viewMode} />;
     // Plugins found something, or have not answered yet: the block above
     // speaks for the search, not "nothing matches".
-    if (showEmpty && searchQuery && pluginSearchSpeaks) return null;
-    if (showEmpty && searchQuery) return <NoSearchResults query={searchQuery} onClear={() => setSearchQuery("")} />;
+    if (showEmpty && searchQuery && (pluginSearchSpeaks || fileSearchSpeaks)) return null;
+    if (showEmpty && searchQuery) return <NoSearchResults query={searchQuery} namesOnly={inTrash || fileSearch.namesOnly} onClear={() => setSearchQuery("")} />;
     if (showEmpty && inTrash) {
       return <EmptyState icon={Trash2} title={t("trash_empty_title")} description={t("trash_empty_hint")} />;
     }
@@ -1364,7 +1384,7 @@ export function FileBrowser({
     const primary: SelectionAction | null = one.isDirectory
       ? { key: "open", icon: FolderOpen, label: t("open"), onClick: () => openResource(one), testId: "files-pane-open" }
       : one.isSymlink ? null
-        : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: Pencil, label: t("office_edit"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
+        : isOfficeEditable?.(one.name) && onEditFile ? { key: "edit", icon: mayEdit(one) ? Pencil : File, label: t(mayEdit(one) ? "office_edit" : "open"), onClick: () => onEditFile(one.name), testId: "files-pane-edit" }
           : isFilePreviewable(one.name) ? { key: "preview", icon: Eye, label: t("preview"), onClick: () => previewResource(one), testId: "files-pane-preview" }
             : onShowFileInfo ? { key: "open", icon: File, label: t("open"), onClick: () => onShowFileInfo(one.name), testId: "files-pane-open" }
               : null;
@@ -1542,6 +1562,14 @@ export function FileBrowser({
               />
             )}
             {listing}
+            <FileSearchResults
+              search={fileSearch}
+              quiet={pluginSearch.pending}
+              touch={touch}
+              iconOptions={iconOptions}
+              onOpen={(found) => onOpenFound?.(found)}
+              onShowInFolder={(id) => { setSearchQuery(""); void onRevealNode(id); }}
+            />
 
             {marquee && (
               <div

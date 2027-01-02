@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 function openMenu(name: string) {
-  render(<CalendarSidebarPanel calendars={[work, shared]} selectedCalendarIds={['work', 'x:team']} onToggleVisibility={() => {}} onClearCalendar={() => {}} onDeleteCalendar={() => {}} client={client} />);
+  render(<CalendarSidebarPanel calendars={[work, shared]} selectedCalendarIds={['work', 'x:team']} onToggleVisibility={() => {}} onDeleteCalendar={() => {}} client={client} />);
   fireEvent.contextMenu(screen.getAllByTestId('calendar-item').find((el) => el.dataset.calendarName === name)!);
 }
 
@@ -33,7 +33,8 @@ describe('calendar menu Rename (pim-20)', () => {
     openMenu('Work');
     const items = screen.getAllByRole('menuitem').map((el) => el.textContent);
     expect(items).toContain('rename_calendar');
-    expect(items).toContain('clear_all_events');
+    // Only in Settings > Calendar (#2779).
+    expect(items).not.toContain('clear_all_events');
     expect(items).toContain('delete_calendar');
     fireEvent.click(screen.getByRole('menuitem', { name: 'rename_calendar' }));
     const field = await screen.findByDisplayValue('Work');

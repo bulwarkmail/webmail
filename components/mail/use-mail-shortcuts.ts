@@ -47,6 +47,7 @@ import { restoreBatchesFor, restoreBatchesForSelection } from "@/stores/email/re
 import { ruleKeys, ruleSelection } from "@/stores/email/row-where";
 import type { CrossAccountMoveReceipt } from "@/stores/email/types";
 import { toast } from "@/stores/toast-store";
+import type { ComposerRequestClose } from "@/components/email/email-composer";
 import { useEmailStoreApi, useIsFolderTab } from "@/hooks/use-email-store-api";
 
 const NO_EMAILS: Email[] = [];
@@ -121,7 +122,7 @@ interface MailShortcutsOptions {
   activeView: ActiveView;
   archiveActionEnabled: boolean;
   client: IJMAPClient | null;
-  composerRequestCloseRef: { current: ((afterClose?: () => void) => void) | null };
+  composerRequestCloseRef: { current: ComposerRequestClose | null };
   conversationThread?: ThreadGroup | null;
   ask: MailAsk;
   /** A list where picking a row doesn't open it: Mountain View's, or one without a reading pane. */
@@ -240,17 +241,11 @@ export function useMailShortcuts({
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       const next = stepFrom(1);
-      if (next) {
-        void handleEmailSelect(next, { cursor: keysMoveCursor });
-        if (keysMoveCursor) setCursorOnly(true);
-      }
+      if (next) void handleEmailSelect(next, { cursor: keysMoveCursor });
     },
     onPreviousEmail: () => {
       const previous = stepFrom(-1);
-      if (previous) {
-        void handleEmailSelect(previous, { cursor: keysMoveCursor });
-        if (keysMoveCursor) setCursorOnly(true);
-      }
+      if (previous) void handleEmailSelect(previous, { cursor: keysMoveCursor });
     },
     // `n`: open the next unread message below the current one, in the order
     // the list has loaded. Only the loaded rows count; say so when none is
@@ -280,7 +275,8 @@ export function useMailShortcuts({
     onCloseEmail: () => {
       // On a phone, Escape while reading a conversation or message uses the
       // same Back cleanup as the toolbar arrow so nothing stale stays open.
-      if (isMobile && activeView === 'viewer') {
+      // So does the notice of a message that didn't open, where it covers the list.
+      if ((isMobile && activeView === 'viewer') || (openFailure && messageCoversList)) {
         handleMobileBack();
         return;
       }

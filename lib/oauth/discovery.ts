@@ -12,6 +12,10 @@ export interface OAuthMetadata {
   end_session_endpoint?: string;
   scopes_supported?: string[];
   registration_endpoint?: string;
+  /** How the token endpoint takes a client's secret (lib/oauth/client-auth.ts); absent when the provider doesn't say. */
+  token_endpoint_auth_methods_supported?: string[];
+  /** The same for the revocation endpoint, where the provider lists it on its own. */
+  revocation_endpoint_auth_methods_supported?: string[];
   /** RFC 9207: the provider names itself (`iss`) in every authorization answer. */
   authorization_response_iss_parameter_supported?: boolean;
 }
@@ -228,6 +232,12 @@ async function attemptDiscovery(
           ...(typeof data.registration_endpoint === 'string' ? { registration_endpoint: data.registration_endpoint } : {}),
           ...(Array.isArray(data.scopes_supported)
             ? { scopes_supported: data.scopes_supported.filter((s: unknown): s is string => typeof s === 'string') }
+            : {}),
+          ...(Array.isArray(data.token_endpoint_auth_methods_supported)
+            ? { token_endpoint_auth_methods_supported: data.token_endpoint_auth_methods_supported.filter((m: unknown): m is string => typeof m === 'string') }
+            : {}),
+          ...(Array.isArray(data.revocation_endpoint_auth_methods_supported)
+            ? { revocation_endpoint_auth_methods_supported: data.revocation_endpoint_auth_methods_supported.filter((m: unknown): m is string => typeof m === 'string') }
             : {}),
           ...(data.authorization_response_iss_parameter_supported === true
             ? { authorization_response_iss_parameter_supported: true }

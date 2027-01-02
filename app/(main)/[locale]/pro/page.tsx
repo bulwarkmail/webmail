@@ -34,7 +34,7 @@ import { useProTabAnnouncements, useProTabKeys } from "@/hooks/use-pro-tab-keys"
 import { ResizeHandle } from "@/components/layout/resize-handle";
 import { appPath, matchSurface } from "@/lib/deep-links";
 import { setPendingDeepLink } from "@/lib/deep-link-handoff";
-import { onPageNavigation } from "@/lib/plugin-sandbox/page-navigation";
+import { onPageClose, onPageNavigation } from "@/lib/plugin-sandbox/page-navigation";
 import { findPage } from "@/lib/plugin-sandbox/pages";
 import { pluginPageHref, pluginPageOf } from "@/hooks/use-plugin-pages";
 import { SearchTabBody } from "@/components/global-search/search-tab-body";
@@ -419,6 +419,10 @@ export default function ProHome() {
     const query = href.indexOf('?');
     if (match.segments.length > 0) setPendingDeepLink(match.surface, match.segments, query < 0 ? '' : href.slice(query).split('#')[0]);
   }), [openTab, router]);
+
+  useEffect(() => onPageClose((pluginId, pageId) => {
+    useProTabStore.getState().closePluginPageTab(pluginId, pageId);
+  }), []);
 
   const handleRailNavigate = (itemId: RailItemId) => {
     if (itemId === 'admin') openAdminTab();

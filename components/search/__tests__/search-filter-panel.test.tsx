@@ -113,6 +113,91 @@ describe('SearchFilterPanel', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('sets olderThan presets and clears fixed dates when picked', () => {
+    const { onChange } = renderPanel({ dateAfter: '2026-01-01', dateBefore: '2026-02-01' });
+    fireEvent.change(screen.getByLabelText('date_within'), { target: { value: 'older_3m' } });
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '', olderThan: { value: 3, unit: 'months' } }, 'now');
+  });
+
+  it('shows amount and unit inputs for Older than... and keeps them open while typing 3', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <SearchFilterPanel
+        filters={{ ...DEFAULT_SEARCH_FILTERS, dateAfter: '2026-01-01' }}
+        onChange={onChange}
+        query=""
+        onQueryChange={vi.fn()}
+        onClearAll={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('date_within'), { target: { value: 'older_custom' } });
+    // Choosing Older than... clears the previous fixed dates right away.
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '' }, 'now');
+    const amount = screen.getByLabelText('older_than_amount') as HTMLInputElement;
+    const unit = screen.getByLabelText('older_than_unit') as HTMLSelectElement;
+    fireEvent.change(amount, { target: { value: '3' } });
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '', olderThan: { value: 3, unit: 'months' } }, 'debounced');
+    // Re-rendering with the emitted 3 months keeps the custom inputs open so the user can keep typing (e.g. 30).
+    rerender(
+      <SearchFilterPanel
+        filters={{ ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 3, unit: 'months' } }}
+        onChange={onChange}
+        query=""
+        onQueryChange={vi.fn()}
+        onClearAll={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('older_than_amount')).toBeTruthy();
+    fireEvent.change(unit, { target: { value: 'weeks' } });
+    expect(onChange).toHaveBeenLastCalledWith({ dateAfter: '', dateBefore: '', olderThan: { value: 3, unit: 'weeks' } }, 'now');
+  });
+
+  it('clears olderThan when switching to Custom range and resets on external clear', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <SearchFilterPanel
+        filters={{ ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 2, unit: 'weeks' } }}
+        onChange={onChange}
+        query=""
+        onQueryChange={vi.fn()}
+        onClearAll={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('date_within') as HTMLSelectElement).value).toBe('older_custom');
+    expect((screen.getByLabelText('older_than_amount') as HTMLInputElement).value).toBe('2');
+    expect((screen.getByLabelText('older_than_unit') as HTMLSelectElement).value).toBe('weeks');
+
+    fireEvent.change(screen.getByLabelText('date_within'), { target: { value: 'custom' } });
+    expect(onChange).toHaveBeenLastCalledWith({ olderThan: null }, 'now');
+    expect(screen.getByLabelText('date_after')).toBeTruthy();
+
+    rerender(
+      <SearchFilterPanel
+        filters={{ ...DEFAULT_SEARCH_FILTERS, olderThan: { value: 6, unit: 'months' } }}
+        onChange={onChange}
+        query=""
+        onQueryChange={vi.fn()}
+        onClearAll={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('date_within') as HTMLSelectElement).value).toBe('older_6m');
+    rerender(
+      <SearchFilterPanel
+        filters={DEFAULT_SEARCH_FILTERS}
+        onChange={onChange}
+        query=""
+        onQueryChange={vi.fn()}
+        onClearAll={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('date_within') as HTMLSelectElement).value).toBe('any');
+  });
+
   it('turns a size pick into a lower bound in KB', () => {
     const { onChange } = renderPanel();
     fireEvent.change(screen.getByLabelText('size'), { target: { value: 'mb5' } });

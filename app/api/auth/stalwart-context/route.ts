@@ -8,6 +8,7 @@ import { readSignInStamp, writeSignInStamp } from '@/lib/auth/session-age';
 import { clearEarlierTokens, dropEarlierSession } from '@/lib/oauth/provider-sign-in-cookies';
 import { isTokenServer, refreshTokenServer } from '@/lib/oauth/slot-renewal';
 import { refreshTokenCookieName } from '@/lib/oauth/tokens';
+import { getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { configManager } from '@/lib/admin/config-manager';
 import { isBasicAuthHeader, passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
@@ -26,6 +27,10 @@ import { internalServerError, invalidJsonBody } from '@/lib/api/responses';
 import { readJsonBody } from '@/lib/api/json-body';
 import { checkExtraAccountSignIn } from '@/lib/auth/extra-account';
 import { noStore } from '@/lib/api/no-store';
+
+/** Shown where the server-side features would be (lib/server-auth-status.ts). */
+const CONTEXT_NOT_KEPT = 'The sign-in is too large for the browser\'s cookies, so features of the webmail server, such as synced settings, are off for this account. '
+  + 'A shorter access token from the identity provider, or fewer accounts signed in at once, brings them back.';
 
 function getSlot(request: NextRequest, bodySlot: unknown): number {
   const fromBody = accountSlotFromBody(bodySlot);
@@ -155,10 +160,12 @@ export const POST = noStore(async function POST(request: NextRequest) {
         ...(stamp.serverId !== undefined ? { serverId: stamp.serverId } : {}),
         ...(stamp.passwordLogin ? { passwordLogin: true } : {}),
         ...(stamp.customServer ? { customServer: stamp.customServer } : {}),
-      });
+        ...(stamp.clientId ? { clientId: stamp.clientId } : {}),
+        ...(stamp.clientRegistered ? { clientRegistered: true } : {}),
+      }, stamp.remember === undefined ? undefined : getSignInCookieOptions(stamp.remember));
     }
 
-    await setStalwartAuthContext(slot, {
+    const kept = await setStalwartAuthContext(slot, {
       serverUrl: normalizedServerUrl,
       username,
       authHeader,
@@ -169,7 +176,7 @@ export const POST = noStore(async function POST(request: NextRequest) {
 
     void recordLogin(username, normalizedServerUrl);
 
-    const warning = insecureCookieHint(request);
+    const warning = [insecureCookieHint(request), kept ? undefined : CONTEXT_NOT_KEPT].filter(Boolean).join(' ');
     if (warning) logger.warn(`stalwart-context: ${warning}`);
     return NextResponse.json(warning ? { ok: true, warning } : { ok: true });
   } catch (error) {

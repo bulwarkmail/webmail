@@ -102,8 +102,8 @@ export function usePluginAppSearchResults<R extends ProvidedAppSearchResult>(
   return state;
 }
 
-/** Whether a plugin asked has taken longer than PENDING_GRACE_MS. */
-function useSlow(pending: boolean): boolean {
+/** Whether a search has been pending for longer than PENDING_GRACE_MS. */
+export function useSlow(pending: boolean): boolean {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     setSlow(false);

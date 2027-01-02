@@ -1,4 +1,4 @@
-import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '@/lib/jmap/search-utils';
+import { DEFAULT_SEARCH_FILTERS, parseOlderThanShorthand, type SearchFilters } from '@/lib/jmap/search-utils';
 import type { SearchKind } from '@/lib/global-search/types';
 import { isRealDay } from '@/lib/real-day';
 
@@ -15,6 +15,7 @@ import { isRealDay } from '@/lib/real-day';
  *   is:untagged                       mail without a tag
  *   is:anything                       mail, including Trash/Junk
  *   after:YYYY-MM-DD before:YYYY-MM-DD mail + calendar date bounds
+ *   older_than:<n><d|w|m|y>           mail older than n days/weeks/months/years
  *   "quoted phrase"                   kept as a phrase for the server
  *
  * Everything else - including unknown `key:value` pairs and malformed dates -
@@ -63,7 +64,7 @@ const SCOPE_ALIASES: Record<string, SearchScope> = {
   drive: 'files',
 };
 
-const OPERATORS = new Set(['in', 'account', 'from', 'to', 'subject', 'has', 'is', 'after', 'before']);
+const OPERATORS = new Set(['in', 'account', 'from', 'to', 'subject', 'has', 'is', 'after', 'before', 'older_than']);
 
 interface Token {
   key: string | null;
@@ -75,7 +76,7 @@ interface Token {
 
 // `key:"quoted value"`, `key:value`, `"quoted phrase"`, or a bare word. A
 // trailing unmatched quote is tolerated (the user is still typing).
-const TOKEN_RE = /([A-Za-z]+):(?:"([^"]*)"?|(\S+))|"([^"]*)"?|(\S+)/g;
+const TOKEN_RE = /([A-Za-z_]+):(?:"([^"]*)"?|(\S+))|"([^"]*)"?|(\S+)/g;
 
 export function tokenizeQuery(raw: string): Token[] {
   const tokens: Token[] = [];
@@ -176,14 +177,27 @@ export function parseSearchQuery(raw: string): ParsedQuery {
         if (isRealDay(value)) {
           after = value;
           mail.dateAfter = value;
+          mail.olderThan = null;
         } else consumed = false;
         break;
       case 'before':
         if (isRealDay(value)) {
           before = value;
           mail.dateBefore = value;
+          mail.olderThan = null;
         } else consumed = false;
         break;
+      case 'older_than': {
+        const parsedAge = parseOlderThanShorthand(value);
+        if (parsedAge) {
+          mail.olderThan = parsedAge;
+          mail.dateAfter = '';
+          mail.dateBefore = '';
+          after = null;
+          before = null;
+        } else consumed = false;
+        break;
+      }
     }
     if (consumed) hasOperators = true;
     else pushText(token.original, false);

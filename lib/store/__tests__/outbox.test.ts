@@ -27,6 +27,7 @@ function setup() {
   server.addEmail({ id: 'b', threadId: 't1', subject: 'Bee', keywords: { $seen: true }, mailboxIds: { inbox: true } });
   server.addEmail({ id: 'c', threadId: 't2', subject: 'Sea', keywords: { $seen: true }, mailboxIds: { trash: true } });
   const db = openMemoryStore();
+  const events: string[] = [];
   const engine = new AccountEngine({
     account: 'a@fake.test',
     db,
@@ -36,8 +37,9 @@ function setup() {
     scope: { ...DEFAULT_SCOPE, days: null },
     now: () => clock,
     sleep: async () => {},
+    emit: (event) => { events.push(event.type); },
   });
-  return { server, db, engine };
+  return { server, db, engine, events };
 }
 
 let t: ReturnType<typeof setup>;
@@ -277,8 +279,12 @@ describe('conflicts', () => {
     const { conflicts } = await read();
     expect(conflicts[0].summary).toEqual({ subject: 'Aye', op: 'update', reason: 'refused', detail: 'Read only' });
     expect((await local('a')).keywords).toEqual({});
+    t.events.length = 0;
     await t.engine.areaCall('outbox.dismissConflict', { id: conflicts[0].id });
     expect((await read()).conflicts).toEqual([]);
+    // The other tabs hear of it once.
+    await t.engine.areaCall('outbox.dismissConflict', { id: conflicts[0].id });
+    expect(t.events).toEqual(['changed']);
   });
 
   it('shows a change to a message gone from the server, and removes the local copy', async () => {
@@ -305,6 +311,18 @@ describe('conflicts', () => {
     expect(t.server.emails.has('a')).toBe(true);
     expect((await read()).conflicts[0].summary).toMatchObject({ op: 'destroy', reason: 'changed' });
     expect((await local('a')).keywords).toEqual({ $flagged: true });
+  });
+
+  it('holds back a delete of a message this device never read, and one whose id is another message now', async () => {
+    t.server.addEmail({ id: 'new', blobId: 'b-new', subject: 'New', mailboxIds: { inbox: true }, keywords: {} });
+    await set({ destroy: ['new', 'a'] });
+    t.server.updateEmail('a', { blobId: 'b-other' });
+    await flush();
+    expect([...t.server.emails.keys()]).toEqual(expect.arrayContaining(['new', 'a']));
+    expect((await read()).conflicts.map((entry) => entry.summary)).toEqual([
+      expect.objectContaining({ op: 'destroy', reason: 'changed' }),
+      expect.objectContaining({ op: 'destroy', reason: 'changed' }),
+    ]);
   });
 
   it('shows a refused delete', async () => {
@@ -420,6 +438,16 @@ describe('when the server can\'t be reached during a flush', () => {
     expect(await pending()).toHaveLength(1);
   });
 
+  it('deletes a message that was changed and then deleted while the change was on its way', async () => {
+    await update({ a: { 'keywords/$seen': true } });
+    const rows = await pending();
+    await set({ destroy: ['a'] });
+    await flushPatches(io(), rows, async (batch) => { await t.engine.areaCall('outbox.patchResults', { outcomes: batch }); });
+    await flush();
+    expect(t.server.emails.has('a')).toBe(false);
+    expect((await read()).conflicts).toEqual([]);
+  });
+
   it('keeps a change made while the flush ran, and doesn\'t compare it with the state the flush caused', async () => {
     await update({ a: { 'keywords/$seen': true } });
     const rows = await pending();
@@ -427,7 +455,8 @@ describe('when the server can\'t be reached during a flush', () => {
     await flushPatches(io(), rows, async (batch) => { await t.engine.areaCall('outbox.patchResults', { outcomes: batch }); });
     const left = await pending();
     expect(left).toHaveLength(1);
-    expect(left[0].base).toBeNull();
+    // Which message it was is all that still holds.
+    expect(left[0].base).toEqual({ blobId: 'b1' });
     await flush();
     expect((t.server.emails.get('a') as FakeEmail).keywords).toEqual({ $seen: true, $flagged: true });
     expect((await read()).conflicts).toEqual([]);
@@ -437,6 +466,38 @@ describe('when the server can\'t be reached during a flush', () => {
 describe('sends', () => {
   const summary = { subject: 'S', to: ['b@example.org'] };
   const item = { kind: 'email', args: [['b@example.org'], 'S', 'x'] };
+
+  it('tells the other tabs a message is waiting', async () => {
+    const events: Array<{ type: string; collections?: string[] }> = [];
+    const engine = new AccountEngine({
+      account: 'a@fake.test',
+      db: openMemoryStore(),
+      session: FAKE_SESSION,
+      transport: t.server,
+      areas: [mailArea, outboxArea],
+      scope: { ...DEFAULT_SCOPE, days: null },
+      now: () => NOW,
+      sleep: async () => {},
+      emit: (event) => { events.push(event); },
+    });
+    const id = await engine.areaCall('outbox.queueSend', { summary, item });
+    expect(events).toContainEqual({ type: 'changed', account: 'a@fake.test', collections: ['Outbox'] });
+
+    const told = async (call: string, params: object) => {
+      events.length = 0;
+      await engine.areaCall(call, params);
+      return events.length;
+    };
+    // Whatever changes the entry afterwards is told once, and what changes nothing isn't.
+    expect(await told('outbox.claim', { id })).toBe(1);
+    expect(await told('outbox.claim', { id })).toBe(0);
+    expect(await told('outbox.settleStale', { before: NOW })).toBe(0);
+    expect(await told('outbox.settleStale', { before: NOW + 1 })).toBe(1);
+    expect(await told('outbox.update', { id, status: 'waiting' })).toBe(1);
+    expect(await told('outbox.remove', { id })).toBe(1);
+    expect(await told('outbox.remove', { id })).toBe(0);
+    expect(await told('outbox.update', { id, status: 'waiting' })).toBe(0);
+  });
 
   it('takes an entry for sending once: a second claim loses', async () => {
     const id = await t.engine.areaCall('outbox.queueSend', { summary, item, messageId: 'fixed@example.org' }) as number;
@@ -553,6 +614,12 @@ describe('looking a send up before it goes again', () => {
     const s = server();
     inDrafts(s);
     expect(await decideRetry(io(s), args())).toEqual({ action: 'submit', emailId: 'copy' });
+  });
+
+  it('a scheduled one in Drafts without a submission may have been canceled: the user decides', async () => {
+    const s = server();
+    inDrafts(s);
+    expect(await decideRetry(io(s), args({ scheduled: true }))).toEqual({ action: 'undecided', why: 'maybe-canceled' });
   });
 
   it('both arrived: done', async () => {

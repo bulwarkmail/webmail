@@ -1,21 +1,77 @@
 import type { Email, Mailbox } from "@/lib/jmap/types";
 import type { SearchEmailsResult } from "@/lib/jmap/client-interface";
-import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, type SearchFilters } from "@/lib/jmap/search-utils";
+import { DEFAULT_SEARCH_FILTERS, isFilterEmpty, sanitizeOlderThan, type SearchFilters } from "@/lib/jmap/search-utils";
 import type { DeferredSnippetBatch } from "@/lib/search-snippet";
 import { emailHooks } from "@/lib/plugin-hooks";
 import { defaultSearchScopeFor, isAllFoldersSearchScope, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import type { AcrossAccountsSearchOptions } from "@/lib/unified-mailbox";
+import { getEffectiveTimeZone } from "@/lib/timezone";
 import { useSettingsStore } from "@/stores/settings-store";
-import type { EmailStore } from "@/stores/email/types";
+import type { EmailStore, StoreGet } from "@/stores/email/types";
+
+/** The reference clock and time zone captured when a search's first page ran. */
+export interface SearchTime {
+  now: Date;
+  timeZone: string;
+}
+
+interface PinnedSearchTime extends SearchTime {
+  filters: SearchFilters;
+  query: string;
+  mailboxId: string;
+  viewToken: number;
+}
+
+const pinnedSearchTimes = new WeakMap<StoreGet, PinnedSearchTime>();
+
+/** Captures the current instant and effective time zone for the running search so paging and refreshes use the same cutoff. */
+export function pinSearchTime(get: StoreGet): SearchTime {
+  const { searchFilters, searchQuery, searchMailboxId, viewToken } = get();
+  const time: SearchTime = { now: new Date(), timeZone: getEffectiveTimeZone() };
+  pinnedSearchTimes.set(get, {
+    ...time,
+    filters: searchFilters,
+    query: searchQuery,
+    mailboxId: searchMailboxId,
+    viewToken,
+  });
+  return time;
+}
+
+/** Returns the reference time pinned by the search's first page, or captures a fresh one if the search changed. */
+export function searchTimeFor(get: StoreGet): SearchTime {
+  const pinned = pinnedSearchTimes.get(get);
+  const { searchFilters, searchQuery, searchMailboxId, viewToken } = get();
+  if (
+    pinned &&
+    pinned.filters === searchFilters &&
+    pinned.query === searchQuery &&
+    pinned.mailboxId === searchMailboxId &&
+    pinned.viewToken === viewToken
+  ) {
+    return { now: pinned.now, timeZone: pinned.timeZone };
+  }
+  return { now: new Date(), timeZone: getEffectiveTimeZone() };
+}
 
 /** Let plugins change a search before it runs (onSearch); keeps what they return only when it is usable. */
 export async function transformSearch(query: string, filters: SearchFilters): Promise<{ query: string; filters: SearchFilters }> {
   const out = await emailHooks.onSearch.transform({ query, filters: { ...filters } }) as { query?: unknown; filters?: unknown } | null;
+  if (!out?.filters || typeof out.filters !== 'object') {
+    return { query: typeof out?.query === 'string' ? out.query : query, filters };
+  }
+  const merged: SearchFilters = { ...DEFAULT_SEARCH_FILTERS, ...(out.filters as Partial<SearchFilters>) };
+  merged.olderThan = sanitizeOlderThan(merged.olderThan);
+  const olderChanged = merged.olderThan?.value !== filters.olderThan?.value || merged.olderThan?.unit !== filters.olderThan?.unit;
+  if (merged.olderThan && (olderChanged || (!merged.dateAfter && !merged.dateBefore))) {
+    merged.dateAfter = "";
+    merged.dateBefore = "";
+  } else if (merged.dateAfter || merged.dateBefore) {
+    merged.olderThan = null;
+  }
   return {
     query: typeof out?.query === 'string' ? out.query : query,
-    filters: out?.filters && typeof out.filters === 'object'
-      ? { ...DEFAULT_SEARCH_FILTERS, ...(out.filters as Partial<SearchFilters>) }
-      : filters,
+    filters: merged,
   };
 }
 

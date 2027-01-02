@@ -158,6 +158,30 @@ describe('JMAPClient task operations (#958)', () => {
     await expect(client.getCalendarTasks()).rejects.toThrow(/Store unavailable/);
   });
 
+  it('getCalendarTasks reads only the tasks in full, the events just far enough to tell them apart', async () => {
+    const stored: Record<string, unknown>[] = [
+      { id: 'e1', '@type': 'Event', title: 'Meeting' },
+      { id: 't1', '@type': 'Task', title: 'Pay rent' },
+      { id: 't2', due: '2026-01-05T00:00:00', title: 'From CalDAV, no type' },
+    ];
+    const gets: { ids: string[]; properties: string[] }[] = [];
+    vi.mocked(globalThis.fetch).mockImplementation(async (_url, init) => {
+      const [[method, args, tag]] = JSON.parse(init!.body as string).methodCalls;
+      if (method === 'CalendarEvent/query') return jsonResponse({ methodResponses: [[method, { ids: stored.map((o) => o.id) }, tag]] });
+      // An empty `ids` is the time zone check.
+      if (args.ids.length) gets.push(args);
+      const list = stored.filter((o) => args.ids.includes(o.id))
+        .map((o) => Object.fromEntries(Object.entries(o).filter(([key]) => args.properties.includes(key))));
+      return jsonResponse({ methodResponses: [[method, { list, notFound: [] }, tag]] });
+    });
+
+    const tasks = await client.getCalendarTasks();
+
+    expect(tasks.map((t) => t.title)).toEqual(['Pay rent', 'From CalDAV, no type']);
+    const full = gets.filter((get) => get.properties.includes('title'));
+    expect(full.flatMap((get) => get.ids)).toEqual(['t1', 't2']);
+  });
+
   it('createCalendarTask fails with the error type when the server refuses the whole call', async () => {
     vi.mocked(globalThis.fetch).mockImplementation(async () => jsonResponse({
       methodResponses: [['error', { type: 'invalidArguments', description: 'Invalid calendar id' }, '0']],
@@ -305,6 +329,7 @@ describe('JMAPClient tasks in shared calendars (#1204)', () => {
     (client as unknown as { apiUrl: string }).apiUrl = session.apiUrl;
     (client as unknown as { accounts: Record<string, unknown> }).accounts = session.accounts;
 
+    let lastCreated: Record<string, unknown> | null = null;
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       const body = JSON.parse((init?.body as string) || '{}');
       const calls = (body.methodCalls || []) as [string, Record<string, unknown>, string][];
@@ -313,15 +338,21 @@ describe('JMAPClient tasks in shared calendars (#1204)', () => {
         sentCalls.push({ method, args });
         const list = serverTasks[args.accountId as string] ?? [];
         if (method === 'CalendarEvent/query') {
-          methodResponses.push([method, { ids: list.map((t) => t.id) }, tag]);
+          const filter = args.filter as { uid?: string } | undefined;
+          const matched = filter?.uid ? list.filter((t) => t.uid === filter.uid) : list;
+          methodResponses.push([method, { ids: matched.map((t) => t.id) }, tag]);
         } else if (method === 'CalendarEvent/get') {
           const ids = args.ids as string[];
           const found = list.filter((t) => ids.includes(t.id as string));
           // A freshly created task is fetched back by its new id.
-          const fresh = ids.includes('new-id') ? [{ id: 'new-id', '@type': 'Task', uid: 'uid-own', title: 'Mine', progress: 'needs-action', calendarIds: { 'cal-s': true } }] : [];
+          const fresh = ids.includes('new-id')
+            ? [{ ...(lastCreated ?? { '@type': 'Task', uid: 'uid-own', title: 'Mine', progress: 'needs-action', calendarIds: { 'cal-s': true } }), id: 'new-id' }]
+            : [];
           methodResponses.push([method, { list: [...found, ...fresh], notFound: [] }, tag]);
         } else if (method === 'CalendarEvent/set') {
-          const created = args.create ? { 'new-task': { id: 'new-id' } } : {};
+          const createMap = args.create as Record<string, Record<string, unknown>> | undefined;
+          if (createMap?.['new-task']) lastCreated = createMap['new-task'];
+          const created = createMap ? { 'new-task': { id: 'new-id' } } : {};
           const updated = Object.fromEntries(Object.keys((args.update as object) ?? {}).map((id) => [id, null]));
           methodResponses.push([method, { created, updated, destroyed: args.destroy ?? [] }, tag]);
         }

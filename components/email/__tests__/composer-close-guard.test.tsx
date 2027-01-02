@@ -2,7 +2,9 @@ import { PaneIdContext } from '@/hooks/use-pane-context';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import React from 'react';
-import { EmailComposer } from '../email-composer';
+import { EmailComposer, type ComposerRequestClose } from '../email-composer';
+import { registerPreSendCheck } from '@/lib/outgoing/send-pipeline';
+import { useExternalRecipientConfirmStore } from '@/stores/external-recipient-confirm-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { LIVE_REGION_IDS, resetAnnouncerForTests } from '@/lib/announce';
 
@@ -29,7 +31,7 @@ vi.mock('@/stores/identity-store', async () => (await import('./helpers/composer
 vi.mock('@/stores/account-store', async () => (await import('./helpers/composer-mocks')).accountStore());
 vi.mock('@/stores/email-store', async () => (await import('./helpers/composer-mocks')).emailStore());
 vi.mock('@/stores/settings-store', async () => (await import('./helpers/composer-mocks')).settingsStore());
-vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore());
+vi.mock('@/stores/contact-store', async () => (await import('./helpers/composer-mocks')).contactStore({ collectSentRecipients: async () => {} }));
 vi.mock('@/stores/template-store', async () => (await import('./helpers/composer-mocks')).templateStore());
 
 // ─── Misc dependency mocks ────────────────────────────────────────────────────
@@ -103,7 +105,7 @@ const DIRTY_DRAFT = {
 };
 
 function renderWithCloseRef(props: Record<string, unknown> = {}) {
-  const requestCloseRef = { current: null } as React.MutableRefObject<((afterClose?: () => void) => void) | null>;
+  const requestCloseRef = { current: null } as React.MutableRefObject<ComposerRequestClose | null>;
   const afterClose = vi.fn();
   const onClose = vi.fn();
   const view = render(
@@ -131,6 +133,7 @@ async function advance(ms: number) {
 describe('composer close guard with a follow-up', () => {
   const savingClient = (createDraft = vi.fn().mockResolvedValue('draft-9')) => {
     useAuthStore.setState({
+      activeAccountId: 'acct-a' as never,
       client: { createDraft, getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 } as never,
     });
     return createDraft;
@@ -498,5 +501,213 @@ describe('composer close guard with a follow-up', () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it('replaces a waiting follow-up during a slow save so the last click wins with one save and one toast', async () => {
+    let finishSave!: (id: string) => void;
+    const createDraft = savingClient(vi.fn(() => new Promise<string>((resolve) => { finishSave = resolve; })));
+    const { requestCloseRef, onClose } = renderWithCloseRef();
+    draftToast.showDraftSavedToast.mockClear();
+
+    const first = vi.fn();
+    const firstAborted = vi.fn();
+    const second = vi.fn();
+    const secondAborted = vi.fn();
+
+    act(() => requestCloseRef.current!(first, { waitForSend: true, onAbort: firstAborted }));
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+
+    act(() => requestCloseRef.current!(second, { waitForSend: true, onAbort: secondAborted }));
+    expect(firstAborted).toHaveBeenCalledWith('overtaken');
+
+    await act(async () => { finishSave('draft-last'); });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(secondAborted).not.toHaveBeenCalled();
+    expect(createDraft).toHaveBeenCalledTimes(1);
+    expect(draftToast.showDraftSavedToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles onAbort with stayed when saving fails and the user cancels', async () => {
+    savingClient(vi.fn().mockRejectedValue(new Error('server refused')));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { requestCloseRef, afterClose } = renderWithCloseRef();
+      const onAbort = vi.fn();
+
+      act(() => requestCloseRef.current!(afterClose, { waitForSend: true, onAbort }));
+      const dialog = await screen.findByRole('alertdialog');
+      fireEvent.click(dialog.querySelector('button')!);
+
+      expect(onAbort).toHaveBeenCalledWith('stayed');
+      expect(afterClose).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it('waits for an in-flight Send during pre-send save and runs the last navigation target once sent', async () => {
+    let finishPreSendSave!: (id: string) => void;
+    const createDraft = savingClient(vi.fn(() => new Promise<string>((resolve) => { finishPreSendSave = resolve; })));
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const { requestCloseRef, onClose } = renderWithCloseRef({ onSend });
+    draftToast.showDraftSavedToast.mockClear();
+
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+
+    const first = vi.fn();
+    const firstAborted = vi.fn();
+    const second = vi.fn();
+    act(() => requestCloseRef.current!(first, { waitForSend: true, onAbort: firstAborted }));
+    act(() => requestCloseRef.current!(second, { waitForSend: true }));
+    expect(firstAborted).toHaveBeenCalledWith('overtaken');
+
+    await act(async () => { finishPreSendSave('draft-send-1'); });
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(second).toHaveBeenCalledTimes(1));
+    expect(first).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(draftToast.showDraftSavedToast).not.toHaveBeenCalled();
+  });
+
+  it('stays on the composer and settles with stayed when an in-flight Send fails', async () => {
+    let finishPreSendSave!: (id: string) => void;
+    const createDraft = savingClient(vi.fn(() => new Promise<string>((resolve) => { finishPreSendSave = resolve; })));
+    const onSend = vi.fn().mockResolvedValue(false);
+    const { requestCloseRef, afterClose, onClose } = renderWithCloseRef({ onSend });
+    const onAbort = vi.fn();
+
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+
+    act(() => requestCloseRef.current!(afterClose, { waitForSend: true, onAbort }));
+
+    await act(async () => { finishPreSendSave('draft-send-fail'); });
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onAbort).toHaveBeenCalledWith('stayed'));
+    expect(afterClose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting navigation click as soon as the user keeps editing the composer', async () => {
+    let finishFirstSave!: (id: string) => void;
+    const createDraft = savingClient(
+      vi.fn()
+        .mockImplementationOnce(() => new Promise<string>((resolve) => { finishFirstSave = resolve; }))
+        .mockResolvedValue('draft-after-edit'),
+    );
+    const onSend = vi.fn().mockResolvedValue(undefined);
+    const { requestCloseRef, afterClose } = renderWithCloseRef({ onSend });
+    const onAbort = vi.fn();
+
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+
+    act(() => requestCloseRef.current!(afterClose, { waitForSend: true, onAbort }));
+    expect(onAbort).not.toHaveBeenCalled();
+
+    // Editing the subject drops the stale click immediately.
+    fireEvent.change(screen.getByDisplayValue('Half-written more'), { target: { value: 'Edited again' } });
+    expect(onAbort).toHaveBeenCalledWith('stayed');
+
+    await act(async () => { finishFirstSave('draft-1'); });
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+    expect(afterClose).not.toHaveBeenCalled();
+  });
+
+  it('drops a waiting navigation click when a sending question is asked or answered', async () => {
+    savingClient();
+    let answerPrompt!: (ok: boolean) => void;
+    const unregister = registerPreSendCheck('confirm-before-send', 1, () => new Promise<boolean>((resolve) => {
+      answerPrompt = resolve;
+    }));
+    try {
+      const onSend = vi.fn().mockResolvedValue(undefined);
+      const { requestCloseRef, afterClose } = renderWithCloseRef({ onSend });
+      const onAbort = vi.fn();
+
+      fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+      await waitFor(() => expect(answerPrompt).toBeTypeOf('function'));
+
+      // Clicking a folder while the sending question is open gets dropped once answered.
+      act(() => requestCloseRef.current!(afterClose, { waitForSend: true, onAbort }));
+      await act(async () => { answerPrompt(true); });
+      await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+      expect(onAbort).toHaveBeenCalledWith('stayed');
+      expect(afterClose).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
+
+    // A question that opens after a click (e.g. external recipients) drops the earlier click too.
+    let finishFirstSave!: (id: string) => void;
+    const createDraft = savingClient(vi.fn(() => new Promise<string>((resolve) => { finishFirstSave = resolve; })));
+    const onSend2 = vi.fn().mockResolvedValue(undefined);
+    const second = renderWithCloseRef({ onSend: onSend2 });
+    const onAbort2 = vi.fn();
+    fireEvent.click(screen.getAllByTestId('composer-send').at(-1)!);
+    await waitFor(() => expect(createDraft).toHaveBeenCalledTimes(1));
+    act(() => second.requestCloseRef.current!(second.afterClose, { waitForSend: true, onAbort: onAbort2 }));
+    expect(onAbort2).not.toHaveBeenCalled();
+    act(() => {
+      void useExternalRecipientConfirmStore.getState().ask([{ address: 'ext@other.test', domain: 'other.test', field: 'to' }]);
+    });
+    expect(onAbort2).toHaveBeenCalledWith('stayed');
+    act(() => { useExternalRecipientConfirmStore.getState().cancelAll(); });
+    await act(async () => { finishFirstSave('draft-ext'); });
+    expect(second.afterClose).not.toHaveBeenCalled();
+  });
+
+  it('lets a message that is already being sent go out when requestClose is called', async () => {
+    savingClient();
+    let finishSend!: () => void;
+    const onSend = vi.fn(() => new Promise<void>((resolve) => { finishSend = resolve; }));
+    const { requestCloseRef, afterClose, onClose } = renderWithCloseRef({ onSend });
+    draftToast.showDraftSavedToast.mockClear();
+
+    fireEvent.click(screen.getAllByTestId('composer-send')[0]);
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
+
+    // Clicking a folder (requestClose) while onSend is in flight must close
+    // without prompting or showing "Draft saved" and must not cancel the send.
+    act(() => requestCloseRef.current!(afterClose));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(afterClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(draftToast.showDraftSavedToast).not.toHaveBeenCalled();
+
+    await act(async () => { finishSend(); });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the draft in the composer account before afterClose switches to another account', async () => {
+    const clientA = { createDraft: vi.fn().mockResolvedValue('draft-a'), getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 };
+    const clientB = { createDraft: vi.fn().mockResolvedValue('draft-b'), getEmail: vi.fn(), hasDelayedSend: () => false, getMaxDelayedSend: () => 0 };
+    useAuthStore.setState({
+      client: clientA as never,
+      activeAccountId: 'acct-A' as never,
+      getClientForAccount: ((id: string) => (id === 'acct-A' ? clientA : id === 'acct-B' ? clientB : undefined)) as never,
+    });
+    draftToast.showDraftSavedToast.mockClear();
+    const switchedToB = vi.fn(() => {
+      useAuthStore.setState({ client: clientB as never, activeAccountId: 'acct-B' as never });
+    });
+
+    const { requestCloseRef, onClose } = renderWithCloseRef();
+    act(() => requestCloseRef.current!(switchedToB));
+
+    await waitFor(() => expect(switchedToB).toHaveBeenCalledTimes(1));
+    expect(clientA.createDraft).toHaveBeenCalledTimes(1);
+    expect(clientB.createDraft).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(clientA.createDraft.mock.invocationCallOrder[0]).toBeLessThan(switchedToB.mock.invocationCallOrder[0]);
+    expect(draftToast.showDraftSavedToast).toHaveBeenCalledTimes(1);
+    const [, , openDraft] = draftToast.showDraftSavedToast.mock.calls[0];
+    draftToast.openKeptDraft.mockClear();
+    openDraft();
+    expect(draftToast.openKeptDraft).toHaveBeenCalledWith('draft-a', expect.objectContaining({ localAccountId: 'acct-A' }));
   });
 });

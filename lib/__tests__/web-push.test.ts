@@ -26,14 +26,14 @@ import { setNoThirdPartyTraffic } from '@/lib/third-party-mode';
 import { keepRelayRegistration } from '@/lib/pwa-notify/worker-state';
 
 const RELAY = 'https://relay.example';
-const RELAY_BASE_KEY = `bulwark.push.relayBase.v1.${'acct-1'}`;
+const RELAY_BASE_KEY = `bulwark.push.relayBase.v2.${'acct-1'}`;
 const ACCOUNT_ID = 'acct-1';
 const THIS_DEVICE = 'aaaaaaaabbbbbbbbccccccccdddddddd';
 const OTHER_DEVICE = '11111111222222223333333344444444';
 
-const DEVICE_KEY = `bulwark.push.deviceClientId.v1.${ACCOUNT_ID}`;
-const SUB_KEY = `bulwark.push.subscriptionId.v1.${ACCOUNT_ID}`;
-const EMPTY_TYPES_TRIED_KEY = `bulwark.push.emptyTypesTried.v1.${ACCOUNT_ID}`;
+const DEVICE_KEY = `bulwark.push.deviceClientId.v2.${ACCOUNT_ID}`;
+const SUB_KEY = `bulwark.push.subscriptionId.v2.${ACCOUNT_ID}`;
+const EMPTY_TYPES_TRIED_KEY = `bulwark.push.emptyTypesTried.v2.${ACCOUNT_ID}`;
 
 function sub(
   id: string,
@@ -748,7 +748,7 @@ describe('what enabling and disabling say when they fail', () => {
     const { browserSub } = installPushBrowser();
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     localStorage.setItem(SUB_KEY, 'push-mine');
-    localStorage.setItem('bulwark.push.subscriptionId.v1.other-account', 'push-other');
+    localStorage.setItem('bulwark.push.subscriptionId.v2.other-account', 'push-other');
     const client = makeClient([sub('push-mine', THIS_DEVICE)]);
     installFetch({});
 
@@ -759,7 +759,7 @@ describe('what enabling and disabling say when they fail', () => {
 });
 
 describe('an endpoint the push service gave up on', () => {
-  const ENDPOINT_KEY = `bulwark.push.endpoint.v1.${ACCOUNT_ID}`;
+  const ENDPOINT_KEY = `bulwark.push.endpoint.v2.${ACCOUNT_ID}`;
 
   function registered() {
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
@@ -1352,6 +1352,59 @@ describe('enableWebPush delivery filter (emailPush)', () => {
     expect(again.destroyed).toEqual([]);
   });
 
+  it('extends the existing EmailDelivery subscription on the next renewal after a failed empty-types verification, unless a sign-out stopped the attempt', async () => {
+    localStorage.removeItem(EMPTY_TYPES_TRIED_KEY);
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
+    localStorage.setItem(SUB_KEY, 'push-old');
+    const expiringSoon = new Date(Date.now() + 60_000).toISOString();
+    const failing = makeClient(
+      [sub('push-old', THIS_DEVICE, { emailPush: EXPECTED_EMAIL_PUSH, types: ['EmailDelivery'], expires: expiringSoon })],
+      { emailPushCapability: true },
+    );
+    (failing.verifyPushSubscription as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('verify failed'));
+    installFetch({});
+
+    await expect(
+      enableWebPush({ client: failing, relayBaseUrl: RELAY, inboxOnly: false }),
+    ).rejects.toThrow('verify failed');
+    expect(localStorage.getItem(EMPTY_TYPES_TRIED_KEY)).toBe('1');
+
+    // The next renewal must extend the existing subscription instead of trying create again.
+    const next = makeClient(
+      [sub('push-old', THIS_DEVICE, { emailPush: EXPECTED_EMAIL_PUSH, types: ['EmailDelivery'], expires: expiringSoon })],
+      { emailPushCapability: true },
+    );
+    await enableWebPush({ client: next, relayBaseUrl: RELAY, inboxOnly: false });
+    expect(next.createPushSubscription).not.toHaveBeenCalled();
+    expect(next.updatePushSubscription).toHaveBeenCalledWith(
+      'push-old',
+      expect.objectContaining({ expires: expect.any(String) }),
+    );
+
+    // When a sign-out stops the attempt mid-flight, emptyTypesTried must not stay written.
+    localStorage.removeItem(EMPTY_TYPES_TRIED_KEY);
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
+    localStorage.setItem(SUB_KEY, 'push-old');
+    let releaseVerify!: () => void;
+    let verifyEntered!: () => void;
+    const entered = new Promise<void>((r) => { verifyEntered = r; });
+    const signingOut = makeClient(
+      [sub('push-old', THIS_DEVICE, { emailPush: EXPECTED_EMAIL_PUSH, types: ['EmailDelivery'], expires: expiringSoon })],
+      { emailPushCapability: true },
+    );
+    (signingOut.verifyPushSubscription as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      verifyEntered();
+      await new Promise<void>((r) => { releaseVerify = r; });
+      throw new Error('aborted');
+    });
+    const inflight = enableWebPush({ client: signingOut, relayBaseUrl: RELAY, inboxOnly: false });
+    await entered;
+    await endWebPushForSignOut(signingOut);
+    releaseVerify();
+    await inflight;
+    expect(localStorage.getItem(EMPTY_TYPES_TRIED_KEY)).toBeNull();
+  });
+
   it('never empties the types list with an update (#1650)', async () => {
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
     localStorage.setItem(SUB_KEY, 'push-old');
@@ -1444,6 +1497,24 @@ describe('enableWebPush delivery filter (emailPush)', () => {
     await enableWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false });
 
     expect(client.updatePushSubscription).not.toHaveBeenCalled();
+  });
+
+  it('keeps the filter a subscription has for a login whose settings this device has not had on screen', async () => {
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
+    localStorage.setItem(SUB_KEY, 'push-old');
+    // Inbox only, set while that login's own settings were on screen.
+    const kept = await buildEmailPushConfig(makeClient([], { emailPushCapability: true }), true);
+    const client = makeClient(
+      [sub('push-old', THIS_DEVICE, { emailPush: kept, types: [] })],
+      { emailPushCapability: true },
+    );
+    installFetch({});
+
+    await enableWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false, keepServerFilter: true });
+
+    // Neither rewritten nor made anew with another filter.
+    expect(client.updatePushSubscription).not.toHaveBeenCalled();
+    expect(client.createPushSubscription).not.toHaveBeenCalled();
   });
 });
 

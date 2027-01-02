@@ -1050,6 +1050,16 @@ describe('a series with guests but no organizer', () => {
 describe.each(occurrences)('an occurrence dragged to another time on Stalwart %s', (_label, version, make) => {
   const dragged = { start: '2026-10-19T12:00:00' } as Partial<CalendarEvent>;
 
+  it('keeps the length of the rest of the series with "This and all following"', async () => {
+    const occurrence = make();
+    const deps = actions(series(version));
+    await saveOccurrenceEdit('this_and_future', {
+      event: occurrence, updates: dragged, sendScheduling: false, userEmails: [ORGANIZER],
+      editor: { initialAttendees: [], attendees: [], when: whenAfterMove(occurrence, dragged), ruleChanged: false },
+    }, deps);
+    expect(deps.createEvent.mock.calls[0][1].duration).toBe(series(version).duration);
+  });
+
   it('starts the rest of the series at the new time with "This and all following"', async () => {
     const occurrence = make();
     const deps = actions(series(version));
@@ -1101,6 +1111,47 @@ describe.each([
 
     const saved = scope === 'this_and_future' ? deps.createEvent.mock.calls[0][1] : deps.updateEvent.mock.calls[0][2];
     expect(saved.duration).toBe(scope === 'this' ? elapsed : 'PT3H');
+  });
+});
+
+// The meeting link as the description's last line, written from a date with a text of its own.
+describe('the line for the meeting link', () => {
+  const link = 'https://meet.example.com/abc';
+  const day = '2026-10-19T10:00:00';
+  const line = (text: string) => `${text}\n\nJoin: ${link}`;
+  const virtualLocations = { vl1: { '@type': 'VirtualLocation', uri: link } } as unknown as CalendarEvent['virtualLocations'];
+  const master = { ...series('1.0'), description: 'Agenda', virtualLocations, recurrenceOverrides: { [day]: { description: 'Bring a pen' } } } as unknown as CalendarEvent;
+  const occurrence = { ...serverOccurrence('1.0'), description: 'Bring a pen', virtualLocations, recurrenceOverrides: master.recurrenceOverrides } as CalendarEvent;
+  const save = async (scope: 'this' | 'this_and_future' | 'all', joinWord?: string) => {
+    const deps = actions(master);
+    await saveOccurrenceEdit(scope, {
+      event: occurrence, updates: editorUpdates(occurrence, { title: 'New', description: 'Bring a pen' }),
+      editor: editorOn(occurrence, joinWord ? { joinWord } : {}), sendScheduling: true, userEmails: [ORGANIZER],
+    }, deps);
+    return deps;
+  };
+
+  it('goes under the date\'s own text for this event', async () => {
+    const deps = await save('this', 'Join');
+    expect(deps.updateEvent.mock.calls[0][2].description).toBe(line('Bring a pen'));
+  });
+
+  it('goes under the series\' text, and the date\'s, for all events', async () => {
+    const patch = (await save('all', 'Join')).updateEvent.mock.calls[0][2];
+    expect(patch.description).toBe(line('Agenda'));
+    expect(patch.recurrenceOverrides[day].description).toBe(line('Bring a pen'));
+  });
+
+  it('goes under both in the series that this and following starts, and not into the one that ends', async () => {
+    const deps = await save('this_and_future', 'Join');
+    expect(deps.updateEvent.mock.calls[0][2]).not.toHaveProperty('description');
+    const created = deps.createEvent.mock.calls[0][1];
+    expect(created.description).toBe(line('Agenda'));
+    expect(created.recurrenceOverrides?.[day].description).toBe(line('Bring a pen'));
+  });
+
+  it('is not written by a save that doesn\'t ask for it', async () => {
+    expect((await save('all')).updateEvent.mock.calls[0][2]).not.toHaveProperty('description');
   });
 });
 

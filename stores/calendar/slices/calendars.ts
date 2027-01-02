@@ -5,6 +5,7 @@ import { debug } from '@/lib/debug';
 import { sortCalendars, sortOrderUpdates } from '@/lib/calendar-sort';
 import { getClientByLocalAccountId } from '@/stores/client-registry';
 import { calendarHooks } from '@/lib/plugin-hooks';
+import { takesEvents } from '@/lib/calendar-targets';
 import type { TaskCalendarKind, CalendarStoreSet, CalendarStore } from '@/stores/calendar/types';
 import { resolveAccountClient, stripLocalAccountPrefix } from '@/lib/cross-account-ids';
 import { resolveCalendar, prefixCalendarsWithLocalAccount } from '@/stores/calendar/routing';
@@ -25,7 +26,7 @@ export function withNextSortOrder<T extends Partial<Calendar>>(client: IJMAPClie
 }
 
 export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarStore): Pick<CalendarStore,
-  'updateCalendar' | 'setCalendarSubscribed' | 'reorderCalendars' | 'setDefaultCalendar' | 'shareCalendar' | 'createCalendar' | 'removeCalendar' | 'clearCalendarEvents'
+  'updateCalendar' | 'setCalendarSubscribed' | 'reorderCalendars' | 'setDefaultCalendar' | 'shareCalendar' | 'createCalendar' | 'removeCalendar' | 'countCalendarEvents' | 'clearCalendarEvents'
 > {
   return {
     updateCalendar: async (client, calendarId, updates) => {
@@ -101,7 +102,7 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
       try {
         const { cal, realId, targetAccountId, client: owner } = resolveCalendar(client, get().calendars, calendarId);
         client = owner;
-        if (cal && (!writableCollection(cal) || cal.isCompany || cal.isTasksOnly || get().isSubscriptionCalendar(cal.id))) {
+        if (cal && (!writableCollection(cal) || cal.isCompany || !takesEvents(cal, get().calendars) || get().isSubscriptionCalendar(cal.id))) {
           throw new Error('Failed to set default calendar');
         }
         if (cal?.isShared) {
@@ -231,6 +232,13 @@ export function createCalendarsSlice(set: CalendarStoreSet, get: () => CalendarS
         set({ error: 'Failed to delete calendar' });
         throw error;
       }
+    },
+
+    countCalendarEvents: async (client, calendarId) => {
+      const { realId, targetAccountId, client: owner } = resolveCalendar(client, get().calendars, calendarId);
+      // As clearCalendarEvents finds them.
+      const events = await owner.getCalendarEvents(undefined, targetAccountId);
+      return events.filter((event) => event.calendarIds?.[realId]).length;
     },
 
     clearCalendarEvents: async (client, calendarId) => {

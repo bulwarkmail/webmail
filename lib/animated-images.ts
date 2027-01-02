@@ -14,6 +14,7 @@
  * (the same cause as the quote toggle, see lib/quote-collapse.ts).
  */
 
+import { dataUriToBlob } from '@/lib/data-uri';
 import { REMOTE_CONTENT_PATH, decodeRemoteUrl } from '@/lib/remote-content-proxy';
 
 /** Whether image bytes hold more than one frame. */
@@ -93,22 +94,16 @@ export function remoteImageMayBeAnimated(src: string): boolean {
   }
 }
 
-async function readBytes(src: string): Promise<Uint8Array | null> {
-  try {
-    const response = await fetch(src);
-    if (!response.ok) return null;
-    return new Uint8Array(await response.arrayBuffer());
-  } catch {
-    return null;
-  }
-}
+/** The Blob behind a blob: URL, for whoever minted it: the CSP's connect-src keeps the URL from being fetched. */
+export type BlobOf = (url: string) => Blob | undefined;
 
 /** Whether to pause this (loaded) image. */
-export async function imageIsAnimated(src: string, read: (src: string) => Promise<Uint8Array | null> = readBytes): Promise<boolean> {
+export async function imageIsAnimated(src: string, blobOf?: BlobOf): Promise<boolean> {
   if (!src) return false;
   if (/^(data|blob):/i.test(src)) {
-    const bytes = await read(src);
-    return bytes ? isAnimatedImageData(bytes) : false;
+    const blob = /^data:/i.test(src) ? dataUriToBlob(src) : blobOf?.(src);
+    const bytes = await blob?.arrayBuffer().catch(() => null);
+    return bytes ? isAnimatedImageData(new Uint8Array(bytes)) : false;
   }
   return /^https?:/i.test(src) && remoteImageMayBeAnimated(src);
 }
@@ -162,9 +157,9 @@ let toggleIds = 0;
 export function pauseAnimatedImages(
   doc: Document,
   labels: PauseLabels,
-  options: { isAnimated?: (src: string) => Promise<boolean> } = {},
+  options: { isAnimated?: (src: string) => Promise<boolean>; blobOf?: BlobOf } = {},
 ): void {
-  const isAnimated = options.isAnimated ?? ((src: string) => imageIsAnimated(src));
+  const isAnimated = options.isAnimated ?? ((src: string) => imageIsAnimated(src, options.blobOf));
 
   if (!doc.head.querySelector(`style[${STYLE_ATTR}]`)) {
     const style = doc.createElement('style');

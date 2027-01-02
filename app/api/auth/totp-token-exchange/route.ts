@@ -2,15 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { logger } from '@/lib/logger';
 import { getPasswordLoginScope, refreshTokenCookieName, refreshTokenServerCookieName } from '@/lib/oauth/tokens';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { clearEarlierSignIn } from '@/lib/oauth/provider-sign-in-cookies';
-import { readFileEnv } from '@/lib/read-file-env';
 import { configManager } from '@/lib/admin/config-manager';
 import { passwordSignInDisabled } from '@/lib/auth/password-sign-in';
 import { isPublicHttpUrl } from '@/lib/security/url-guard';
 import { recordLogin } from '@/lib/telemetry/login-tracker';
 import { findServerByUrl, findServerById, resolveTrustedJmapUrl } from '@/lib/admin/jmap-servers';
-import { DEFAULT_CLIENT_ID } from '@/lib/oauth/token-exchange';
+import { DEFAULT_CLIENT_ID, getClientSecret } from '@/lib/oauth/token-exchange';
 import { rejectCrossOriginRequest } from '@/lib/security/same-origin';
 import { rejectNonJsonBody } from '@/app/api/auth/json-request';
 import { stalwartPasswordLogin } from '@/lib/auth/stalwart-password-login';
@@ -23,7 +22,6 @@ import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
 import { isDesktopTrustedServer } from '@/lib/desktop/trusted-servers';
 import { devicePolicyServerRefusal } from '@/lib/desktop/server-policy';
-import { stalwartDefaultClientId } from '@/lib/auth/stalwart-password-login';
 import { writeCustomUpstream } from '@/lib/oauth/custom-upstream';
 import { accountSlotFromBody } from '@/lib/stalwart/credentials';
 import { withoutTrailingSlashes } from '@/lib/http-url';
@@ -71,11 +69,8 @@ async function attemptLogin(
     || configManager.get<string>('oauthClientId', '')
     || process.env.OAUTH_CLIENT_ID;
   const clientId = configuredClientId || DEFAULT_CLIENT_ID;
-  const clientSecret = entry?.oauth?.clientSecret
-    || configManager.get<string>('oauthClientSecret', '')
-    || process.env.OAUTH_CLIENT_SECRET
-    || readFileEnv(process.env.OAUTH_CLIENT_SECRET_FILE)
-    || '';
+  const clientSecret = getClientSecret(serverId);
+  const typed = (IS_DESKTOP_BUILD && !serverId) || typedServer;
 
   // Wrong passwords tried from here count against this server's address
   // upstream, so each client gets a failure budget (lib/auth/verify-budget.ts).
@@ -95,8 +90,11 @@ async function attemptLogin(
       redirectUri,
       trusted: upstreamTrusted,
       clientIp,
-      // Stalwart 1.0 knows no client by the default name.
+      // Stalwart 1.0 knows no client by the default name. A redirect mismatch
+      // fallback on a configured server needs a session secret to seal the
+      // registered client id for renewal across restarts.
       registerUnknownClient: !configuredClientId,
+      registerOnRedirectMismatch: !configuredClientId && (typed || hasSessionSecret()),
       scope: configuredClientId ? getPasswordLoginScope() : undefined,
       extraHeaders,
     });
@@ -150,12 +148,14 @@ async function attemptLogin(
   // and which client it was issued to (lib/oauth/custom-upstream.ts). That
   // record is sealed: without a session secret the refresh token isn't kept,
   // or its renewal would go to the configured server.
-  const typed = (IS_DESKTOP_BUILD && !serverId) || typedServer;
   const tokens = typed && !hasSessionSecret() ? { ...result.tokens, refresh_token: undefined } : result.tokens;
   const upstream = typed && tokens.refresh_token
-    ? { serverUrl: base, clientId: await stalwartDefaultClientId(base, clientId, upstreamTrusted) }
+    ? { serverUrl: base, clientId: result.clientId }
     : null;
-  return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream, basePath);
+  const stampClient = !typed
+    ? { clientId: result.clientId, registered: result.registered }
+    : undefined;
+  return await storeAndRespond(tokens, slot, serverId, rememberMe, upstream, stampClient, basePath);
 }
 
 export const POST = noStore(async function POST(request: NextRequest) {
@@ -275,6 +275,7 @@ async function storeAndRespond(
   serverId: string | null,
   rememberMe: boolean,
   upstream: { serverUrl: string; clientId: string } | null,
+  stampClient: { clientId: string; registered: boolean } | undefined,
   basePath: string | undefined,
 ): Promise<NextResponse> {
   const cookieStore = await cookies();
@@ -293,13 +294,15 @@ async function storeAndRespond(
       serverId,
       passwordLogin: true,
       ...(upstream ? { customServer: upstream.serverUrl } : {}),
+      ...(stampClient ? { clientId: stampClient.clientId } : {}),
+      ...(stampClient?.registered ? { clientRegistered: true } : {}),
     }, options);
   }
   const serverCookieName = refreshTokenServerCookieName(slot);
   if (serverId) {
     cookieStore.set(serverCookieName, serverId, getCookieOptions());
   } else {
-    cookieStore.delete(serverCookieName);
+    deleteCookie(cookieStore, serverCookieName);
   }
   if (upstream && tokens.refresh_token) writeCustomUpstream(cookieStore, slot, upstream, rememberMe);
 

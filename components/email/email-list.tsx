@@ -1159,7 +1159,7 @@ export const EmailList = memo(function EmailList({
     if (!isFullCatalogReady()) await waitForFullCatalog();
     const confirmed = await ask.confirm({
       at: listPlace(selectedMailbox),
-      title: tRoot(prompt.title),
+      title: tRoot(prompt.title, prompt.values),
       message: childrenInTrash.length
         ? emptyTrashTreeMessage(tRoot, childrenInTrash.length, childrenInTrash.reduce((sum, m) => sum + m.totalEmails, emptyCount))
         : tRoot(prompt.message, prompt.values),

@@ -1,4 +1,4 @@
-import { promisify, withDb, deleteDatabase } from '@/lib/idb';
+import { promisify, transactionDone, withDb, deleteDatabase } from '@/lib/idb';
 
 /**
  * The per-account database keys, as the page sees them.
@@ -104,6 +104,30 @@ export async function listAccountRecords(onlyIfThere = false): Promise<AccountRe
   return withDb(openDb, (db) => promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).getAll()) as Promise<AccountRecord[]>);
 }
 
+/** Whether this file is still the account's. The worker asks right before it uses one (lib/store/worker/host.ts). */
+export async function isAccountFile(account: string, file: string): Promise<boolean> {
+  return (await getAccountRecord(account))?.file === file;
+}
+
+/**
+ * Writes what was made from `before`, if the account still has that: wrapping takes a while, and the
+ * store can have moved to another id or to a new file by then. Named like a store that isn't open,
+ * so whoever asked tries again.
+ */
+async function writeAfter(db: IDBDatabase, before: AccountRecord | undefined, next: AccountRecord): Promise<void> {
+  const tx = db.transaction(ACCOUNTS, 'readwrite');
+  const done = transactionDone(tx);
+  const records = tx.objectStore(ACCOUNTS);
+  const now = await promisify(records.get(next.account)) as AccountRecord | undefined;
+  if (now?.file !== before?.file) {
+    const error = new Error('The key of this account changed meanwhile');
+    error.name = 'StoreAccountClosedError';
+    throw error;
+  }
+  records.put(next);
+  await done;
+}
+
 function sameLayers(names: readonly string[], layers: readonly WrapLayer[]): boolean {
   return names.length === layers.length && layers.every((layer, index) => layer.name === names[index]);
 }
@@ -140,7 +164,7 @@ export async function openAccountKey(account: string, layers: readonly WrapLayer
       }
       const names = layers.map((layer) => layer.name);
       const record: AccountRecord = { ...found, wrapped: rewrapped, layers: names, ...(found.rekey || hasMore(found.layers, names) ? { rekey: true as const } : {}) };
-      await promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).put(record));
+      await writeAfter(db, found, record);
       return { keyHex, record, fresh: false };
     }
     const raw = crypto.getRandomValues(new Uint8Array(32));
@@ -155,7 +179,7 @@ export async function openAccountKey(account: string, layers: readonly WrapLayer
       layers: layers.map((layer) => layer.name),
       createdAt: Date.now(),
     };
-    await promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).put(record));
+    await writeAfter(db, undefined, record);
     const keyHex = toHex(raw);
     raw.fill(0);
     return { keyHex, record, fresh: true };
@@ -190,7 +214,7 @@ export async function rewrapAccountKey(
       layers: names,
       ...(options.rekey || found.rekey || hasMore(found.layers, names) ? { rekey: true as const } : {}),
     };
-    await promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).put(record));
+    await writeAfter(db, found, record);
   });
 }
 
@@ -215,7 +239,24 @@ export async function replaceAccountKey(account: string, keyHex: string, file: s
     for (const layer of layers) wrapped = new Uint8Array(await layer.wrap(wrapped));
     const { rekey: _done, ...rest } = found;
     const record: AccountRecord = { ...rest, file, iv, wrapped, layers: layers.map((layer) => layer.name), leftover: found.file };
-    await promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).put(record));
+    await writeAfter(db, found, record);
+  });
+}
+
+/** The store goes on under another id: its key, its layers and its file as they are. One write. False when there is none; an id that has a store keeps it. */
+export async function moveAccountRecord(from: string, to: string): Promise<boolean> {
+  return withDb(openDb, async (db) => {
+    const tx = db.transaction(ACCOUNTS, 'readwrite');
+    const done = transactionDone(tx);
+    const records = tx.objectStore(ACCOUNTS);
+    const found = await promisify(records.get(from)) as AccountRecord | undefined;
+    if (found && await promisify(records.get(to))) throw new Error('That id has a store');
+    if (found) {
+      records.put({ ...found, account: to });
+      records.delete(from);
+    }
+    await done;
+    return !!found;
   });
 }
 
@@ -225,7 +266,23 @@ export async function clearLeftover(account: string): Promise<void> {
     const found = await promisify(db.transaction(ACCOUNTS, 'readonly').objectStore(ACCOUNTS).get(account)) as AccountRecord | undefined;
     if (!found?.leftover) return;
     const { leftover: _gone, ...rest } = found;
-    await promisify(db.transaction(ACCOUNTS, 'readwrite').objectStore(ACCOUNTS).put(rest));
+    await writeAfter(db, found, rest);
+  });
+}
+
+/**
+ * Forgets the account's key and says what it was. In one go: a store that moved to another id
+ * between a look and this would lose its file to whoever removes the account.
+ */
+export async function takeAccountKey(account: string): Promise<AccountRecord | null> {
+  return withDb(openDb, async (db) => {
+    const tx = db.transaction(ACCOUNTS, 'readwrite');
+    const done = transactionDone(tx);
+    const records = tx.objectStore(ACCOUNTS);
+    const found = await promisify(records.get(account)) as AccountRecord | undefined;
+    records.delete(account);
+    await done;
+    return found ?? null;
   });
 }
 

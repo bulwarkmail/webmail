@@ -365,9 +365,9 @@ describe('a composer that is all its window shows', () => {
     expect(creations.map((draft) => draft.subject)).toEqual(['Autosaved after the move']);
   });
 
-  it('keeps the draft to itself when a plugin has a say in what is saved', async () => {
+  it.each(['onBeforeDraftAutoSave', 'onPrepareDraftSave'] as const)('keeps the draft in its window for %s', async name => {
     const rescueDraft = vi.fn(() => true);
-    const hook = emailHooks.onBeforeDraftAutoSave.register('test', (draft: unknown) => draft as never);
+    const hook = emailHooks[name].register('test', (draft: unknown) => draft as never);
     try {
       mount({ ownWindow: { rescueDraft } });
       fireEvent.change(subjectField(), { target: { value: 'Encrypted, say' } });

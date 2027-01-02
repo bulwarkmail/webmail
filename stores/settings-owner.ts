@@ -43,6 +43,30 @@ export function writeSettingsOwner(accountId: string | null): void {
   writeText(SETTINGS_OWNER_KEY, accountId || null);
 }
 
+// The account whose settings this tab has in memory. Another tab can write its
+// own account's into the storage without this one taking them over. Undefined
+// until settings sync starts: then the storage says it.
+let shownOwner: string | null | undefined;
+const shownOwnerListeners = createListeners<[]>();
+
+export const shownSettingsOwner = (): string | null | undefined => shownOwner;
+
+export const onShownSettingsOwnerChange = shownOwnerListeners.subscribe;
+
+export function setShownSettingsOwner(accountId: string | null | undefined): void {
+  shownOwner = accountId;
+  shownOwnerListeners.notify();
+}
+
+// Whether this server offers settings sync; undefined until its config is here.
+let syncOffered: boolean | undefined;
+
+export const settingsSyncOffered = (): boolean | undefined => syncOffered;
+
+export function noteSettingsSyncOffered(offered: boolean | undefined): void {
+  syncOffered = offered;
+}
+
 /** The settings load of this account finished, with or without a copy. */
 export function settleSettingsLoad(accountId: string, outcome: SettingsLoadOutcome): void {
   settledLoads.set(accountId, outcome);

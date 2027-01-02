@@ -85,6 +85,10 @@ export type DesktopHandoffBundle =
       custom: boolean;
       /** From a typed password, not a provider's page: a password account, as the user knows it. */
       password_login?: boolean;
+      /** Client that minted the tokens for a password login (configured, default, or registered) or a typed server. */
+      client_id?: string;
+      /** True when `client_id` was dynamically registered by Bulwark itself (never takes a client secret). */
+      client_registered?: boolean;
       username?: string;
       access_token: string;
       refresh_token?: string;
@@ -312,7 +316,7 @@ export function resetHandoffStoreForTests(): void {
 // attempt, so guessing is hopeless either way; these keep one client from
 // filling the store or hammering the redeem route.
 const createBudget = createFailureBudget({ name: 'handoff-create', clientMax: 10, globalMax: Infinity });
-const redeemBudget = createFailureBudget({ name: 'handoff-redeem', clientMax: 10, globalMax: Infinity });
+const redeemBudget = createFailureBudget({ name: 'handoff-redeem', clientMax: 10, widerMax: [40, 80], globalMax: Infinity });
 const desktopParkBudget = createFailureBudget({ name: 'desktop-handoff-park', clientMax: 10, globalMax: Infinity });
 
 /** Count one parked sign-in for `client`; false when it is over its limit. */

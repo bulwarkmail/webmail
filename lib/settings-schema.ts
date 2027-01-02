@@ -274,8 +274,11 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('emailAlwaysLightMode', 'reading', `${EB}always_light_mode.label`),
   bool('alwaysCollapseQuotes', 'reading', `${EB}always_collapse_quotes.label`),
   bool('showConversationInReader', 'reading', `${EB}show_conversation.label`),
+  bool('desktopClicks', 'reading', `${EB}desktop_clicks.label`),
   choice('mailAttachmentAction', 'reading', `${EB}attachment_click_action.label`,
     opts(`${EB}attachment_click_action.`, ['preview', 'download'])),
+  choice('attachmentPreviewIn', 'reading', `${EB}attachment_preview_in.label`,
+    opts(`${EB}attachment_preview_in.`, ['window', 'mail-area'], { 'mail-area': 'mail_area' })),
   bool('attachmentImagePreviewsEnabled', 'reading', `${EB}attachment_image_previews.label`),
   bool('hideInlineImageAttachments', 'reading', `${EB}hide_inline_image_attachments.label`),
   entry('attachmentActions', 'reading', `${EB}attachment_actions.label`, {
@@ -377,6 +380,8 @@ const ENTRIES: SettingSchemaEntry[] = [
   bool('enableCalendarTasks', 'calendar', `${CAL}enable_tasks`, { gate: 'calendarTasksEnabled' }),
   bool('showTasksOnCalendar', 'calendar', `${CAL}show_tasks_on_calendar`, { gate: 'calendarTasksEnabled' }),
   bool('showTasksApp', 'calendar', `${CAL}show_tasks_app`, { gate: 'calendarTasksEnabled' }),
+  choice('taskSortOrder', 'calendar', 'calendar.tasks.sort_by',
+    opts('calendar.tasks.sort_', ['default', 'manual']), { gate: 'calendarTasksEnabled' }),
 
   // --- Contacts ---
   bool('groupContactsByLetter', 'contacts', 'settings.contacts.group_by_letter_label'),
@@ -478,8 +483,10 @@ export const DENIED_SETTINGS: readonly string[] = [
   'folderIcons', 'folderCountModes', 'favoriteFolders', 'favoriteFolderNames', 'preferredIdentityIds', 'signatureSources', 'replyOnlyIdentities',
   // Saved search criteria can contain private text and belong to their account.
   'savedSearches',
+  // Dismissed contact duplicate pairs belong to their login and merge per pair.
+  'dismissedContactDuplicates',
   // App bookkeeping and UI state, not preferences.
-  'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
+  'onboardingCompleted', 'tourCompleted', 'emailKeywordsChoiceTracked', 'emailKeywordsMoved', 'mvUnreadSectionCollapsed', 'mvEverythingElseCollapsed',
   'vacationCalendarBlocks', 'explicitSettings', 'proofreadingNoticeSeen',
   // Trusts headers another account on the server can forge (Lite only).
   'stalwartSpamHeaders',
@@ -509,7 +516,7 @@ export const NOT_YET_SETTINGS: readonly string[] = [
   // Set where it is used: the table's header.
   'tableColumns',
   // Only a theme sets these, and what it lays over the settings (lib/theme-layout.ts).
-  'cardLines', 'desktopClicks', 'listHeader', 'listHeaderActions', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'iconStyle', 'paneSizes', 'emptyPane', 'attachmentsBelow',
+  'cardLines', 'listHeader', 'listHeaderActions', 'quickFilter', 'topBar', 'statusBar', 'hideSingleTab', 'folderHeader', 'folderModes', 'railFolded', 'railSettingsWithApps', 'iconStyle', 'paneSizes', 'emptyPane', 'attachmentsBelow',
   'messageMenuIcons', 'selectionSummary', 'composeInWindow', 'composeFullArea', 'composerSendFooter', 'keySet', 'themeLayerId', 'ownLayout', 'themeOverrides',
 ];
 

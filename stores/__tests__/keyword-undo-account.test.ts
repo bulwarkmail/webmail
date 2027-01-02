@@ -80,4 +80,46 @@ describe('Undo of a keyword change', () => {
     await undone();
     expect(useEmailStore.getState().emails[0].keywords).toEqual({});
   });
+
+  it('keeps $seen, $flagged, other tags and unread counts when undoing a tag, star or read change on an open unlisted message', async () => {
+    const start = { $seen: true, $flagged: true, '$label:keep': true };
+    const open = mail('a', start);
+    useEmailStore.setState({
+      selectedMailbox: 'a',
+      mailboxes: [{ ...mailboxes[0], totalEmails: 5, unreadEmails: 2 }, mailboxes[1]] as never,
+      emails: [],
+      selectedEmail: open,
+    });
+
+    // 1. Tag added, then undone: must keep $seen, $flagged, $label:keep and unreadEmails = 2.
+    const tagPoints = keywordRestorePoints(useEmailStore.getState, [open], ['$label:work']);
+    await useEmailStore.getState().patchEmailKeywords(first, 'same', { '$label:work': true }, tagPoints[0].key, tagPoints[0].source);
+    recordQuietUndo('Tagged', undoKeywordAction(useEmailStore.getState, first, tagPoints, labels));
+    expect(useEmailStore.getState().selectedEmail?.keywords).toEqual({ ...start, '$label:work': true });
+    undoLatest();
+    await undone();
+    expect(useEmailStore.getState().selectedEmail?.keywords).toEqual(start);
+    expect(useEmailStore.getState().mailboxes[0].unreadEmails).toBe(2);
+
+    // 2. Star removed, then undone: must keep $seen and $label:keep.
+    const starPoints = keywordRestorePoints(useEmailStore.getState, [useEmailStore.getState().selectedEmail!], ['$flagged']);
+    await useEmailStore.getState().patchEmailKeywords(first, 'same', { $flagged: false }, starPoints[0].key, starPoints[0].source);
+    recordQuietUndo('Unstarred', undoKeywordAction(useEmailStore.getState, first, starPoints, labels));
+    expect(useEmailStore.getState().selectedEmail?.keywords).toEqual({ $seen: true, '$label:keep': true });
+    undoLatest();
+    await undone();
+    expect(useEmailStore.getState().selectedEmail?.keywords).toEqual(start);
+    expect(useEmailStore.getState().mailboxes[0].unreadEmails).toBe(2);
+
+    // 3. Marked unread, then undone: must keep $flagged and $label:keep and restore unreadEmails = 2.
+    const readPoints = keywordRestorePoints(useEmailStore.getState, [useEmailStore.getState().selectedEmail!], ['$seen']);
+    await useEmailStore.getState().patchEmailKeywords(first, 'same', { $seen: false }, readPoints[0].key, readPoints[0].source);
+    recordQuietUndo('Unread', undoKeywordAction(useEmailStore.getState, first, readPoints, labels));
+    expect(useEmailStore.getState().selectedEmail?.keywords).toEqual({ $flagged: true, '$label:keep': true });
+    expect(useEmailStore.getState().mailboxes[0].unreadEmails).toBe(3);
+    undoLatest();
+    await undone();
+    expect(useEmailStore.getState().selectedEmail?.keywords).toEqual(start);
+    expect(useEmailStore.getState().mailboxes[0].unreadEmails).toBe(2);
+  });
 });

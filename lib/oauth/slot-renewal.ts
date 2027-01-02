@@ -4,14 +4,14 @@ import { findServerById, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
-import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
+import { deleteCookie, getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { idTokenCookieName, storeIdToken } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
 import {
-  buildOAuthParams,
+  buildOAuthRequest,
   defaultClientOptions,
   getRequiredConfig,
-  getTokenEndpoint,
+  getTokenMetadata,
   DEFAULT_CLIENT_ID,
 } from '@/lib/oauth/token-exchange';
 import {
@@ -21,10 +21,13 @@ import {
   refreshTokenServerCookieName,
 } from '@/lib/oauth/tokens';
 import { customUpstreamCookieName, readCustomUpstream, writeCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
-import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { loggableError, readRefusal, type Refusal } from '@/lib/oauth/answer-summary';
+import type { OAuthRequest } from '@/lib/oauth/client-auth';
+import type { OAuthMetadata } from '@/lib/oauth/discovery';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
-import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
+import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
+import { makeRoomForTokens } from '@/lib/stalwart/auth-context';
 
 /**
  * Renewing a slot's access token with the refresh token in its cookie. The
@@ -44,9 +47,9 @@ export interface IssuedTokens {
 export type Redemption =
   /** Discovery or the token endpoint out of reach: an outage, not a sign-out. */
   | { kind: 'unreachable'; message: string }
-  /** The token endpoint answered with an error: its OAuth `error` code, never the body. */
-  | { kind: 'refused'; status: number; error: string | null }
-  | { kind: 'issued'; tokens: IssuedTokens };
+  /** The token endpoint answered with an error. */
+  | { kind: 'refused'; refusal: Refusal }
+  | { kind: 'issued'; tokens: IssuedTokens; clientId?: string; clientRegistered?: boolean };
 
 /**
  * Cache the access token for the slot so a page reload can resume with it.
@@ -69,7 +72,7 @@ export function cacheAccessToken(
   const value = encodeCachedAccessToken(accessToken, expiresIn);
   if (!value || !fitsSetCookieBudget([...otherCookieValues, value])) {
     // Drop any stale entry rather than leaving a mismatch.
-    if (cookieStore.get(name)) cookieStore.delete(name);
+    if (cookieStore.get(name)) deleteCookie(cookieStore, name);
     return null;
   }
   // The value carries its own expiry, so a session cookie needs no maxAge.
@@ -83,6 +86,12 @@ export interface TokenServer {
   serverId: string | null;
   /** The server the user typed, when it came from one (lib/oauth/custom-upstream.ts). */
   upstream: CustomUpstream | null;
+  /** OAuth client id that minted this token for a password login on a configured server, when sealed in the stamp. */
+  clientId?: string;
+  /** True when `clientId` was dynamically registered by Bulwark itself (never takes a client secret). */
+  clientRegistered?: boolean;
+  /** The mail server issued the token for a password login, so discovery stays on it. */
+  passwordLogin?: boolean;
 }
 
 /**
@@ -119,7 +128,13 @@ export async function refreshTokenServer(
     // the renewal writes it again (storeRenewedTokens).
     if (stamp.customServer && record?.serverUrl !== stamp.customServer) return null;
     // A record left behind by an earlier sign-in in this slot is not this token's.
-    server = { serverId: stamp.serverId, upstream: stamp.customServer ? record : null };
+    server = {
+      serverId: stamp.serverId,
+      upstream: stamp.customServer ? record : null,
+      ...(!stamp.customServer && stamp.clientId ? { clientId: stamp.clientId } : {}),
+      ...(!stamp.customServer && stamp.clientRegistered ? { clientRegistered: true } : {}),
+      ...(!stamp.customServer && stamp.passwordLogin ? { passwordLogin: true } : {}),
+    };
   } else if (stamp) {
     // Only the desktop build wrote typed-server records before stamps named
     // the server; elsewhere a record next to such a stamp is not this token's.
@@ -151,34 +166,60 @@ export function isTokenServer(server: TokenServer, serverUrl: string): boolean {
   return issuedFor !== null && normalizeUrl(issuedFor) === normalizeUrl(serverUrl);
 }
 
-async function redeem(refreshToken: string, serverId: string | null, upstream: CustomUpstream | null): Promise<Redemption> {
+async function redeem(
+  refreshToken: string,
+  serverId: string | null,
+  upstream: CustomUpstream | null,
+  clientId?: string,
+  clientRegistered?: boolean,
+  passwordLogin?: boolean,
+): Promise<Redemption> {
   // The refresh token may have been minted by the password+TOTP login route,
   // which works without a configured OAuth client by falling back to the
   // default client id - refreshing must fall back the same way (#873).
   let response: Response;
+  let request: OAuthRequest;
+  let metadata: OAuthMetadata;
+  let resolvedClientId: string | undefined;
+  let resolvedClientRegistered: boolean | undefined;
   try {
-    const options = upstream ? { upstream } : { fallbackClientId: DEFAULT_CLIENT_ID };
-    const tokenEndpoint = await getTokenEndpoint(serverId, options);
-    const { discoveryUrl } = getRequiredConfig(serverId, options);
-    const params = buildOAuthParams({
+    const mailServerIssuer = Boolean(clientId || clientRegistered || passwordLogin);
+    const clientOptions = await defaultClientOptions(serverId, upstream, {
+      ...(clientId ? { clientId } : {}),
+      ...(clientRegistered ? { clientRegistered: true } : {}),
+      ...(mailServerIssuer ? { mailServerIssuer: true } : {}),
+    });
+    resolvedClientId = clientOptions.clientId;
+    resolvedClientRegistered = clientOptions.clientRegistered;
+    metadata = await getTokenMetadata(serverId, clientOptions);
+    const { discoveryUrl, trustedUrls } = getRequiredConfig(serverId, clientOptions);
+    request = buildOAuthRequest({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
-    }, serverId, await defaultClientOptions(serverId, upstream));
-    response = await observeUpstream('oauth', () => fetchProviderEndpoint(tokenEndpoint, {
+    }, metadata, serverId, clientOptions);
+    const { headers, body } = request;
+    response = await observeUpstream('oauth', () => fetchProviderEndpoint(metadata.token_endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: params.toString(),
-      // Never follow a redirect with the refresh token in the body: the
+      headers,
+      body,
+      // Never follow a redirect with the refresh token and client secret: the
       // endpoint was validated, its redirect target was not.
       redirect: 'error',
-    }, { discoveryUrl, upstream }));
+    }, { discoveryUrl, upstream, trustedUrls }));
   } catch (error) {
     return { kind: 'unreachable', message: loggableError(error) };
   }
-  if (!response.ok) return { kind: 'refused', status: response.status, error: oauthErrorCode(await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => '')) };
+  if (!response.ok) return { kind: 'refused', refusal: await readRefusal(response, request) };
   const answer = await readJsonCapped<IssuedTokens>(response, OAUTH_ANSWER_MAX_BYTES)
     .then((tokens) => ({ tokens }), (error: unknown) => ({ error }));
-  if ('tokens' in answer) return { kind: 'issued', tokens: answer.tokens };
+  if ('tokens' in answer) {
+    return {
+      kind: 'issued',
+      tokens: answer.tokens,
+      ...(resolvedClientId ? { clientId: resolvedClientId } : {}),
+      ...(resolvedClientRegistered ? { clientRegistered: true } : {}),
+    };
+  }
   // The answer broke off or its deadline passed: an outage like no answer at all.
   if (!(answer.error instanceof SyntaxError || answer.error instanceof UpstreamBodyTooLargeError)) {
     return { kind: 'unreachable', message: loggableError(answer.error) };
@@ -221,12 +262,19 @@ function drop(key: string, kept: KeptRedemption): void {
  * it again. A failed one is forgotten at once. All of this is per process:
  * replicas don't share it.
  */
-export function redeemRefreshToken(refreshToken: string, serverId: string | null, upstream: CustomUpstream | null): Promise<Redemption> {
+export function redeemRefreshToken(
+  refreshToken: string,
+  serverId: string | null,
+  upstream: CustomUpstream | null,
+  clientId?: string,
+  clientRegistered?: boolean,
+  passwordLogin?: boolean,
+): Promise<Redemption> {
   const spent = refreshTokenHash(refreshToken);
   const key = `${serverId ?? ''}\n${spent}`;
   const found = redemptions.get(key);
   if (found) return found.pending;
-  const kept: KeptRedemption = { pending: redeem(refreshToken, serverId, upstream), spent };
+  const kept: KeptRedemption = { pending: redeem(refreshToken, serverId, upstream, clientId, clientRegistered, passwordLogin), spent };
   redemptions.set(key, kept);
   kept.pending.then((result) => {
     if (result.kind !== 'issued' || !result.tokens.access_token || wasSignedOut(refreshToken)) {
@@ -295,12 +343,15 @@ export function storeRenewedTokens(
         ...(age.stamp?.account ? { account: age.stamp.account } : {}),
         serverId: server.serverId,
         ...(server.upstream ? { customServer: server.upstream.serverUrl } : {}),
+        ...(server.clientId ? { clientId: server.clientId } : {}),
+        ...(server.clientRegistered ? { clientRegistered: true } : {}),
+        ...(server.passwordLogin ? { passwordLogin: true } : {}),
       }, options);
     }
     // Written again with the token's lifetime, so neither runs out before it.
     const serverCookie = refreshTokenServerCookieName(slot);
     if (server.serverId) cookieStore.set(serverCookie, server.serverId, options);
-    else if (cookieStore.get(serverCookie)) cookieStore.delete(serverCookie);
+    else if (cookieStore.get(serverCookie)) deleteCookie(cookieStore, serverCookie);
     if (server.upstream) writeCustomUpstream(cookieStore, slot, server.upstream, remember);
   }
 
@@ -311,5 +362,6 @@ export function storeRenewedTokens(
   if (typeof tokens.id_token === 'string' && cookieStore.get(idTokenCookieName(slot))) {
     storeIdToken(cookieStore, slot, tokens.id_token, basePath, [tokens.refresh_token, cachedAccessToken], remember);
   }
+  makeRoomForTokens(cookieStore, slot, [tokens.refresh_token, cachedAccessToken]);
   return { accessToken: tokens.access_token, expiresIn };
 }

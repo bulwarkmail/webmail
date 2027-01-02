@@ -94,6 +94,55 @@ test("hot paths stay within their render and request budget", async ({ page }, t
   }
 });
 
+test("hovering message rows does not force a layout per row (#2742)", async ({ page, context }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^sign in$/i }).first().click();
+  await page.waitForFunction((sel) => /#\d+/.test(document.querySelector(sel)?.textContent ?? ""), LIST, { timeout: 60_000 });
+  await page.waitForTimeout(1000);
+
+  // Measure row boxes and park the pointer inside the list's column before the
+  // trace starts so neither boundingBox() probes nor crossing the sidebar
+  // trigger layout work during the traced hover sweep.
+  const boxes: Array<{ x: number; y: number; width: number; height: number }> = [];
+  for (let i = 0; i < 6; i++) {
+    const box = await page.locator(`${LIST} [data-index="${i}"]`).first().boundingBox();
+    expect(box, `row ${i} bounding box`).not.toBeNull();
+    boxes.push(box!);
+  }
+  await page.mouse.move(boxes[0].x + boxes[0].width * 0.4, Math.max(4, boxes[0].y - 12));
+  await page.waitForTimeout(200);
+
+  const cdp = await context.newCDPSession(page);
+  const events: Array<{ name?: string; ph?: string; args?: { beginData?: { stackTrace?: unknown[] } } }> = [];
+  cdp.on("Tracing.dataCollected", (params: { value?: typeof events }) => {
+    if (Array.isArray(params.value)) events.push(...params.value);
+  });
+  const done = new Promise<void>((resolve) => cdp.once("Tracing.tracingComplete", () => resolve()));
+  await cdp.send("Tracing.start", {
+    traceConfig: {
+      includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline.stack"],
+      excludedCategories: ["*"],
+    },
+    transferMode: "ReportEvents",
+  });
+  try {
+    for (const box of boxes) {
+      await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5, { steps: 3 });
+      await page.waitForTimeout(150);
+    }
+  } finally {
+    await cdp.send("Tracing.end");
+    await done;
+  }
+
+  const forcedLayouts = events.filter(
+    (ev) => ev.name === "Layout" && (ev.ph === "X" || ev.ph === "B") && Array.isArray(ev.args?.beginData?.stackTrace) && ev.args!.beginData!.stackTrace!.length > 0,
+  );
+  // None as it should be; three per row before. One from a timer that happens
+  // to run meanwhile is no reason to fail.
+  expect(forcedLayouts.length, "forced layouts while hovering 6 message rows").toBeLessThan(6);
+});
+
 /**
  * Post-quantum code (lib/pqc and @noble/post-quantum) loads on demand: when
  * app lock seals or opens, and when a pop-out asks another window for

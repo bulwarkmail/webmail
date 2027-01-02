@@ -49,7 +49,8 @@ import {
   type OutboxEntry,
 } from './queue';
 import { isLocalBlobId, type OutboxError } from '@/lib/store/outbox/items';
-import { visibleAccounts } from './state';
+import { isUndoWindow } from '@/lib/held-send';
+import { isUndecided, loginsToForget, noteLoginForgotten, visibleAccounts } from './state';
 import type { OfflineNotice } from './offline-mode';
 import type { ReplyAnswer } from '@/lib/outgoing/composer-send-options';
 import { errorMessage } from '@/lib/error-message';
@@ -193,11 +194,14 @@ async function sendEntry(account: string, client: JMAPClient, entry: OutboxEntry
   return send(...args);
 }
 
+/** Held by the tab that sends for the account. */
+const flushLockName = (account: string) => `bulwark-offline-flush:${account}`;
+
 /** Sends what waits for an account, one tab at a time. */
 export async function flushQueue(account: string, client: JMAPClient, deps: FlushDeps): Promise<void> {
   const locks = webLocks();
   const run = () => flushLocked(account, client, deps, locks !== null);
-  if (locks) await locks.request(`bulwark-offline-flush:${account}`, run);
+  if (locks) await locks.request(flushLockName(account), run);
   else await run();
 }
 
@@ -218,9 +222,14 @@ export function forgetOrphanCheck(): void {
   orphansCheckedAt.clear();
 }
 
-/** Marks sends of closed tabs uncertain (they may have gone out). */
+/**
+ * Marks sends of closed tabs uncertain (they may have gone out). With an
+ * `account` the caller holds its flush lock; without one, an account a tab is
+ * sending for is left out: its upload can take longer than SENDING_STALE_MS.
+ */
 export async function settleStaleSends(account?: string, now = Date.now()): Promise<void> {
-  const accounts = account ? [account] : visibleAccounts();
+  const held = account ? [] : (await webLocks()?.query?.().catch(() => undefined))?.held?.map((lock) => lock.name) ?? [];
+  const accounts = account ? [account] : visibleAccounts().filter((id) => !held.includes(flushLockName(id)));
   // One account's store in trouble doesn't hold up another's.
   await Promise.allSettled(accounts.map((id) => getStore().area(id, 'outbox.settleStale', { before: now - SENDING_STALE_MS })));
 }
@@ -253,17 +262,22 @@ function sendDrafts(account: string, client: JMAPClient, deps: FlushDeps, locked
 
 /**
  * Old versions in another login, now that their replacement is up. Best effort,
- * and only while still a draft there: an old copy is the worst that can come of it.
+ * and only the very message, while still a draft there: an old copy is the worst that can come of it.
  */
 async function removeVersionsElsewhere(account: string): Promise<void> {
   const store = getStore();
+  // Noted for whoever had that login before. A store that can't forget them now removes none of them.
+  const kept = new Set<string>();
+  for (const login of loginsToForget(account)) {
+    await store.area(account, 'drafts.forgetElsewhere', { login }).then(() => noteLoginForgotten(account, login), () => { kept.add(login); });
+  }
   for (const row of await store.area<DraftElsewhere[]>(account, 'drafts.elsewhereReady')) {
-    const other = useAuthStore.getState().getClientForAccount?.(row.login);
+    const other = kept.has(row.login) || isUndecided(row.login) ? null : useAuthStore.getState().getClientForAccount?.(row.login);
     if (!other) continue;
     try {
-      const response = await other.requestNetworkOnly([['Email/get', { accountId: row.jmap ?? other.getAccountId(), ids: [row.recordId], properties: ['keywords'] }, '0']]);
-      const email = response.methodResponses?.[0]?.[1]?.list?.[0] as { keywords?: Record<string, boolean> } | undefined;
-      if (email?.keywords?.$draft) await other.deleteEmail(row.recordId, row.jmap ?? undefined);
+      const response = await other.requestNetworkOnly([['Email/get', { accountId: row.jmap ?? other.getAccountId(), ids: [row.recordId], properties: ['blobId', 'keywords'] }, '0']]);
+      const email = response.methodResponses?.[0]?.[1]?.list?.[0] as { blobId?: string; keywords?: Record<string, boolean> } | undefined;
+      if (email?.keywords?.$draft && row.blobId && email.blobId === row.blobId) await other.deleteEmail(row.recordId, row.jmap ?? undefined);
       await store.area(account, 'drafts.elsewhereDone', { id: row.id });
     } catch {
       // That login's server may be down too. It waits.
@@ -290,13 +304,17 @@ async function lookUp(client: JMAPClient, entry: OutboxEntry): Promise<RetryDeci
   const fromEmail = entry.item.kind === 'email' ? entry.item.args[6] as string | undefined : undefined;
   const jmap = await client.resolveSendAccountId(fromEmail);
   const options = entry.item.kind === 'email' ? entry.item.args[15] as { noSentCopy?: boolean } | undefined : undefined;
+  const attemptAt = entry.firstAttemptAt ?? entry.createdAt;
+  const sendAt = entry.item.kind === 'email' ? entry.item.args[13] as string | undefined : entry.item.delayedUntil;
   return decideRetry(io, {
     jmap,
     submissionJmap: client.submissionAccountFor(jmap),
     messageId: entry.messageId,
-    attemptAt: entry.firstAttemptAt ?? entry.createdAt,
+    attemptAt,
     now: Date.now(),
     copyKept: entry.item.kind === 'raw' ? !entry.item.submitOnly : !options?.noSentCopy,
+    // The Undo delay is a time too, but one nobody can cancel after a lost answer.
+    scheduled: !!sendAt && !isUndoWindow(sendAt, attemptAt),
   });
 }
 

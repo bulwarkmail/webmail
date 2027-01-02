@@ -422,3 +422,162 @@ describe('deleting one message of a conversation (#2124)', () => {
     expect(screen.queryByTestId('conversation-message-delete')).not.toBeInTheDocument();
   });
 });
+
+describe('moving and labelling one message of a conversation (#2703)', () => {
+  const blobSource = { client: { getAccountId: () => 'acc' } as unknown as IJMAPClient, clientAccountId: 'login-a' };
+  const folders = [
+    ...mailboxes,
+    { id: 'archive', name: 'Archive', role: 'archive', parentId: null, myRights: { mayAddItems: true } },
+  ] as unknown as Mailbox[];
+
+  beforeEach(() => {
+    useSettingsStore.setState({ emailKeywords: [{ id: 'work', label: 'Work', color: 'blue' }] });
+  });
+
+  it.each([
+    ['default layout', false, 'default'],
+    ['Mountain View', false, 'mountain-view'],
+    ['phone thread', true, 'default'],
+  ] as const)("moves and labels only the message behind the ⋮ in %s", (_, phone, interfaceLayout) => {
+    useSettingsStore.setState({ interfaceLayout });
+    const onMove = vi.fn();
+    const onTag = vi.fn();
+    const open = newest();
+    const emails = [older(), open];
+    const { container } = render(phone ? (
+      <ThreadConversationView thread={{ threadId: 't1', emails, latestEmail: open } as never}
+        emails={emails} onBack={() => {}} blobSource={blobSource}
+        onMoveMessage={onMove} onSetMessageTag={onTag}
+        actions={{ mailboxes: folders, selectedMailbox: 'inbox' }} />
+    ) : (
+      <EmailViewer email={open} mailboxes={folders} selectedMailbox="inbox" currentMailboxRole="inbox"
+        mvConversation={emails} conversationPane blobSource={blobSource}
+        onMoveConversationEmail={(email, mailboxId, source) => onMove(email, mailboxId, source)}
+        onTagConversationEmail={(email, tagId, source) => onTag(email, tagId, source)} />
+    ));
+    const card = container.querySelector<HTMLElement>(phone
+      ? '[data-conversation-message="m1"]'
+      : '[data-mv-conversation-expanded][data-email-id="m1"]')!;
+
+    fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
+    fireEvent.click(screen.getByTestId('conversation-message-move'));
+    fireEvent.click(screen.getByTestId('move-to:archive'));
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(onMove.mock.calls[0][0].id).toBe('m1');
+    expect(onMove.mock.calls[0][1]).toBe('archive');
+    if (!phone) expect(onMove.mock.calls[0][2]).toMatchObject({ clientAccountId: 'login-a' });
+
+    // The open message's own ⋮ moves the open message, not the one just moved.
+    const menus = [...container.querySelectorAll<HTMLElement>('[data-conversation-message-menu]')].filter((menu) => !card.contains(menu));
+    expect(menus).toHaveLength(1);
+    fireEvent.click(menus[0]);
+    fireEvent.click(screen.getByTestId('conversation-message-tag'));
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Work' }));
+    expect(onTag).toHaveBeenCalledTimes(1);
+    expect(onTag.mock.calls[0][0].id).toBe('m2');
+    expect(onTag.mock.calls[0][1]).toBe('work');
+  }, 30_000);
+
+  it('offers neither Move nor Tag for a draft in the phone thread', () => {
+    const draft = mail(3, 'Draft body', { keywords: { $draft: true, $seen: true } });
+    const emails = [older(), draft];
+    const { container } = render(
+      <ThreadConversationView thread={{ threadId: 't1', emails, latestEmail: emails[0] } as never}
+        emails={emails} onBack={() => {}} blobSource={blobSource}
+        onMoveMessage={vi.fn()} onSetMessageTag={vi.fn()}
+        actions={{ mailboxes: folders, selectedMailbox: 'inbox' }} />,
+    );
+    fireEvent.click(within(container.querySelector<HTMLElement>('[data-thread-email-id="m3"]')!).getByTestId('conversation-draft-label'));
+    const card = container.querySelector<HTMLElement>('[data-conversation-message="m3"]')!;
+    fireEvent.click(within(card).getByRole('button', { name: 'more_actions' }));
+    expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
+  });
+
+  it('hides Move and Tag in a read-only shared folder and in a read-only own account', async () => {
+    const { ConversationMessageMenu } = await import('../conversation-message-menu');
+    const { EmailContextMenu } = await import('../email-context-menu');
+
+    const roFolder = {
+      id: 'shared:inbox', originalId: 'inbox', name: 'Inbox', role: 'inbox', isShared: true, accountId: 'shared',
+      myRights: { mayReadItems: true, mayAddItems: false, mayRemoveItems: false, maySetSeen: true, maySetKeywords: false },
+    } as unknown as Mailbox;
+    const ownArchive = { id: 'archive', name: 'Archive', role: 'archive', accountId: 'acc', myRights: { mayAddItems: true } } as unknown as Mailbox;
+    const sharedMsg = mail(1, 'Shared', { mailboxIds: { 'shared:inbox': true } });
+    const sharedClient = {
+      getAccountId: () => 'acc',
+      getSieveAccountId: () => null,
+      getAccountInfo: (id: string) => ({ name: id, isPersonal: id === 'acc', isReadOnly: false, accountCapabilities: {} }),
+    } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: sharedClient, activeAccountId: 'login-a' } as never);
+
+    const { unmount } = render(
+      <>
+        <ConversationMessageMenu
+          email={sharedMsg} blobSource={{ client: sharedClient, clientAccountId: 'login-a', accountId: 'shared' }}
+          mailboxes={[ownArchive, roFolder]} selectedMailbox="shared:inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+        <EmailContextMenu
+          email={sharedMsg} position={{ x: 0, y: 0 }} isOpen onClose={vi.fn()} menuRef={{ current: null }}
+          mailboxes={[ownArchive, roFolder]} selectedMailbox="shared:inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-move-to')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-tag')).not.toBeInTheDocument();
+    unmount();
+
+    // Read-only own account where mailboxes omit accountId.
+    const roOwnClient = {
+      getAccountId: () => 'acc-ro',
+      getSieveAccountId: () => null,
+      getAccountInfo: (id: string) => (id === 'acc-ro' ? { name: 'RO', isPersonal: true, isReadOnly: true, accountCapabilities: {} } : null),
+    } as unknown as IJMAPClient;
+    useAuthStore.setState({ client: roOwnClient, activeAccountId: 'login-a' } as never);
+    const ownFolders = [
+      { id: 'inbox', name: 'Inbox', role: 'inbox', myRights: { mayAddItems: true, mayRemoveItems: true, maySetKeywords: true } },
+      { id: 'archive', name: 'Archive', role: 'archive', myRights: { mayAddItems: true, mayRemoveItems: true, maySetKeywords: true } },
+    ] as unknown as Mailbox[];
+    const ownMsg = mail(2, 'Own', { mailboxIds: { inbox: true } });
+
+    render(
+      <>
+        <ConversationMessageMenu
+          email={ownMsg} blobSource={{ client: roOwnClient, clientAccountId: 'login-a' }}
+          mailboxes={ownFolders} selectedMailbox="inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+        <EmailContextMenu
+          email={ownMsg} position={{ x: 0, y: 0 }} isOpen onClose={vi.fn()} menuRef={{ current: null }}
+          mailboxes={ownFolders} selectedMailbox="inbox"
+          onMoveToMailbox={vi.fn()} onSetTag={vi.fn()} />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    expect(screen.queryByTestId('conversation-message-move')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('conversation-message-tag')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-move-to')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ctx-tag')).not.toBeInTheDocument();
+  });
+
+  it('messageFolderRights uses some for maySetKeywords and scopes bare folder ids to the owning account', async () => {
+    const { messageFolderRights } = await import('@/lib/move-targets');
+    const full = { mayReadItems: true, mayAddItems: true, mayRemoveItems: true, maySetSeen: true, maySetKeywords: true };
+    const ro = { mayReadItems: true, mayAddItems: false, mayRemoveItems: false, maySetSeen: true, maySetKeywords: false };
+    const inbox = { id: 'mb-1', name: 'Inbox', role: 'inbox', accountId: 'acc-own', myRights: full } as unknown as Mailbox;
+    const locked = { id: 'mb-ret', name: 'Retention', accountId: 'acc-own', myRights: ro } as unknown as Mailbox;
+    const client = { getAccountId: () => 'acc-own', getAccountInfo: () => ({ isReadOnly: false }) };
+
+    const dual = messageFolderRights(mail(3, 'Dual', { mailboxIds: { 'mb-1': true, 'mb-ret': true } }), [inbox, locked], 'acc-own', client, 'mb-1');
+    expect(dual.canMoveFrom).toBe(false);
+    expect(dual.canTag).toBe(true);
+
+    const roOwn = { id: 'mb-1', name: 'Locked', accountId: 'acc-own', isShared: false, myRights: ro } as unknown as Mailbox;
+    const writableTeam = { id: 'acc-team:mb-1', originalId: 'mb-1', name: 'Team', accountId: 'acc-team', isShared: true, myRights: full } as unknown as Mailbox;
+    const shared = messageFolderRights(mail(4, 'Team', { mailboxIds: { 'mb-1': true }, sourceAccountId: 'acc-team' }), [roOwn, writableTeam], 'acc-team', client, 'acc-team:mb-1');
+    expect(shared.canMoveFrom).toBe(true);
+    expect(shared.canTag).toBe(true);
+  });
+});

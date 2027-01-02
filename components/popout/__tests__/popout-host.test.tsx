@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
 import { useToastStore } from '@/stores/toast-store';
 import { useOfflineStore } from '@/lib/offline/state';
+import { emailHooks } from '@/lib/plugin-hooks';
 import { PopoutHost } from '../popout-host';
 
 // The main window's side of pop-outs. The next-intl mock returns the key.
@@ -296,6 +297,36 @@ describe('PopoutHost', () => {
     expect(client.createDraft.mock.calls[0][7]).toBe('old');
   });
 
+  it('keeps a closing window’s text for Continue draft when a handler declines', async () => {
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', () => false);
+    try {
+      render(<PopoutHost />);
+      await settle();
+      popout.post({ type: 'draft-rescue', draft: DRAFT });
+      await settle();
+      expect(client.createDraft).not.toHaveBeenCalled();
+      expect(takeRescuedDraft()).toMatchObject({ subject: 'Closing', unsaved: true });
+      expect(useToastStore.getState().toasts.map(item => item.title)).toEqual(['email_composer.plugin_save_failed']);
+    } finally {
+      hook.dispose();
+    }
+  });
+
+  it('copies new parts of a rescued draft to its shared mailbox', async () => {
+    const part = { name: 'part', type: 'application/octet-stream', size: 12, blobId: 'b' };
+    const hook = emailHooks.onPrepareDraftSave.register('prepare', draft => ({ ...draft, attachments: [part] }));
+    Object.assign(client, { resolveSendAccountId: async () => 'group', copyBlobs: async () => ({ b: 'copy' }) });
+    try {
+      render(<PopoutHost />);
+      await settle();
+      popout.post({ type: 'draft-rescue', draft: DRAFT });
+      await settle();
+      expect(client.createDraft.mock.calls[0][8]).toEqual([{ ...part, blobId: 'copy' }]);
+    } finally {
+      hook.dispose();
+    }
+  });
+
   it('confirms a quick reply saved for a closing message window', async () => {
     render(<PopoutHost />);
     await settle();
@@ -452,9 +483,9 @@ describe('PopoutHost', () => {
     render(<PopoutHost />);
     await settle();
     const releasesAt = new Date(Date.now() + 5000).toISOString();
-    popout.post({ type: 'sent', requestId: 'r3', notice: { accountId: 'alice', scheduled: true, releasesAt, heldSubmissionId: 'sub-9' } });
+    popout.post({ type: 'sent', requestId: 'r3', notice: { accountId: 'alice', scheduled: true, releasesAt, heldSubmissionId: 'sub-9', heldSubmissionAccountId: 'team' } });
     await settle();
-    expect(noteUndoHold).toHaveBeenCalledWith(client, 'sub-9', releasesAt);
+    expect(noteUndoHold).toHaveBeenCalledWith(client, 'sub-9', releasesAt, 'team');
   });
 
   it('says once that a closed pop-out kept its draft, with Open and Discard', async () => {

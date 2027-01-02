@@ -1,5 +1,6 @@
 // Admin dashboard types
 
+import { TOKEN_AUTH_METHODS } from '@/lib/oauth/client-auth';
 import type { ThemeLayout } from '@/lib/theme-layout';
 import type { OrganisationPolicy } from './organisation-policy';
 import type { PolicyScope } from './policy-scopes';
@@ -396,6 +397,11 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   // portal. The login page links there under the password field. Empty
   // shows no link. Only http(s) URLs are used.
   loginForgotPasswordUrl: { envVar: 'LOGIN_FORGOT_PASSWORD_URL', type: 'url', defaultValue: '' },
+  // The operator's words to users on the login page (#2068): in the card, or
+  // beside it with the split layout. The text takes paragraphs, bold, italic
+  // and links (components/auth/login-welcome.tsx). Empty shows nothing.
+  loginWelcomeTitle: { envVar: 'LOGIN_WELCOME_TITLE', type: 'string', defaultValue: '' },
+  loginWelcomeText: { envVar: 'LOGIN_WELCOME_TEXT', type: 'string', defaultValue: '' },
   // Where users get the source of the build they are running (AGPL-3.0 §13).
   // Operators of a modified build point it at their fork; the About card then
   // links there instead of the upstream repository (#1161). Empty = upstream.
@@ -464,6 +470,11 @@ export const CONFIG_ENV_MAP: Record<string, { envVar?: string; fileEnvVar?: stri
   oauthPasswordFallbackEnabled: { envVar: 'OAUTH_PASSWORD_FALLBACK_ENABLED', type: 'boolean', defaultValue: false },
   oauthClientId: { envVar: 'OAUTH_CLIENT_ID', type: 'string', defaultValue: '' },
   oauthClientSecret: { envVar: 'OAUTH_CLIENT_SECRET', fileEnvVar: 'OAUTH_CLIENT_SECRET_FILE', fileKey: "oauthClientSecretFile", type: 'string', defaultValue: '' },
+  // How the client secret goes to the provider: in the header, in the form
+  // body, or by what the provider announces (lib/oauth/client-auth.ts).
+  // JMAP_SERVERS entries with a secret of their own set their own
+  // oauth.tokenAuthMethod.
+  oauthTokenAuthMethod: { envVar: 'OAUTH_TOKEN_ENDPOINT_AUTH_METHOD', type: 'enum', defaultValue: 'auto', enumValues: [...TOKEN_AUTH_METHODS] },
   oauthIssuerUrl: { envVar: 'OAUTH_ISSUER_URL', type: 'url', defaultValue: '' },
   // Overrides only the user-facing authorize endpoint. Discovery, token exchange
   // and refresh continue to use the canonical OAUTH_ISSUER_URL. Lets a per-brand

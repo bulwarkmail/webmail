@@ -142,7 +142,11 @@ export function resumeSettingsSync(
   // resume loads and syncs its settings.
   const isActive = () => useAccountStore.getState().activeAccountId === account.id;
   return fetchConfig().then(config => {
-    if (!config.settingsSyncEnabled || !isActive()) return false;
+    if (!isActive()) return false;
+    if (!config.settingsSyncEnabled) {
+      useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'none');
+      return false;
+    }
     const load = useSettingsStore.getState().loadFromServer(account.username, account.serverUrl);
     const turn = settingsLoadTurn();
     return load.finally(() => {
@@ -151,7 +155,10 @@ export function resumeSettingsSync(
       if (identitiesLoaded) void identitiesLoaded.then(() => applyPreferredIdentity(set, account.id));
       else applyPreferredIdentity(set, account.id);
     });
-  }).catch(() => false);
+  }).catch(() => {
+    if (isActive()) useSettingsStore.getState().settleWithoutServerLoad?.(account.id, 'failed');
+    return false;
+  });
 }
 
 /**

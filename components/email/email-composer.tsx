@@ -55,6 +55,7 @@ import { ComposerBarCompactContext, ComposerBarLabelsFitContext, barLabelClasses
 import { ReplyTypeMenu, type ReplyKind } from "@/components/email/reply-type-menu";
 import { RecipientChipInput } from "@/components/email/recipient-chip-input";
 import { useRecipientAutocomplete } from "@/components/email/use-recipient-autocomplete";
+import { withTypeFromName } from "@/lib/media-type";
 import type { MessagePriority } from "@/lib/message-priority";
 import { readSelection as readEditorSelection, replaceTextareaRange } from "@/lib/plugin-sandbox/composer-edit";
 import { useComposerPluginBridge } from "./use-composer-plugin-bridge";
@@ -98,7 +99,8 @@ import { ComposerTitle } from "./composer-title";
 import { ComposerIdentityOptions } from "./composer-identity-options";
 import { ComposerDiscardButton, ComposerSendButton } from "./composer-send-buttons";
 import { canRenameChip, useComposerAttachmentActions } from "./use-composer-attachment-actions";
-import { useComposerClose } from "./use-composer-close";
+import { useComposerClose, type ComposerCloseOptions, type ComposerRequestClose } from "./use-composer-close";
+export type { ComposerCloseOptions, ComposerRequestClose };
 import { serializeEditorContent } from "@/components/email/quoted-html";
 import { containsEmbeddedSignature } from "@/components/email/signature-markers";
 import { buildInitialBody, withSignatureEmbedded } from "@/components/email/compose-initial-body";
@@ -169,7 +171,7 @@ import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
 import { appendHtmlSignature, appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
-import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
+import { finalizeOutgoing, runPreSendChecks, noteSendQuestion, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { sniffFile } from "@/lib/outgoing/send-check-payload";
@@ -193,8 +195,10 @@ import {
   parseRecipient,
   parseRecipientList,
   formatRecipientList,
+  asciiRecipients,
   expandRecipients,
   invalidRecipientAddresses,
+  recipientsAsTyped,
   waitForPendingUploads,
   extractUserAuthoredText,
   type Recipient,
@@ -223,7 +227,7 @@ import type { DesktopRecentFile } from "@/lib/desktop/types";
 import { RecentFilesMenuSection } from "@/components/email/recent-files-menu-section";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { noteComposerLanguage } from "@/lib/desktop/languages";
-import { toUnicodeEmail } from "@/lib/idn";
+import { isSendableDomain, toAsciiEmail, toUnicodeEmail } from "@/lib/idn";
 import { setComposerFileTarget } from "@/lib/desktop/window-files";
 import type { OpenDraft } from "@/lib/desktop/window-restore";
 import { useComposerEdits } from "@/hooks/use-composer-edits";
@@ -400,7 +404,7 @@ export interface EmailComposerProps {
    * can pass a follow-up that runs once the composer has actually closed.
    * Cancelling the dialog drops it, so the draft simply stays put.
    */
-  requestCloseRef?: React.MutableRefObject<((afterClose?: () => void) => void) | null>;
+  requestCloseRef?: React.MutableRefObject<ComposerRequestClose | null>;
   /**
    * `accountId`: the account the draft lives in, when not the own one (see
    * ComposerDraftData.draftAccountId). `localAccountId`: the login it was
@@ -1219,7 +1223,15 @@ function ComposerSession({
   };
   // Asks before sending at once when the account can't hold a message back.
   const { dialogProps: noDelayDialogProps, confirm: confirmNoDelay } = useConfirmDialog();
-  const { dialogProps: sendConfirmDialogProps, confirm: confirmSend } = useConfirmDialog();
+  const { dialogProps: sendConfirmDialogProps, confirm: rawConfirmSend } = useConfirmDialog();
+  const confirmSend: typeof rawConfirmSend = async (opts) => {
+    noteSendQuestion();
+    try {
+      return await rawConfirmSend(opts);
+    } finally {
+      noteSendQuestion();
+    }
+  };
   // Send's menu (schedule, plugins): the ContextMenu, as every menu (R6).
   const sendMenu = useContextMenu<null>();
   const showSendMenu = sendMenu.contextMenu.isOpen;
@@ -1416,7 +1428,7 @@ function ComposerSession({
   // may only accept the identity's own address there (Stalwart does), which
   // then shows in the Return-Path. Unless one of the account's identities owns
   // the override address - the send goes through that one - say so (#1009).
-  const overrideAddress = fromOverrideEnabled ? fromOverrideEmail.trim().toLowerCase() : '';
+  const overrideAddress = fromOverrideEnabled ? toAsciiEmail(fromOverrideEmail.trim()).toLowerCase() : '';
   const overrideEnvelopeFallback = overrideAddress && currentIdentity?.email
     && !identities.some((identity) => identity.email.toLowerCase() === overrideAddress
       && stripCrossAccountIdentityPrefix(identity.id).localAccountId === currentIdentityParts.localAccountId)
@@ -1769,7 +1781,7 @@ function ComposerSession({
       const hasUnenriched = recipients.some((r) => !r.extra?.enriched);
       if (!hasUnenriched) return;
 
-        const newChips = await emailHooks.onRecipientChipsChange.transform(recipients);
+        const newChips = recipientsAsTyped(await emailHooks.onRecipientChipsChange.transform(asciiRecipients(recipients)), recipients);
         const fullyEnriched = newChips.map((chip) => ({
           ...chip,
           extra: { ...chip.extra, enriched: true },
@@ -1902,13 +1914,13 @@ function ComposerSession({
       .map((r) => r.email.trim().toLowerCase()),
   ), [to, cc, bcc, bccInput, currentIdentity]);
   const findMentionContacts = useCallback((query: string) =>
-    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(s.email.trim().toLowerCase())),
+    getAutocomplete(query).filter((s) => !s.group && s.email && !onMessage.has(toAsciiEmail(s.email.trim()).toLowerCase())),
   [getAutocomplete, onMessage]);
   const addMentionedRecipient = useCallback((candidate: MentionCandidate) => {
     const field = candidate.addsTo === 'cc' ? 'cc' : 'to';
     const setter = field === 'cc' ? setCc : setTo;
     setter((prev) => {
-      const key = candidate.email.toLowerCase();
+      const key = toAsciiEmail(candidate.email).toLowerCase();
       if (expandRecipients(prev).some((r) => r.email.trim().toLowerCase() === key)) return prev;
       return [...prev, { name: candidate.name, email: candidate.email }];
     });
@@ -2193,7 +2205,7 @@ function ComposerSession({
   // before sending. Else the identity's address, with its sub-address tag.
   const overrideActive = fromOverrideEnabled && fromOverrideEmail.trim().length > 0;
   const sender: { fromEmail?: string; fromName?: string; envelopeMailFrom?: string } = overrideActive
-    ? { fromEmail: fromOverrideEmail.trim(), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: fromOverrideEmail.trim() }
+    ? { fromEmail: toAsciiEmail(fromOverrideEmail.trim()), fromName: fromOverrideName.trim() || undefined, envelopeMailFrom: toAsciiEmail(fromOverrideEmail.trim()) }
     : {
         fromEmail: currentIdentity?.email
           ? subAddressTag
@@ -2373,9 +2385,10 @@ function ComposerSession({
   }, [validationErrors.to]);
 
   const handleImageUpload = useCallback(async (
-    file: File,
+    picked: File,
   ): Promise<{ src: string; cid: string } | null> => {
     if (!client) return null;
+    const file = withTypeFromName(picked);
     pickedRef.current = true;
     // Into the account the message is written from, or nowhere.
     const uploadClient = composerClientRef.current;
@@ -2541,6 +2554,7 @@ function ComposerSession({
     }
 
     if (!opts?.handedIn) pickedRef.current = true;
+    files = files.map(withTypeFromName);
     // Let plugins veto each upload before it's queued.
     const allowedFiles: File[] = [];
     for (const file of files) {
@@ -3065,9 +3079,9 @@ function ComposerSession({
   // The draft as plugins see it: onDraftChange, the frames above and below
   // the body, and clicks on plugin entries in the Send menu.
   const draftSnapshot = () => ({
-    to: withInput(to, toInput).map(r => formatRecipient(r.name, r.email)),
-    cc: withInput(cc, ccInput).map(r => formatRecipient(r.name, r.email)),
-    bcc: withInput(bcc, bccInput).map(r => formatRecipient(r.name, r.email)),
+    to: asciiRecipients(withInput(to, toInput)).map(r => formatRecipient(r.name, r.email)),
+    cc: asciiRecipients(withInput(cc, ccInput)).map(r => formatRecipient(r.name, r.email)),
+    bcc: asciiRecipients(withInput(bcc, bccInput)).map(r => formatRecipient(r.name, r.email)),
     subject,
     htmlBody: plainTextMode ? '' : body,
     textBody: plainTextMode ? body : htmlToPlainText(body),
@@ -3399,7 +3413,10 @@ function ComposerSession({
   const cancelSendAttempt = useCallback(() => {
     sendAttemptRef.current?.controller.abort();
   }, []);
-  useEffect(() => cancelSendAttempt, [cancelSendAttempt]);
+  useEffect(() => () => {
+    if (!sentRef.current) cancelSendAttempt();
+  }, [cancelSendAttempt]);
+  const onSendAttemptSettledRef = useRef<(sent: boolean) => void>(() => {});
   const confirmingSendRef = useRef(false);
   // Warnings answered with "Send anyway", each keyed with what it looked at:
   // the subject, the text, the words a missing file was found in, the
@@ -3596,7 +3613,7 @@ function ComposerSession({
       // The identity's automatic Bcc (Identity.bcc) is the user's own setup,
       // not a recipient they picked: checks see only the typed Bcc.
       bcc: expandRecipients(withInput(bcc, bccInput)).map(r => r.email),
-      fromEmail: (fromOverrideEnabled && fromOverrideEmail.trim()) || currentIdentity?.email || undefined,
+      fromEmail: (overrideActive && sender.fromEmail) || currentIdentity?.email || undefined,
       identityId: currentIdentity?.id,
       mode,
       plainText: plainTextMode,
@@ -4023,6 +4040,7 @@ function ComposerSession({
       ...withInput(cc, ccInput),
       ...withInput(bcc, bccInput),
     ]);
+    if (overrideActive && !isSendableDomain(sender.fromEmail ?? '')) invalidRecipients.push(fromOverrideEmail.trim());
     if (invalidRecipients.length > 0) {
       toast.error(t('validation.invalid_recipients', { addresses: invalidRecipients.join(', ') }));
       return;
@@ -4070,10 +4088,12 @@ function ComposerSession({
       if (composerEdits.holdsEdits()) {
         if (confirmingSendRef.current) return;
         confirmingSendRef.current = true;
+        noteSendQuestion();
         try {
           if (!(await composerEdits.confirmSend())) return;
         } finally {
           confirmingSendRef.current = false;
+          noteSendQuestion();
         }
         if (isSendingRef.current || attempt.cancelled) return;
       }
@@ -4107,21 +4127,26 @@ function ComposerSession({
       toast.error(t('send_changed_while_sending'));
     } finally {
       stopWatching();
-      if (sendAttemptRef.current === attempt) sendAttemptRef.current = null;
+      if (sendAttemptRef.current === attempt) {
+        sendAttemptRef.current = null;
+        onSendAttemptSettledRef.current(sentRef.current);
+      }
     }
   };
 
   checkThenScheduleRef.current = () => void handleSend({ checkOnly: true });
 
   const {
-    cleanClose, emitClose, handleClose, handleDiscardClick, showCloseDialog,
+    cleanClose, emitClose, handleClose, handleDiscardClick, onSendAttemptSettled, showCloseDialog,
     isSavingAndClosing, saveFailureDialog, uploadWait,
   } = useComposerClose(draftVersion, draftSession, {
     onClose, onDiscardDraft, onRestoreDiscarded, onDiscardStarted, requestCloseRef,
-    attachmentsRef, cancelSendAttempt, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
+    attachmentsRef, composerRootRef, cancelSendAttempt, clearStateSnapshot, finishEdits: () => composerEdits.finish(),
     hasDraftContent: () => draftHasContent(draftRecipients().toAddresses),
+    isSendActive: () => !!sendAttemptRef.current && !sendAttemptRef.current.cancelled,
     keptDraftToastRef,
   });
+  onSendAttemptSettledRef.current = onSendAttemptSettled;
 
   // Moves the draft to its own window. The window opens first, inside the
   // click, and waits; this window saves what the server doesn't have yet,
@@ -5023,7 +5048,9 @@ function ComposerSession({
                     value={fromOverrideEmail}
                     onChange={(e) => { markSenderEdited(); setFromOverrideEmail(e.target.value); }}
                     placeholder={t('from_override.email_placeholder')}
-                    type="email"
+                    type="text"
+                    inputMode="email"
+                    autoCapitalize="none"
                     className="h-7 text-sm flex-[2] min-w-32 font-mono"
                     aria-label={t('from_override.email_label')}
                   />
@@ -5218,7 +5245,7 @@ function ComposerSession({
                   onClick={() => setShowDockFrom((v) => !v)}
                   className={cn("text-xs h-7 px-2", dockFromShown && "bg-muted")}
                   aria-pressed={dockFromShown}
-                  title={currentIdentity?.email ? `${t('from')}: ${currentIdentity.email}` : t('from')}
+                  title={currentIdentity?.email ? `${t('from')}: ${toUnicodeEmail(currentIdentity.email)}` : t('from')}
                   data-testid="composer-dock-from"
                 >
                   {t('from')}

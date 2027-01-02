@@ -13,7 +13,7 @@ import { listedOrOpen, singleEmailMatcher } from "@/stores/email/row-patches";
 import type { DraftSource } from "@/lib/draft-source";
 import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { isUnscopedSearchActive } from "@/stores/email/search-helpers";
-import type { EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, HeldMessage, MoveFolders, MoveUnavailableReason, StoreGet } from "@/stores/email/types";
+import type { BatchActionTarget, EmailActionSource, EmailBlobContext, EmailStore, EmailWriteSource, FolderChange, HeldMessage, MoveFolders, MoveUnavailableReason, StoreGet } from "@/stores/email/types";
 
 /**
  * The client of `login`: its own, never another login's. The active login's
@@ -66,20 +66,23 @@ export function withOwnSource<T extends SourceStamps>(state: EmailStore, row: T)
   return from ? { ...row, sourceClientAccountId: from.login, sourceAccountId: from.account } : row;
 }
 
+/** The login whose folders a change is for, taken once for all of its writes; null is the active one. */
+export const loginOfChange = (get: StoreGet, change?: FolderChange): string | null =>
+  (change?.ofActiveLogin ? null : get().viewingAccountId);
+
 /**
  * The client for the view on screen: the login browsed in the Pro sidebar
  * (viewingAccountId), else the caller's. Undefined when the browsed login has
  * no client: its message and folder ids name other things in any other login.
  */
-export function viewedClient(get: StoreGet, passedClient: IJMAPClient): IJMAPClient | undefined {
-  const viewingId = get().viewingAccountId;
+export function viewedClient(get: StoreGet, passedClient: IJMAPClient, viewingId = get().viewingAccountId): IJMAPClient | undefined {
   if (!viewingId) return passedClient;
   return loginClient(viewingId);
 }
 
 /** viewedClient, refused ("Not connected") when the browsed login has none. */
-export function resolveActionClient(get: StoreGet, passedClient: IJMAPClient): IJMAPClient {
-  const client = viewedClient(get, passedClient);
+export function resolveActionClient(get: StoreGet, passedClient: IJMAPClient, viewingId?: string | null): IJMAPClient {
+  const client = viewedClient(get, passedClient, viewingId);
   if (!client) throw new Error('Not connected');
   return client;
 }
@@ -299,13 +302,37 @@ export function sourceRowMatcher(state: EmailStore, emailId: string, login: stri
  * The folders of JMAP account `accountId` as `login` lists them. A folder
  * without an account id is one of the login's own account.
  */
-export function accountFolders(state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'>, login: string, accountId: string, ownAccountId: string | undefined): Mailbox[] {
+export function accountFolders(
+  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'> & Partial<Pick<EmailStore, 'accountSharedMailboxes'>>,
+  login: string, accountId: string, ownAccountId: string | undefined,
+): Mailbox[] {
   const cached = state.accountMailboxes[sourceMailboxesKey(login, accountId)];
   if (cached) return cached;
-  const list = login === useAuthStore.getState().activeAccountId ? state.mailboxes : state.accountMailboxes[login];
-  return (list ?? []).filter((mailbox) => (mailbox.accountId
+  const list = login === useAuthStore.getState().activeAccountId
+    ? state.mailboxes
+    : [...(state.accountMailboxes[login] ?? []), ...(state.accountSharedMailboxes?.[login] ?? [])];
+  return list.filter((mailbox) => (mailbox.accountId
     ? mailbox.accountId === accountId
     : !mailbox.isShared && accountId === ownAccountId));
+}
+
+/** Drops stale unified per-account snapshots (`login|account`) when `login`'s folders refresh or change. */
+export function dropSourceMailboxSnapshots(
+  accountMailboxes: Record<string, Mailbox[]>,
+  login: string | null | undefined,
+  accountId?: string,
+): Record<string, Mailbox[]> {
+  if (!login) return accountMailboxes;
+  if (accountId) {
+    const key = sourceMailboxesKey(login, accountId);
+    if (!(key in accountMailboxes)) return accountMailboxes;
+    const next = { ...accountMailboxes };
+    delete next[key];
+    return next;
+  }
+  const prefix = `${login}|`;
+  if (!Object.keys(accountMailboxes).some((key) => key.startsWith(prefix))) return accountMailboxes;
+  return Object.fromEntries(Object.entries(accountMailboxes).filter(([key]) => !key.startsWith(prefix)));
 }
 
 /** Throws "Not connected" when the source's login has no client. */
@@ -389,21 +416,21 @@ export function resolveViewAccountId(get: StoreGet): string | undefined {
  * If the owner also has a directly connected login on the same server, use that
  * client's primary account. Otherwise (the usual delegated/group case), keep
  * the active/viewing client and pass the owner's accountId explicitly.
+ *
+ * Throws when that login's list doesn't have the folder: in another login the
+ * same id is another folder.
  */
 export function resolveMailboxMutationContext(
   get: StoreGet, passedClient: IJMAPClient,
   storeMailboxId: string,
+  viewingId = get().viewingAccountId,
 ): {
   client: IJMAPClient;
   mailboxId: string;
   accountId: string | undefined;
   ownerAccountId: string | undefined;
 } {
-  const state = get();
-  const actionMailboxes = mailboxesInView(get());
-  const mailbox = actionMailboxes.find((mb) => mb.id === storeMailboxId)
-    ?? state.mailboxes.find((mb) => mb.id === storeMailboxId)
-    ?? Object.values(state.accountMailboxes).flat().find((mb) => mb.id === storeMailboxId);
+  const mailbox = mailboxesInView({ ...get(), viewingAccountId: viewingId }).find((mb) => mb.id === storeMailboxId);
 
   // No live mailbox object (a concurrent refresh dropped the shared account
   // while a rename/create prompt was open, or a caller passed a stale id):
@@ -414,9 +441,10 @@ export function resolveMailboxMutationContext(
   const split = mailbox ? null : splitScopedId(storeMailboxId);
   // A scoped id names a folder only with an id after the account.
   const parsed = split?.id ? split : undefined;
+  if (!mailbox && !parsed) throw new Error('Folder not found');
 
   const ownerAccountId = mailbox?.accountId ?? parsed?.accountId;
-  const accountTarget = resolveMailboxAccountTarget(get, passedClient, ownerAccountId);
+  const accountTarget = resolveMailboxAccountTarget(get, passedClient, ownerAccountId, viewingId);
 
   return {
     ...accountTarget,
@@ -452,8 +480,9 @@ export function resolveOwnerAccountTarget(
 export function resolveMailboxAccountTarget(
   get: StoreGet, passedClient: IJMAPClient,
   ownerAccountId?: string,
+  viewingId?: string | null,
 ): { client: IJMAPClient; accountId: string | undefined } {
-  return resolveOwnerAccountTarget(resolveActionClient(get, passedClient), ownerAccountId);
+  return resolveOwnerAccountTarget(resolveActionClient(get, passedClient, viewingId), ownerAccountId);
 }
 
 /**
@@ -507,6 +536,14 @@ export function resolveEmailActionContext(
     mailboxes,
     accountId: currentMailbox?.isShared ? currentMailbox.accountId : undefined,
   };
+}
+
+/** Whether a listed row is one of the messages a targeted call names: their ids only count in the target's account. */
+export function isNamedBy(get: StoreGet, target: BatchActionTarget, email: Email): boolean {
+  if (!target.emailIds.includes(email.id)) return false;
+  const where = resolveEmailBlobContext(get, email, useAuthStore.getState().client);
+  const own = target.client.getAccountId();
+  return where.client === target.client && (where.accountId ?? own) === (target.accountId ?? own);
 }
 
 /**
@@ -605,7 +642,7 @@ export function sourceMailboxesKey(clientAccountId: string, jmapAccountId: strin
  * whichever login's list was fetched last when two logins share account ids.
  */
 export function sourceMailboxes(
-  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'>,
+  state: Pick<EmailStore, 'accountMailboxes' | 'mailboxes'> & Partial<Pick<EmailStore, 'accountSharedMailboxes'>>,
   clientAccountId: string,
   jmapAccountId: string,
 ): Mailbox[] {
@@ -652,6 +689,22 @@ export function namespacedFolder(m: Mailbox): Mailbox {
 /** The store epoch (lib/store-epoch) each client was last on screen in. */
 const onScreenEpochs = new WeakMap<IJMAPClient, number>();
 
+let startingClient: IJMAPClient | null = null;
+
+/** The login of `client` becomes the active one in this same task: what its first load asks for now is for the screen. */
+export function noteStartingClient(client: IJMAPClient): void {
+  startingClient = client;
+  queueMicrotask(() => { if (startingClient === client) startingClient = null; });
+}
+
+let windowClient: IJMAPClient | null = null;
+
+/** A message window shows mail of `client`'s login, whichever login is active. Returns what to call when it no longer does. */
+export function noteWindowClient(client: IJMAPClient): () => void {
+  windowClient = client;
+  return () => { if (windowClient === client) windowClient = null; };
+}
+
 /**
  * Whether a fetch through `client` belongs on screen. A fetch belongs to the
  * login whose client it uses: the active login's client or the browsed
@@ -660,14 +713,15 @@ const onScreenEpochs = new WeakMap<IJMAPClient, number>();
  * that login starts after the switch (a folder list re-read once a folder
  * was created, the list reloaded after "Not spam") would load its folders
  * and mail into the login on screen, where the same ids name other things.
- * A client never seen on screen (a login reached for one action) passes.
+ * So does the client of a login signed in beside it that was never on screen.
+ * `viewing` null: whether it is the active login's, whose folders `mailboxes` is.
  */
-export function isClientOnScreen(get: StoreGet, client: IJMAPClient): boolean {
+export function isClientOnScreen(get: StoreGet, client: IJMAPClient, viewing = get().viewingAccountId): boolean {
   const auth = useAuthStore.getState();
-  const viewing = get().viewingAccountId;
-  if (client === auth.client || (!!viewing && loginClient(viewing) === client)) {
+  if (client === auth.client || client === startingClient || client === windowClient
+    || [viewing, auth.activeAccountId].some((login) => !!login && loginClient(login) === client)) {
     onScreenEpochs.set(client, currentStoreEpoch());
     return true;
   }
-  return !onScreenEpochs.has(client);
+  return !onScreenEpochs.has(client) && ![...auth.getAllConnectedClients().values()].some((signedIn) => signedIn === client);
 }

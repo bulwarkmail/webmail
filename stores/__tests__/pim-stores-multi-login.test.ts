@@ -270,17 +270,43 @@ describe('contacts, calendars and tasks of several logins', () => {
   }
 
   function fakeClient(name: string, tasks: CalendarTask[], calendars: Partial<Calendar>[] = []) {
+    const store = new Map<string, Record<string, unknown>>(
+      tasks.map((t) => [t.id, structuredClone(t) as unknown as Record<string, unknown>]),
+    );
     return {
       name,
+      getCalendarsAccountId: vi.fn().mockReturnValue(`acc-${name}`),
       getCalendarTasks: vi.fn().mockResolvedValue(tasks),
       createCalendarTask: vi.fn().mockImplementation(async (t: Partial<CalendarTask>) => ({ ...task('new', Object.keys(t.calendarIds ?? {})[0]), ...t, id: 'new' })),
       updateCalendarTask: vi.fn().mockImplementation(async (id: string) => id),
       deleteCalendarTask: vi.fn().mockResolvedValue(undefined),
+      getCalendarObjectFull: vi.fn().mockImplementation(async (id: string) => {
+        const found = store.get(id);
+        return found ? { object: structuredClone(found), state: 's1' } : null;
+      }),
+      findCalendarObjectIdsByUid: vi.fn().mockImplementation(async (uid: string) =>
+        Array.from(store.values()).filter((o) => o.uid === uid).map((o) => String(o.id)),
+      ),
+      createCalendarObjectRaw: vi.fn().mockImplementation(async (payload: Record<string, unknown>) => {
+        const created = { ...structuredClone(payload), id: 'new' };
+        store.set('new', created);
+        return { id: 'new' };
+      }),
+      destroyCalendarObjectRaw: vi.fn().mockImplementation(async (id: string) => {
+        store.delete(id);
+      }),
       getAllCalendarsWithFailures: vi.fn().mockResolvedValue({ calendars, failedAccountIds: [] }),
       getAllCalendars: vi.fn().mockResolvedValue(calendars),
       queryAllCalendarEvents: vi.fn().mockResolvedValue([]),
       getParticipantIdentities: vi.fn().mockResolvedValue([]),
-    } as unknown as IJMAPClient & { getCalendarTasks: ReturnType<typeof vi.fn>; createCalendarTask: ReturnType<typeof vi.fn>; updateCalendarTask: ReturnType<typeof vi.fn>; deleteCalendarTask: ReturnType<typeof vi.fn> };
+    } as unknown as IJMAPClient & {
+      getCalendarTasks: ReturnType<typeof vi.fn>;
+      createCalendarTask: ReturnType<typeof vi.fn>;
+      updateCalendarTask: ReturnType<typeof vi.fn>;
+      deleteCalendarTask: ReturnType<typeof vi.fn>;
+      createCalendarObjectRaw: ReturnType<typeof vi.fn>;
+      destroyCalendarObjectRaw: ReturnType<typeof vi.fn>;
+    };
   }
 
   describe('tasks of several logins (pim-12)', () => {
@@ -325,8 +351,20 @@ describe('contacts, calendars and tasks of several logins', () => {
     it('moves a task into a list of the other login by making it there and removing it here', async () => {
       await useTaskStore.getState().fetchTasks(a);
       await useTaskStore.getState().updateTask(a, 'login-a::t1', { calendarIds: { 'login-b::b1': true } });
-      expect(b.createCalendarTask).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { b1: true }, title: 't1' }));
-      expect(a.deleteCalendarTask).toHaveBeenCalledWith('t1');
+      expect(b.createCalendarObjectRaw).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { b1: true }, title: 't1' }), 'acc-b', 'new-task');
+      expect(a.destroyCalendarObjectRaw).toHaveBeenCalledWith('t1', 'acc-a', { ifInState: 's1' });
+    });
+
+    it('still moves cross-login cleanly when the task is not in the local store', async () => {
+      const freshA = fakeClient('a', [task('t1', 'e')]);
+      const freshB = fakeClient('b', [task('t9', 'b1')]);
+      setClientLookup((id) => (id === 'login-a' ? freshA : id === 'login-b' ? freshB : undefined));
+      // Do NOT populate useTaskStore.tasks so `before` is undefined.
+      useTaskStore.setState({ tasks: [] } as never);
+      await useTaskStore.getState().updateTask(freshA, 'login-a::t1', { calendarIds: { 'login-b::b1': true } });
+      expect(freshB.createCalendarObjectRaw).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { b1: true }, title: 't1' }), 'acc-b', 'new-task');
+      expect(freshA.destroyCalendarObjectRaw).toHaveBeenCalledWith('t1', 'acc-a', { ifInState: 's1' });
+      expect(freshA.updateCalendarTask).not.toHaveBeenCalled();
     });
   });
 

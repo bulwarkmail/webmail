@@ -1,5 +1,6 @@
 "use client";
 
+import { parseISO } from "date-fns";
 import { toast } from "@/stores/toast-store";
 import { CalendarViewSkeleton, calendarSkeletonText } from "@/components/boot-skeleton/calendar-skeleton";
 import { TasksListSkeleton, tasksSkeletonText } from "@/components/boot-skeleton/tasks-skeleton";
@@ -10,7 +11,10 @@ import { CalendarAgendaView } from "@/components/calendar/calendar-agenda-view";
 import { CalendarTeamView } from "@/components/calendar/calendar-team-view";
 import { useCalendarPlaceMenu } from "@/components/calendar/calendar-place-menu";
 import { TaskChipMenuContext } from "@/components/calendar/task-chip";
-import { TaskListView, defaultTaskList, useTaskMenu, type TaskMenuActions } from "@/components/calendar/task-list-view";
+import { TaskListView, useTaskMenu, type TaskMenuActions } from "@/components/calendar/task-list-view";
+import { isTaskReadOnly } from "@/lib/calendar-editability";
+import { getDuplicateCalendar } from "@/stores/calendar/slices/calendar-list";
+import { defaultTaskList } from "@/lib/calendar-targets";
 import { CalendarLoadErrorNotice } from "@/components/calendar/calendar-load-error-notice";
 import { TaskToolbar } from "@/components/calendar/task-toolbar";
 import { PluginTaskView } from "@/components/plugins/plugin-task-view";
@@ -24,6 +28,10 @@ import { isTeamView } from "@/lib/team-availability";
 /** What a task's menu does, for the list and for the chips in the grids. */
 function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDeleteTask"]): TaskMenuActions {
   const { handleToggleTaskComplete, handleSetTaskDue, handleMoveTask } = page.tasks;
+  const { isSubscriptionCalendar } = page.data;
+  const { displayCalendars } = page.visible;
+  const isReadOnly = (task: import("@/lib/jmap/types").CalendarTask) =>
+    isTaskReadOnly(task, displayCalendars, isSubscriptionCalendar, getDuplicateCalendar);
   return {
     onSelectTask: page.openEditors.openEditTaskModal,
     onToggleComplete: handleToggleTaskComplete,
@@ -32,6 +40,7 @@ function taskMenuActions(page: CalendarPage, onDeleteTask: TaskMenuActions["onDe
     moveLists: page.create.writableTaskCalendars,
     onMoveTask: handleMoveTask,
     onAddSubtask: page.openEditors.openCreateSubtaskModal,
+    isReadOnly,
   };
 }
 
@@ -48,13 +57,17 @@ function CalendarTaskList({ page }: { page: CalendarPage }) {
       tasks={taskStore.tasks}
       calendars={displayCalendars}
       filter={taskStore.filter}
+      isSubscriptionCalendar={page.data.isSubscriptionCalendar}
+      onReorderTasks={page.tasks.handleReorderTasks}
       {...taskMenuActions(page, page.tasks.askDeleteTaskInRow)}
       asking={deleteAsk?.at === "row" ? { taskId: deleteAsk.task.id, question: questionAt(page, "task", "row", "px-4"), onGone: () => page.editors.setDeleteAsk((ask) => (ask?.at === "row" ? null : ask)) } : null}
       onQuickCreate={(title, due) => {
-        // Into the first task-only list, else the default calendar,
-        // else the first the user may write to (pim-8).
-        const target = defaultTaskList(writableTaskCalendars, activeLocalAccountId);
-        if (!client || !target) {
+        const target = defaultTaskList(writableTaskCalendars, activeLocalAccountId, page.data.isSubscriptionCalendar);
+        if (!target) {
+          page.openEditors.openCreateTaskModal(due ? parseISO(due) : undefined, title);
+          return;
+        }
+        if (!client) {
           toast.error(t("notifications.task_save_error"));
           return;
         }

@@ -80,6 +80,8 @@ function handleFileNodeGet(args: MethodArgs, callId: string): MethodResult {
 }
 
 function handleFileNodeQuery(args: MethodArgs, callId: string): MethodResult {
+  // Like a server that doesn't index files.
+  if (JSON.stringify(args.filter ?? {}).includes('"body"')) return ['error', { type: 'unsupportedFilter' }, callId];
   const matching = fileNodes.map((n) => n.id);
   const position = typeof args.position === 'number' ? args.position : 0;
   const limit = typeof args.limit === 'number' ? args.limit : matching.length;

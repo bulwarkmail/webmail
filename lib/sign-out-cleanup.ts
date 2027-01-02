@@ -13,6 +13,7 @@ import { removeKeys } from '@/lib/browser-storage';
 import { LOCAL_TRACES, removeSessionTraces } from '@/lib/mail-traces';
 import { forgetMailViewShape } from '@/lib/boot-skeleton/hints';
 import { SLOT_SIGN_INS_KEY } from '@/lib/auth/slot-sign-ins';
+import { forgetOwnTags, readOwnTags } from '@/lib/own-tags-storage';
 
 /**
  * What a full sign-out removes from this browser beyond the stores that
@@ -56,6 +57,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark.trashOrigin.v2',
   // The folders opened last (lib/folder-modes.ts): ids.
   'bulwark.foldersRecent.v1',
+  // Each login's Inbox only and muted folders (stores/notification-filter-store.ts): by address.
+  'login-notification-filters',
   // Names of the people the user gave access to (Settings > Sharing).
   'bulwark-delegate-names',
   // The bell's list (stores/notification-center-store.ts): file names, what plugins wrote.
@@ -79,6 +82,9 @@ const SIGNED_OUT_STORAGE_KEYS = [
   // Which accounts' data waits for a new sign-in, and until when.
   'bulwark-offline-evicted',
   'bulwark-offline-evicted-owners',
+  // Stores set aside for the unsent mail in them, gone with the files.
+  'bulwark-offline-set-aside', 'bulwark-offline-set-aside-beside',
+  'bulwark-offline-changed-owners',
   // Whose each store is: as long as one waits, the next sign-in under its address is compared with it.
   'bulwark-offline-owners',
   // Which of those records are from before mount paths were noted: accounts as well.
@@ -89,7 +95,7 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark-offline-health',
 ];
 
-const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
+const LOCAL_STORE_KEYS = new Set(['bulwark-offline-accounts', 'bulwark-offline-set-aside', 'bulwark-offline-set-aside-beside', 'bulwark-offline-changed-owners', 'bulwark-offline-evicted', 'bulwark-offline-evicted-owners', 'bulwark-offline-owners', 'bulwark-offline-owners-origin-only', 'bulwark-store-opened', 'bulwark-offline-scope', 'bulwark-offline-health']);
 
 /**
  * What's the accounts' but isn't the local store's: a wipe of one account that leaves others
@@ -102,7 +108,7 @@ export const ACCOUNT_STORAGE_KEYS = SIGNED_OUT_STORAGE_KEYS.filter((key) => !LOC
  * paths an older version kept. Which team notes a login has seen, where the
  * server can't keep that (stores/team-mailbox-store.ts).
  */
-export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
+export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:', 'bulwark.announcement.dismissed.'];
 
 /**
  * This tab's sessionStorage, which outlives the navigation to the login page: a
@@ -133,6 +139,8 @@ export interface SignOutCleanupOptions {
   keepLocalStore?: boolean;
   /** A forgotten PIN goes through this with the lock still up: it lifts the lock itself, last. */
   keepAppLock?: boolean;
+  /** A device wipe clears browser-wide push keys in its own end-of-wipe step. */
+  keepPushKeys?: boolean;
   /**
    * The user signed out (a click), past the sign-out gates. Not set: the app did (a session or
    * idle limit, a refused login). The Files drive keeps its folder then (lib/files-sync/lifecycle.ts).
@@ -219,10 +227,12 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
     }
   }
   removeKeys((key) => SIGNED_OUT_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix)));
+  // The names of the accounts' tags; what a server hasn't got waits for its login.
+  for (const login of Object.keys(readOwnTags())) forgetOwnTags(login, { keepUnsent: true });
   forgetMailViewShape();
   clearSessionHandoffs();
   // Text a closing pop-out couldn't save: the next sign-in in this tab would be offered it.
-  clearRescuedDrafts();
+  clearRescuedDrafts({ keepSetAside: options.keepLocalStore });
   void closeShownNotifications().catch(() => {});
   // Attachment bytes a plugin staged for an upload that never started.
   void fileStorage.clearFiles().catch(() => {});
@@ -237,6 +247,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   // it was encrypted with, and the app shell the service worker kept. Also the
   // database of older versions, in case it wasn't moved yet.
   if (!options.keepLocalStore) {
+    if (!options.keepPushKeys) removeKeys((key) => key.startsWith('bulwark.push.'));
     void purgeStoreFiles().catch(() => {});
     void deleteDatabase('bulwark-offline');
     forgetOfflineShell();

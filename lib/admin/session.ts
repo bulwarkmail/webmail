@@ -18,6 +18,7 @@ import { claimEndedAuditLine } from './rate-limit';
 import { recordSession } from './session-inventory';
 import { activeDelegation, type Delegation, type DelegatedPermission } from './delegation';
 import { envFlag } from '@/lib/env-flag';
+import { deleteCookie } from '@/lib/oauth/cookie-config';
 
 /**
  * Bound into every admin token as GCM associated data. The mailbox session
@@ -227,7 +228,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
   try {
     payload = await verifySignedInAdminSession(token, true);
     if (payload && !(await mailLoginStillAdmin(payload, request))) {
-      cookieStore.delete(ADMIN_SESSION_COOKIE);
+      deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
       await endForLostAccess(payload, request);
       return { error: NextResponse.json({ error: 'The mail account you opened the dashboard with is not signed in here as an admin any more. Sign in again.' }, { status: 401 }) };
     }
@@ -250,7 +251,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
     throw error;
   }
   if (!payload) {
-    cookieStore.delete(ADMIN_SESSION_COOKIE);
+    deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
     return { error: NextResponse.json({ error: 'Session expired' }, { status: 401 }) };
   }
 
@@ -258,7 +259,7 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
 }
 
 /**
- * Set the admin session cookie.
+ * The admin session cookie's options.
  *
  * `Secure` follows the request the way the setup wizard's cookie does: the
  * browser drops Secure cookies on plain HTTP, so setting it unconditionally in
@@ -268,6 +269,16 @@ async function checkAdminAuth(request: Request, permission?: DelegatedPermission
  * both, as it does for the mailbox cookies: a TLS proxy that does not send
  * X-Forwarded-Proto would otherwise make the request look like plain HTTP.
  */
+function adminSessionCookieOptions(request?: Request) {
+  return {
+    httpOnly: true,
+    secure: secureCookieFlag(request),
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: getSessionTTL(),
+  };
+}
+
 export async function setAdminSessionCookie(request?: Request, opener: AdminSessionOpener = {}): Promise<void> {
   const token = createAdminSession(await getAdminSessionGeneration(), opener);
   if (envFlag('ADMIN_SESSION_INVENTORY')) {
@@ -276,13 +287,7 @@ export async function setAdminSessionCookie(request?: Request, opener: AdminSess
     await recordSession(payload, request?.headers.get('user-agent') ?? '');
   }
   const cookieStore = await cookies();
-  cookieStore.set(ADMIN_SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: secureCookieFlag(request),
-    sameSite: 'lax',
-    path: '/',
-    maxAge: getSessionTTL(),
-  });
+  cookieStore.set(ADMIN_SESSION_COOKIE, token, adminSessionCookieOptions(request));
 }
 
 /**
@@ -352,8 +357,8 @@ export async function setAdminDeviceCookie(request?: Request): Promise<void> {
  * A shared store that can't take the sign-out throws and leaves the cookie:
  * trying again needs it to sign the session out.
  */
-export async function clearAdminSessionCookie(): Promise<boolean> {
-  return endAdminSession(() => true, { keepUntilStored: true });
+export async function clearAdminSessionCookie(request: Request): Promise<boolean> {
+  return endAdminSession(request, () => true, { keepUntilStored: true });
 }
 
 /**
@@ -364,23 +369,25 @@ export async function clearAdminSessionCookie(): Promise<boolean> {
  * clearAdminSessionCookie, but the cookie goes in any case: the login it came
  * with is gone from this browser, and nobody tries again.
  */
-export async function endAdminSessionOfSlots(slots: readonly number[]): Promise<boolean> {
-  return endAdminSession((payload) => payload.slot !== undefined && slots.includes(payload.slot), { keepUntilStored: false });
+export async function endAdminSessionOfSlots(request: Request, slots: readonly number[]): Promise<boolean> {
+  return endAdminSession(request, (payload) => payload.slot !== undefined && slots.includes(payload.slot), { keepUntilStored: false });
 }
 
 async function endAdminSession(
+  request: Request,
   applies: (payload: AdminSessionPayload) => boolean,
   { keepUntilStored }: { keepUntilStored: boolean },
 ): Promise<boolean> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value ?? '';
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  if (!token) return false;
   const payload = decodeSession(token, true);
   if (payload && !applies(payload)) return false;
-  if (!payload || !keepUntilStored) cookieStore.delete(ADMIN_SESSION_COOKIE);
+  if (!payload || !keepUntilStored) deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
   if (!payload) return false;
   try {
     if (!(await verifySignedInAdminSession(token, true))) {
-      cookieStore.delete(ADMIN_SESSION_COOKIE);
+      deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
       return false;
     }
   } catch (error) {
@@ -398,7 +405,7 @@ async function endAdminSession(
     // the cookie would work again until it expires, so the caller is told.
     if (isStoreUnavailableError(error)) throw error;
   }
-  cookieStore.delete(ADMIN_SESSION_COOKIE);
+  deleteCookie(cookieStore, ADMIN_SESSION_COOKIE, adminSessionCookieOptions(request));
   return true;
 }
 
