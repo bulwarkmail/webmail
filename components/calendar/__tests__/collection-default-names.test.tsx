@@ -10,7 +10,7 @@ vi.mock('@/stores/account-store', () => {
   const state = { accounts: [], activeAccountId: null };
   const hook = (sel?: (s: typeof state) => unknown) => (typeof sel === 'function' ? sel(state) : state);
   hook.getState = () => state;
-  return { useAccountStore: hook };
+  return { useAccountStore: hook, onAccountRemoved: () => () => {} };
 });
 
 function cal(overrides: Partial<Calendar>): Calendar {

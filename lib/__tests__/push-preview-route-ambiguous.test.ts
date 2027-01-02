@@ -75,10 +75,20 @@ vi.mock('@/lib/admin/config-manager', async () => {
   return { configManager: { ensureLoaded: async () => {}, getPolicy: () => DEFAULT_POLICY } };
 });
 
-async function callRoute(accountId: string, login?: string) {
+async function callRoute(accountId: string, login?: string, scope?: string) {
   const { GET } = await import('@/app/api/push/preview/route');
   const request = {
-    nextUrl: { searchParams: { get: (k: string) => (k === 'accountId' ? accountId : k === 'emailId' ? 'e1' : k === 'login' ? login ?? null : null) } },
+    nextUrl: {
+      searchParams: {
+        get: (k: string) => (
+          k === 'accountId' ? accountId
+            : k === 'emailId' ? 'e1'
+              : k === 'login' ? login ?? null
+                : k === 'scope' ? scope ?? null
+                  : null
+        ),
+      },
+    },
     headers: new Headers(),
   };
   const res = (await GET(request as unknown as Parameters<typeof GET>[0])) as unknown as {
@@ -117,7 +127,7 @@ describe('push preview when the account id is in more than one login', () => {
     fetchJmapServer.mockClear();
   });
 
-  it('does not go by the name when two servers use the same id: those logins share one relay record', async () => {
+  it('does not go by the name when two servers use the same id without per-login records', async () => {
     SESSIONS = {
       'Basic alice': session('https://one.example', 'a'),
       'Basic bob': session('https://two.example', 'z'),
@@ -126,6 +136,35 @@ describe('push preview when the account id is in more than one login', () => {
     const { status, body } = await callRoute('z', 'BOB@two.example');
     expect(status).toBe(409);
     expect(body.slot).toBeUndefined();
+  });
+
+  it('picks the named login across servers when the browser keeps one relay record per login', async () => {
+    SESSIONS = {
+      'Basic alice': session('https://one.example', 'a'),
+      'Basic bob': session('https://two.example', 'z'),
+      'Basic carol': session('https://one.example', 'z'),
+    };
+    const { status, body } = await callRoute('z', 'BOB@two.example', 'login');
+    expect(status).toBe(200);
+    expect(body.slot).toBe(1);
+    expect((body.email as { subject: string }).subject).toBe('mail of Basic bob');
+  });
+
+  it('stays ambiguous across servers even with per-login records when both logins share the same username', async () => {
+    const prev = LOGINS[2];
+    LOGINS[2] = { serverUrl: 'https://one.example', authHeader: 'Basic carol', username: 'bob@two.example' };
+    try {
+      SESSIONS = {
+        'Basic alice': session('https://one.example', 'a'),
+        'Basic bob': session('https://two.example', 'z'),
+        'Basic carol': session('https://one.example', 'z'),
+      };
+      const { status, body } = await callRoute('z', 'bob@two.example', 'login');
+      expect(status).toBe(409);
+      expect(body.slot).toBeUndefined();
+    } finally {
+      LOGINS[2] = prev;
+    }
   });
 
   it('does not answer for another login when the one the push names is gone', async () => {
@@ -222,5 +261,79 @@ describe('push preview when the account id is in more than one login', () => {
 
     expect(status).toBe(200);
     expect(body.slot).toBe(0);
+  });
+
+  it('returns 409 without probing when two servers share the same username and one fails or lacks the account id', async () => {
+    const prev = LOGINS[2];
+    LOGINS[2] = { serverUrl: 'https://one.example', authHeader: 'Basic carol', username: 'bob@two.example' };
+    try {
+      SESSIONS = {
+        'Basic alice': session('https://one.example', 'a'),
+        'Basic bob': session('https://two.example', 'z'),
+        'Basic carol': session('https://one.example', 'other'),
+      };
+      const resA = await callRoute('z', 'bob@two.example', 'login');
+      expect(resA.status).toBe(409);
+      expect(resA.body.slot).toBeUndefined();
+      expect(fetchJmapServer).not.toHaveBeenCalled();
+
+      const resB = await callRoute('z', 'bob@two.example');
+      expect(resB.status).toBe(409);
+      expect(resB.body.slot).toBeUndefined();
+      expect(fetchJmapServer).not.toHaveBeenCalled();
+    } finally {
+      LOGINS[2] = prev;
+    }
+  });
+
+  it('probes only the matching server for scope=login so an unrelated down server never stalls it', async () => {
+    SESSIONS = {
+      'Basic alice': session('https://one.example', 'a'),
+      'Basic bob': session('https://two.example', 'z'),
+      'Basic carol': session('https://one.example', 'z'),
+    };
+    const origImpl = fetchJmapServer.getMockImplementation()!;
+    const probedUrls: string[] = [];
+    fetchJmapServer.mockImplementation(async (url: string, init?: { headers?: Record<string, string>; body?: string }) => {
+      probedUrls.push(url);
+      if (url.startsWith('https://one.example')) {
+        return new Promise(() => {}) as never;
+      }
+      return origImpl(url, init);
+    });
+    try {
+      const { status, body } = await callRoute('z', 'bob@two.example', 'login');
+      expect(status).toBe(200);
+      expect(body.slot).toBe(1);
+      expect(probedUrls.every((u) => u.startsWith('https://two.example'))).toBe(true);
+    } finally {
+      fetchJmapServer.mockImplementation(origImpl);
+    }
+  });
+
+  it('returns 409 instead of the first answering server when another possible server fails without scope=login', async () => {
+    SESSIONS = {
+      'Basic alice': session('https://one.example', 'a'),
+      'Basic bob': session('https://two.example', 'z'),
+      'Basic carol': session('https://one.example', 'c'),
+    };
+    const origImpl = fetchJmapServer.getMockImplementation()!;
+    fetchJmapServer.mockImplementation(async (url: string, init?: { headers?: Record<string, string>; body?: string }) => {
+      if (url.startsWith('https://one.example')) {
+        return { ok: false, status: 500, json: async () => ({}) } as never;
+      }
+      return origImpl(url, init);
+    });
+    try {
+      const withLogin = await callRoute('z', 'bob@two.example');
+      expect(withLogin.status).toBe(409);
+      expect(withLogin.body.slot).toBeUndefined();
+
+      const noLogin = await callRoute('z');
+      expect(noLogin.status).toBe(409);
+      expect(noLogin.body.slot).toBeUndefined();
+    } finally {
+      fetchJmapServer.mockImplementation(origImpl);
+    }
   });
 });

@@ -57,6 +57,8 @@ const SIGNED_OUT_STORAGE_KEYS = [
   'bulwark.trashOrigin.v2',
   // The folders opened last (lib/folder-modes.ts): ids.
   'bulwark.foldersRecent.v1',
+  // Each login's Inbox only and muted folders (stores/notification-filter-store.ts): by address.
+  'login-notification-filters',
   // Names of the people the user gave access to (Settings > Sharing).
   'bulwark-delegate-names',
   // The bell's list (stores/notification-center-store.ts): file names, what plugins wrote.
@@ -106,7 +108,7 @@ export const ACCOUNT_STORAGE_KEYS = SIGNED_OUT_STORAGE_KEYS.filter((key) => !LOC
  * paths an older version kept. Which team notes a login has seen, where the
  * server can't keep that (stores/team-mailbox-store.ts).
  */
-export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
+export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:', 'bulwark.announcement.dismissed.'];
 
 /**
  * This tab's sessionStorage, which outlives the navigation to the login page: a
@@ -137,6 +139,8 @@ export interface SignOutCleanupOptions {
   keepLocalStore?: boolean;
   /** A forgotten PIN goes through this with the lock still up: it lifts the lock itself, last. */
   keepAppLock?: boolean;
+  /** A device wipe clears browser-wide push keys in its own end-of-wipe step. */
+  keepPushKeys?: boolean;
   /**
    * The user signed out (a click), past the sign-out gates. Not set: the app did (a session or
    * idle limit, a refused login). The Files drive keeps its folder then (lib/files-sync/lifecycle.ts).
@@ -243,6 +247,7 @@ export function purgeSignedOutData(options: SignOutCleanupOptions = {}): void {
   // it was encrypted with, and the app shell the service worker kept. Also the
   // database of older versions, in case it wasn't moved yet.
   if (!options.keepLocalStore) {
+    if (!options.keepPushKeys) removeKeys((key) => key.startsWith('bulwark.push.'));
     void purgeStoreFiles().catch(() => {});
     void deleteDatabase('bulwark-offline');
     forgetOfflineShell();

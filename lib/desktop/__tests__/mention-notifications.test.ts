@@ -153,6 +153,24 @@ describe('a mention in a team note', () => {
     expect(shown).toEqual([]);
   });
 
+  it('keeps a muted team mailbox silent by the login the team belongs to, even if its client was replaced', async () => {
+    const { notifyDesktopMention } = await import('../mention-notifications');
+    const { useNotificationFilterStore } = await import('@/stores/notification-filter-store');
+    const { setShownSettingsOwner, shownSettingsOwner } = await import('@/stores/settings-owner');
+    const shownBefore = shownSettingsOwner();
+    setShownSettingsOwner('bob@one');
+    useNotificationFilterStore.setState({
+      filters: { 'bob@two': { inboxOnly: false, mutes: { accounts: ['g'], mailboxes: {} } } },
+    });
+    try {
+      expect(await notifyDesktopMention({ ...REF, key: 'bob@two|g', loginId: 'bob@two' }, client, note(), LABELS)).toBe(false);
+      expect(shown).toEqual([]);
+    } finally {
+      setShownSettingsOwner(shownBefore);
+      useNotificationFilterStore.setState({ filters: {} });
+    }
+  });
+
   it('does nothing outside the desktop app', async () => {
     setBridge(false);
     const { notifyDesktopMention } = await import('../mention-notifications');

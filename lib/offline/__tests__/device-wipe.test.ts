@@ -1547,6 +1547,9 @@ describe('what else goes with a wipe', () => {
   describe('templates and lists kept per account', () => {
     const template = (name: string) => ({ id: name, name, subject: '', body: `text of ${name}`, category: '', isFavorite: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
 
+    const HERS_ONLY = { inboxOnly: true, mutes: { accounts: [], mailboxes: { 'a/hers': true } } };
+    const HIS_ONLY = { inboxOnly: true, mutes: { accounts: [], mailboxes: { 'a/his': true } } };
+
     async function plantOwn() {
       const { useAccountTemplatesStore, emptyPartition } = await import('@/stores/account-templates-store');
       const { useTemplateStore } = await import('@/stores/template-store');
@@ -1556,6 +1559,7 @@ describe('what else goes with a wipe', () => {
       });
       useTemplateStore.setState({ templates: [template('browser')], recentTemplateIds: [], deletedTemplateIds: {} });
       localStorage.setItem('files-favorites-by-login', JSON.stringify({ [ALICE]: ['/Hers'], [BOB]: ['/His'] }));
+      localStorage.setItem('login-notification-filters', JSON.stringify({ [ALICE]: HERS_ONLY, [BOB]: HIS_ONLY }));
       sessionStorage.setItem('bulwark:pending-event-draft', JSON.stringify({ draft: { description: 'the message' } }));
       return { accounts: useAccountTemplatesStore, browser: useTemplateStore };
     }
@@ -1572,6 +1576,7 @@ describe('what else goes with a wipe', () => {
       expect(allText()).toContain('text of his');
       expect(allText()).not.toContain('the message');
       expect(JSON.parse(localStorage.getItem('files-favorites-by-login')!)).toEqual({ [BOB]: ['/His'] });
+      expect(JSON.parse(localStorage.getItem('login-notification-filters')!)).toEqual({ [BOB]: HIS_ONLY });
     });
 
     it('all go with the device, and no store writes one back', async () => {
@@ -1581,6 +1586,7 @@ describe('what else goes with a wipe', () => {
       browser.setState({ recentTemplateIds: [] });
       expect(allText()).not.toContain('text of');
       expect(localStorage.getItem('files-favorites-by-login')).toBeNull();
+      expect(localStorage.getItem('login-notification-filters')).toBeNull();
     });
   });
 

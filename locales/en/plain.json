@@ -209,7 +209,8 @@
         "confirm_revoke_message_this": "This device stops getting notifications at once.",
         "shared_mailboxes_no_push": "You don't get notifications for mailboxes that others share with you.",
         "error_forbidden": "The mail server does not allow notifications for this account.",
-        "error_over_quota": "Too many devices get notifications for this account (the limit is usually 15). Remove devices you don't use any more, then try again."
+        "error_over_quota": "Too many devices get notifications for this account (the limit is usually 15). Remove devices you don't use any more, then try again.",
+        "error_relay_no_encryption": "This mail server only sends encrypted notifications, and your notification service can't read them yet. Update the notification service."
       },
       "push_all": {
         "description": "Turn notifications on or off for several accounts at once."

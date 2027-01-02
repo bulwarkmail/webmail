@@ -56,8 +56,7 @@ import { clearSealed, dropSealed, VAULT_DB, XWING_DB } from '@/lib/app-lock/vaul
 import { clearRescuedDrafts } from '@/lib/popout/rescued-drafts';
 import { forgetHeldAnswersOf } from '@/lib/outgoing/held-answers';
 import { isPopoutWindow } from '@/lib/popout/window-role';
-import { PUSH_STATE_CACHE } from '@/lib/push-preferences';
-import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
+import { scrubWorkerPushStateFor, type WorkerPushLogin } from '@/lib/pwa-notify/worker-state';
 import { ACCOUNT_STORAGE_KEYS, clearSessionHandoffs, closeShownNotifications, onBeforeSignOut, SIGNED_OUT_STORAGE_PREFIXES } from '@/lib/sign-out-cleanup';
 import {
   checkInWithInstance,
@@ -435,17 +434,12 @@ async function forgetTags(account: string | null): Promise<void> {
   if (account !== null) forgetOwnTags(account);
 }
 
-interface LeavingLogin {
-  username: string;
-  serverUrl: string;
-}
-
 /**
  * Who an account was, also when it's no longer in the account store (dropped after a
  * refused login, its row wiped later): what the eviction kept, else its id, which is
  * `username@host` (lib/account-utils.ts generateAccountId).
  */
-function leavingLoginOf(account: string): LeavingLogin | undefined {
+function leavingLoginOf(account: string): WorkerPushLogin | undefined {
   const entry = useAccountStore.getState().getAccountById(account);
   if (entry) return { username: entry.username, serverUrl: entry.serverUrl };
   const owner = readEvictedOwners()[account];
@@ -455,72 +449,10 @@ function leavingLoginOf(account: string): LeavingLogin | undefined {
   return { username: account.slice(0, at), serverUrl: `https://${account.slice(at + 1)}` };
 }
 
-/**
- * The service worker's store (public/sw.js). All of it when nobody stays. With others
- * staying, only what was the leaving login's: its do not disturb answer, its relay
- * registrations and its lists of announced messages (under its user name, the label its
- * pushes carry), a reply typed on one of its notifications and its place in the tabs'
- * login lists (under its fingerprint), and when an alert last rang. The app lock's state,
- * the settings and the others' entries stay: their notifications go by them. Lists kept
- * per account id alone (before they were per login) stay too: account ids repeat across
- * servers, so they can't be told apart.
- */
-async function scrubPushState(account: string | null, leaving: LeavingLogin | undefined): Promise<void> {
-  if (typeof caches === 'undefined') return;
+/** Scrubs the service worker's push state store via the shared sign-out/wipe helper. */
+function scrubPushState(account: string | null, leaving: WorkerPushLogin | undefined): Promise<void> {
   const staying = account === null ? [] : useAccountStore.getState().accounts.filter((entry) => entry.id !== account && isSignedIn(entry));
-  if (staying.length === 0) {
-    await caches.delete(PUSH_STATE_CACHE);
-    return;
-  }
-  if (!leaving || !(await caches.has(PUSH_STATE_CACHE))) return;
-  const cache = await caches.open(PUSH_STATE_CACHE);
-  const requests = await cache.keys();
-  const pathOf = (request: Request) => new URL(request.url).pathname;
-  const find = (path: string) => requests.find((request) => pathOf(request).endsWith(`/__push-state/${path}`));
-  const readObject = async (request: Request | undefined): Promise<Record<string, unknown> | null> => {
-    const value: unknown = request ? await (await cache.match(request))?.json().catch(() => null) : null;
-    return value && typeof value === 'object' ? value as Record<string, unknown> : null;
-  };
-  const write = (request: Request, value: unknown) => cache.put(request, new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } }));
-
-  // When an alert last rang, and for which account: the next one rings either way.
-  const lastAlert = find('last-alert');
-  if (lastAlert) await cache.delete(lastAlert);
-
-  // The fingerprint names server and user (lib/pwa-notify/login-fingerprint.ts).
-  const fingerprint = await loginFingerprint(leaving.serverUrl, leaving.username);
-  const replyKey = find('pending-reply');
-  const reply = await readObject(replyKey);
-  // One kept by an older worker names no login.
-  if (replyKey && (!reply || typeof reply.login !== 'string' || reply.login === fingerprint)) await cache.delete(replyKey);
-  const tabsKey = find('client-logins');
-  const tabs = await readObject(tabsKey);
-  if (tabsKey && tabs) {
-    const next = Object.fromEntries(Object.entries(tabs).map(([tab, held]) => [tab, Array.isArray(held) ? held.filter((login) => login !== fingerprint) : held]));
-    await write(tabsKey, next);
-  }
-
-  // A push names its login by the user name (lib/web-push.ts). Logins that share one share these entries.
-  const name = leaving.username;
-  if (staying.some((entry) => entry.username === name)) return;
-  const quietKey = find('quiet-logins');
-  const quiet = await readObject(quietKey);
-  if (quietKey && quiet && name in quiet) {
-    delete quiet[name];
-    await write(quietKey, quiet);
-  }
-  const relayKey = find('relay-registrations');
-  const relays = await readObject(relayKey);
-  const entries = (relays?.entries && typeof relays.entries === 'object' ? relays.entries : {}) as Record<string, { accountLabel?: unknown } | null>;
-  const accountIds = Object.keys(entries).filter((id) => entries[id]?.accountLabel === name);
-  if (relayKey && relays && accountIds.length > 0) {
-    for (const id of accountIds) delete entries[id];
-    await write(relayKey, relays);
-  }
-  const ownLists = `/__push-state/notified/${encodeURIComponent(name)}/`;
-  for (const request of requests) {
-    if (pathOf(request).includes(ownLists)) await cache.delete(request);
-  }
+  return scrubWorkerPushStateFor({ account, leaving, staying });
 }
 
 /** The service worker hears the lock's state again from this page, as at each start (lib/app-lock/controller.ts). */
@@ -539,7 +471,7 @@ function tellWorkerAppLock(): void {
  * Everything accounts share, or that can't be told apart by account. `account`: the one a
  * wipe of one account takes, null for everyone.
  */
-function sharedSteps(account: string | null, leaving?: LeavingLogin, nobodyStays = account === null): WipeSteps {
+function sharedSteps(account: string | null, leaving?: WorkerPushLogin, nobodyStays = account === null): WipeSteps {
   const keys = nobodyStays ? [...SHARED_LOCAL_KEYS, ...KEYS_BY_LOGIN, 'account-templates'] : SHARED_LOCAL_KEYS;
   return {
     shellFiles: clearShellFiles,
@@ -639,10 +571,10 @@ function tellOtherWindows(account: string | null, phase: WipePhase): void {
   otherWindows()?.postMessage({ account, phase });
 }
 
-async function signOutAccount(account: string): Promise<void> {
+async function signOutAccount(account: string, deferBrowserPush = false): Promise<void> {
   const auth = useAuthStore.getState();
   signalSignedOut();
-  if (auth.activeAccountId === account) await auth.logout({ endProviderSession: false });
+  if (auth.activeAccountId === account) await auth.logout({ endProviderSession: false, deferBrowserPush });
   else auth.removeAccount(account, 'explicit');
   // Also when the list here no longer had the account.
   forgetSlotSignIn(account);
@@ -745,7 +677,17 @@ async function eraseAccount(account: string, reason: WipeReason, options: WipeAc
   const wasLocked = isAppLockedNow();
   if (!ownOnly && !retry) {
     await forgetLockIfNobodyStays(account).catch(() => {});
-    await signOutAccount(account);
+    await signOutAccount(account, nobodyLeft);
+    // An evicted or offline account that had already left the auth store's
+    // client map still drops its own push registration without touching others.
+    // Bounded so a busy push setup in another tab never stalls a wipe. When
+    // nobody is left, endWebPushIfNobodyLeft handles browser-wide teardown
+    // after setPushEnding(true) and endWipe().
+    if (!nobodyLeft) {
+      await import('@/lib/web-push')
+        .then((push) => push.dropWebPushRegistrationForLogin?.(account, { lockTimeoutMs: 3_000 }))
+        .catch(() => undefined);
+    }
   }
   // Before anything else is waited for: the sign-out may be taking this page along, and what
   // is still on the list then runs again, over whatever the next sign-in made.
@@ -831,7 +773,7 @@ async function eraseDevice(reason: WipeReason, atStart?: boolean): Promise<void>
   if (!retry) {
     signalSignedOut();
     await forgetLockIfNobodyStays(null).catch(() => {});
-    await useAuthStore.getState().logoutAll({ endProviderSession: false });
+    await useAuthStore.getState().logoutAll({ endProviderSession: false, deferBrowserPush: true });
   }
   // As in eraseAccount: before anything else is waited for.
   if (!retry) setPushEnding(true);

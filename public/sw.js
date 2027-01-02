@@ -891,6 +891,48 @@ self.addEventListener("message", (event) => {
   }
 });
 
+/**
+ * How many cached relay registrations carry `accountLabel` (case-insensitive).
+ */
+function countRegistrationsForLabel(registrations, accountLabel) {
+  if (!registrations || !registrations.entries || !accountLabel) return 0;
+  const label = accountLabel.toLowerCase();
+  let count = 0;
+  for (const entry of Object.values(registrations.entries)) {
+    if (!entry || typeof entry.accountLabel !== "string") continue;
+    if (entry.accountLabel.toLowerCase() === label) count++;
+  }
+  return count;
+}
+
+/**
+ * True only when no legacy v1 registration remains in this browser, every
+ * cached relay registration belongs to one login, and exactly one matches this
+ * label. A missing `legacyLeft` flag counts as "left".
+ */
+function isPerLoginPush(registrations, accountLabel) {
+  if (!registrations || registrations.legacyLeft !== false || !registrations.entries || !accountLabel) return false;
+  const label = accountLabel.toLowerCase();
+  let matches = 0;
+  for (const entry of Object.values(registrations.entries)) {
+    if (!entry) continue;
+    if (entry.perLogin !== true) return false;
+    if (typeof entry.accountLabel === "string" && entry.accountLabel.toLowerCase() === label) {
+      matches++;
+    }
+  }
+  return matches === 1;
+}
+
+function knownLabelFor(registrations, accountLabel) {
+  return accountLabel && countRegistrationsForLabel(registrations, accountLabel) > 0 ? accountLabel : "";
+}
+
+function mailGroupTag(accountId, accountLabel) {
+  const account = accountId || "default";
+  return accountLabel ? `bulwark-mail:${encodeURIComponent(accountLabel)}:${account}` : `bulwark-mail:${account}`;
+}
+
 async function handlePush(event) {
   let payload = null;
   try {
@@ -928,7 +970,8 @@ async function handlePush(event) {
   // older one with broader types. A failed preview would turn it into a
   // generic "New mail" that rings, so it doesn't get that far.
   if (changed && emailIds.length === 0 && withNewMail.length === 0) {
-    await showWithoutAlert("bulwark-mail:" + (named || "default"));
+    const registrations = await readRelayRegistrations();
+    await showWithoutAlert(mailGroupTag(named, knownLabelFor(registrations, accountLabel)));
     return;
   }
   // Previews still on their way after their notification was shown.
@@ -941,12 +984,13 @@ async function handlePush(event) {
     } catch (_) {
       // Nothing above may cost the user the alert, or a browser its quota for
       // this site: see showWithoutAlert.
-      await self.registration.showNotification(accountLabel ? `New mail (${accountLabel})` : "New mail", {
+      const registrations = await readRelayRegistrations();
+      await self.registration.showNotification("New mail", {
         body: "You have new mail",
-        tag: "bulwark-mail:" + (accountId || "default"),
+        tag: mailGroupTag(accountId, knownLabelFor(registrations, accountLabel)),
         icon: `${BASE_PATH}/api/pwa-icon/192`,
         badge: NOTIFICATION_BADGE,
-        data: { kind: "mail-list", accountId },
+        data: { kind: "mail-list" },
       });
     }
   }));
@@ -955,14 +999,22 @@ async function handlePush(event) {
 }
 
 async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) {
+  const registrations = await readRelayRegistrations();
+  const labelMatches = accountLabel ? countRegistrationsForLabel(registrations, accountLabel) : 0;
+  // A push whose label matches no registration here (signed out or cleared)
+  // is handled as if it had no label so the address is not written back into
+  // the worker's cache or notification tag.
+  const unmatchedLabel = !!accountLabel && labelMatches === 0;
+  const effectiveLabel = unmatchedLabel ? "" : accountLabel;
+
   // Never notify twice for the same message. A push can be redelivered (relay
   // retry, browser replay after coming back online) and, on the older
   // state-change path, a junk delivery wakes us while an unread message we
   // already announced is still sitting in the Inbox - without this we would
   // re-buzz for that old message.
-  let notified = await readNotifiedIds(accountId, accountLabel);
+  let notified = await readNotifiedIds(accountId, effectiveLabel);
   const freshIds = emailIds.filter((id) => !notified.includes(id));
-  const groupTag = "bulwark-mail:" + (accountId || "default");
+  const groupTag = mailGroupTag(accountId, effectiveLabel);
   if (emailIds.length > 0 && freshIds.length === 0) {
     await showWithoutAlert(groupTag);
     return;
@@ -970,8 +1022,10 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
 
   // Email notifications off, or do not disturb on: a browser still wants a
   // notification for the push, so one comes and goes with nothing on it.
+  // Asked by the push's own label: this only reads, and a login can be quiet
+  // while its registration still carries another one's name.
   if (!(await showPreference(accountLabel))) {
-    if (freshIds.length > 0) await writeNotifiedIds(accountId, accountLabel, notified.concat(freshIds));
+    if (freshIds.length > 0) await writeNotifiedIds(accountId, effectiveLabel, notified.concat(freshIds));
     await showWithoutAlert(groupTag);
     return;
   }
@@ -986,16 +1040,26 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
   // No login in this browser could read the account, not even after the route
   // renewed its token: signed out, or the sign-in can't be renewed from here.
   let previewSignedOut = false;
+  // Several signed-in logins could own this push: never show an account label
+  // that could name the wrong login, and never switch accounts on click.
+  let previewAmbiguous = false;
   // Locked: not a word about the message. The route is still asked, with
   // `locked=1` so it reads and sends nothing but ids: whether a team note woke
   // us is all this worker takes from it then.
   const lockHidesContent = await appLockHidesContent();
-  try {
+  // With a label, ask the server only when it matches one registration here.
+  // Zero matches (signed out or cleared) or several (shared label across
+  // logins) fall straight back to a plain notification with no address.
+  if (unmatchedLabel || (effectiveLabel && labelMatches !== 1)) {
+    previewAmbiguous = true;
+    if (unmatchedLabel) previewSignedOut = true;
+  } else try {
     const query = new URLSearchParams();
     if (accountId) query.set("accountId", accountId);
     // The relay record's label is the login that registered. Account and message
     // ids repeat across logins, and this tells them apart.
-    if (accountLabel) query.set("login", accountLabel);
+    if (effectiveLabel) query.set("login", effectiveLabel);
+    if (isPerLoginPush(registrations, effectiveLabel)) query.set("scope", "login");
     if (freshIds.length > 0) query.set("emailId", freshIds[freshIds.length - 1]);
     if (lockHidesContent) query.set("locked", "1");
     const qs = query.toString();
@@ -1033,6 +1097,8 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
         }
       } else if (res.status === 401) {
         previewSignedOut = true;
+      } else if (res.status === 409) {
+        previewAmbiguous = true;
       }
     } finally {
       clearTimeout(deadlineTimer);
@@ -1056,15 +1122,15 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
   if (mention && !mentionKeys.some((key) => notified.includes(key))) {
     const noteSlot = Number.isInteger(preview.slot) ? preview.slot : undefined;
     const noteLogin = typeof preview.login === "string" ? preview.login : undefined;
-    await showMention(mention, !!preview.redacted || lockHidesContent, accountId, accountLabel, noteSlot, noteLogin);
+    await showMention(mention, !!preview.redacted || lockHidesContent, accountId, effectiveLabel, noteSlot, noteLogin);
     notified = notified.concat(mentionKeys);
-    await writeNotifiedIds(accountId, accountLabel, notified.concat(freshIds));
+    await writeNotifiedIds(accountId, effectiveLabel, notified.concat(freshIds));
     mentionShown = true;
   }
   // Nothing more to say: a push has to end in a notification, and the mention was one.
   const quiet = () => (mentionShown ? Promise.resolve() : showWithoutAlert(groupTag));
   if (previewOk && preview && preview.skip === true) {
-    if (freshIds.length > 0 && !mentionShown) await writeNotifiedIds(accountId, accountLabel, notified.concat(freshIds));
+    if (freshIds.length > 0 && !mentionShown) await writeNotifiedIds(accountId, effectiveLabel, notified.concat(freshIds));
     await quiet();
     return;
   }
@@ -1090,7 +1156,7 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
   // The installed app's icon follows this account's Inbox while no window is
   // open to do it (#1516).
   if (previewOk && preview && typeof preview.inboxUnread === "number") {
-    await queueAppBadgeStep(() => appBadgeFromPush(accountId, accountLabel, preview.inboxUnread));
+    await queueAppBadgeStep(() => appBadgeFromPush(accountId, effectiveLabel, preview.inboxUnread));
   }
 
   // Push subscription is scoped to EmailDelivery, but stragglers from the
@@ -1126,18 +1192,18 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
   const oneMessage = email ? { kind: "email", emailId: email.id, threadId: email.threadId, accountId, slot, login, ids } : null;
   let title;
   let body;
-  let data = { kind: "mail-list", accountId, slot, ids };
+  let data = previewAmbiguous ? { kind: "mail-list" } : { kind: "mail-list", accountId, slot, ids };
 
   if (email && preview && preview.redacted) {
     // The organisation keeps sender and subject off notifications
     // (Organisation > Devices): the route sent neither.
-    title = accountLabel ? `New mail (${accountLabel})` : "New mail";
+    title = effectiveLabel ? `New mail (${effectiveLabel})` : "New mail";
     body = more > 0 ? `${ids.length} new messages` : "You have new mail";
     if (more === 0) data = oneMessage;
   } else if (email) {
     const sender = email.from && email.from[0];
     const senderName = (sender && sender.name) || (sender && sender.email) || "New mail";
-    title = senderName + (accountLabel ? ` (${accountLabel})` : "");
+    title = senderName + (effectiveLabel ? ` (${effectiveLabel})` : "");
     body = email.subject || email.preview || "(no subject)";
     if (more > 0) {
       // Several new: this is a group. Keep the newest as the headline, add the
@@ -1148,7 +1214,7 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
       data = oneMessage;
     }
   } else {
-    title = accountLabel ? `New mail (${accountLabel})` : "New mail";
+    title = !previewAmbiguous && effectiveLabel ? `New mail (${effectiveLabel})` : "New mail";
     body = unreadTotal > 1 ? `${unreadTotal} unread messages` : "You have new mail";
   }
 
@@ -1159,7 +1225,7 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
   // say mail came, and that still rings.
   const unsure = previewSignedOut && freshIds.length === 0;
   // With the sound setting off, nothing rings and no quiet window starts.
-  const audible = !unsure && (await soundPreference()) && !(await withinQuietWindow(accountId));
+  const audible = !unsure && (await soundPreference()) && !(await withinQuietWindow(groupTag));
   await showWithActions(title, {
     body,
     // Shared per-account tag: each new push replaces the account's single
@@ -1177,7 +1243,7 @@ async function notifyAccount(accountId, emailIds, accountLabel, lingering = []) 
   });
 
   if (announced.length > 0) {
-    await writeNotifiedIds(accountId, accountLabel, notified.concat(announced));
+    await writeNotifiedIds(accountId, effectiveLabel, notified.concat(announced));
   }
 }
 
@@ -1196,7 +1262,7 @@ async function showMention(mention, redacted, accountId, accountLabel, slot, log
   const title = redacted || !from || !subject
     ? labels.mentionedHidden
     : labels.mentionedYou.replace(/\{(name|subject)\}/g, (_, key) => (key === "name" ? from : subject));
-  const audible = (await soundPreference()) && !(await withinQuietWindow(accountId));
+  const audible = (await soundPreference()) && !(await withinQuietWindow(mailGroupTag(accountId, accountLabel)));
   await self.registration.showNotification(title, {
     // Which login, as a mail notification's title says it.
     body: accountLabel || "",

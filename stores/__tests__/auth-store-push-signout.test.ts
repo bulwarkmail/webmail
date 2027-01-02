@@ -7,6 +7,7 @@ vi.mock('@/lib/web-push', async (original) => ({ ...(await original<typeof impor
 import { useAuthStore } from '../auth-store';
 import { holdClient } from '../auth/connected-clients';
 import { useAccountStore } from '../account-store';
+import { policySubjectSettled, usePolicyStore } from '../policy-store';
 
 function fakeClient() {
   return { disconnect: vi.fn(), getAccountId: () => 'jmap-a' } as unknown as NonNullable<ReturnType<typeof useAuthStore.getState>['client']>;
@@ -80,11 +81,44 @@ describe('signing out ends the login\'s push registration', () => {
     expect(dropAllWebPushRegistrations).toHaveBeenCalledTimes(1);
   });
 
+  it('logout falling through to full logout while another login waits drops remaining push registrations', async () => {
+    dropAllWebPushRegistrations.mockClear();
+    const client = fakeClient();
+    useAccountStore.setState({
+      accounts: [
+        { id: 'login-a', cookieSlot: 0, username: 'a', serverUrl: 'https://one.example' },
+        { id: 'login-b', cookieSlot: 1, username: 'b', serverUrl: 'https://two.example', awaitingSignIn: true },
+      ] as never,
+      activeAccountId: 'login-a',
+    });
+    useAuthStore.setState({ client, isAuthenticated: true, activeAccountId: 'login-a', isDemoMode: false });
+    await useAuthStore.getState().logout();
+    expect(dropAllWebPushRegistrations).toHaveBeenCalledTimes(1);
+  });
+
   it('not in demo mode', async () => {
     const client = fakeClient();
     useAuthStore.setState({ client, isAuthenticated: true, activeAccountId: null, isDemoMode: true });
     await useAuthStore.getState().logout();
     expect(endWebPushForSignOut).not.toHaveBeenCalled();
     useAuthStore.setState({ isDemoMode: false });
+  });
+});
+
+describe('policy subject lookup failure', () => {
+  it('clears subjectPending when looking up the client fails so settings loads do not stall', async () => {
+    const brokenClient = {
+      getAccountId: () => 'jmap-a',
+      getUsername: () => 'alice@example.org',
+      getSharedAccounts: () => { throw new Error('client disconnected'); },
+      disconnect: vi.fn(),
+    } as unknown as NonNullable<ReturnType<typeof useAuthStore.getState>['client']>;
+
+    useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null });
+    useAuthStore.setState({ isAuthenticated: true, client: brokenClient, activeAccountId: 'alice@example.org@s1' });
+
+    await vi.waitFor(() => expect(usePolicyStore.getState().subjectPending).toBe(false));
+    await expect(policySubjectSettled()).resolves.toBeUndefined();
+    useAuthStore.setState({ isAuthenticated: false, client: null, activeAccountId: null });
   });
 });

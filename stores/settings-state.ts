@@ -719,6 +719,7 @@ export interface SettingsState extends AccessibilitySettings {
   enableSync: (username: string, serverUrl: string) => void;
   flushSync: () => Promise<void>;
   disableSync: () => void;
+  settleWithoutServerLoad: (accountId: string, outcome: 'none' | 'failed') => void;
   loadFromServer: (username: string, serverUrl: string) => Promise<boolean>;
   /**
    * Take settings the account's metadata holds newer (stores/settings-metadata-sync):

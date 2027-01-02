@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
+import { loginIdOfClient, pushFilterFor } from '@/stores/login-notification-filters';
 import { useEmailStore } from '@/stores/email-store';
 import { SettingsSection, SettingItem, ToggleSwitch, Select } from './settings-section';
 import { DesktopOsSettings } from './desktop-os-settings';
@@ -132,11 +133,12 @@ export function NotificationSettings() {
     if (!supported) return;
     if (!client) return;
     const accountId = client.getAccountId();
-    if (!accountId) return;
+    const loginId = loginIdOfClient(client);
+    if (!accountId && !loginId) return;
     let cancelled = false;
     const refreshStatus = async () => {
       try {
-        const enabled = await isWebPushEnabled(accountId);
+        const enabled = await isWebPushEnabled(loginId ?? accountId, accountId || undefined);
         if (!cancelled) {
           setPushStatus(enabled ? { kind: 'enabled' } : { kind: 'idle' });
         }
@@ -172,7 +174,7 @@ export function NotificationSettings() {
     if (!current()) return;
     setDevices({ kind: 'loading' });
     try {
-      const list = await listPushDevices({ client, relayBaseUrl: activeRelayUrl });
+      const list = await listPushDevices({ client, loginId: loginIdOfClient(client) ?? undefined, relayBaseUrl: activeRelayUrl });
       if (current()) setDevices({ kind: 'loaded', devices: list });
     } catch {
       if (current()) setDevices({ kind: 'error' });
@@ -223,13 +225,14 @@ export function NotificationSettings() {
     if (!client) return;
     setPushStatus({ kind: 'busy' });
     try {
+      const loginId = loginIdOfClient(client);
       await enableWebPush({
         client,
+        loginId: loginId ?? undefined,
         relayBaseUrl: activeRelayUrl,
         accountLabel: username ?? undefined,
         forceRecreate,
-        inboxOnly: pushNotifyInboxOnly,
-        mutes: useSettingsStore.getState().notificationMutes,
+        ...pushFilterFor(loginId),
       });
       setPushStatus({ kind: 'enabled' });
     } catch (err) {
@@ -243,11 +246,11 @@ export function NotificationSettings() {
     }
   };
 
-  // Flipping "Inbox only" only writes the setting; the server-side JMAP push
-  // filter stays stale until the next app launch runs resyncWebPush. When push
-  // is already on for this device, re-run the enable flow now so the toggle
-  // takes effect immediately instead of "on next restart". The ref seeds to the
-  // mounted value so this never fires on mount or on an unrelated re-render.
+  // Flipping "Inbox only" changes this login's server-side JMAP push filter,
+  // which PushNotificationPrompt sends a moment later. When push is already on
+  // for this device, it is updated here at once, so the row shows whether it
+  // worked. The ref seeds to the mounted value so this never fires on mount or
+  // on an unrelated re-render.
   const lastSyncedInboxOnly = useRef(pushNotifyInboxOnly);
   useEffect(() => {
     if (lastSyncedInboxOnly.current === pushNotifyInboxOnly) return;
@@ -258,12 +261,14 @@ export function NotificationSettings() {
 
     let cancelled = false;
     setPushStatus({ kind: 'busy' });
+    const loginId = loginIdOfClient(client);
     void enableWebPush({
       client,
+      loginId: loginId ?? undefined,
       relayBaseUrl: activeRelayUrl,
       accountLabel: username ?? undefined,
-      inboxOnly: pushNotifyInboxOnly,
-      mutes: useSettingsStore.getState().notificationMutes,
+      // This login's own: a reset while its copy can't be read is no choice.
+      ...pushFilterFor(loginId),
     })
       .then(() => { if (!cancelled) setPushStatus({ kind: 'enabled' }); })
       .catch((err) => {
@@ -294,7 +299,7 @@ export function NotificationSettings() {
     if (!confirmed) return;
     setPushStatus({ kind: 'busy' });
     try {
-      await disableWebPush({ client, relayBaseUrl: activeRelayUrl });
+      await disableWebPush({ client, loginId: loginIdOfClient(client) ?? undefined, relayBaseUrl: activeRelayUrl });
       setPushStatus({ kind: 'idle' });
     } catch (err) {
       setPushStatus({ kind: 'error', message: pushErrorMessage(err, 'Failed to disable push') });
@@ -316,7 +321,7 @@ export function NotificationSettings() {
     if (!confirmed) return;
     setRevokingId(device.id);
     try {
-      await revokePushDevice({ client, device, relayBaseUrl: activeRelayUrl });
+      await revokePushDevice({ client, loginId: loginIdOfClient(client) ?? undefined, device, relayBaseUrl: activeRelayUrl });
       if (device.isThisDevice) setPushStatus({ kind: 'idle' });
     } catch (err) {
       setPushStatus({ kind: 'error', message: pushErrorMessage(err, 'Failed to revoke device') });

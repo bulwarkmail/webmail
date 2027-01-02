@@ -380,6 +380,13 @@ export interface DesktopBrowserSignInControls {
    * link. Absent on older shells.
    */
   pluginSignIn?: (url: string) => Promise<boolean>;
+  /**
+   * Instance mode: the address of an inline sidebar app this page frames, in a window on the
+   * app's session, so the app's cookie reaches its frame. It closes once the app's provider
+   * sent the user back, and the app's frame loads again. Only from a click. False: nothing
+   * happened. Absent on older shells.
+   */
+  appSignIn?: (url: string) => Promise<boolean>;
 }
 
 export interface DesktopAuthBridge {

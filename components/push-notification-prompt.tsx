@@ -4,14 +4,16 @@ import { useEffect, useRef } from "react";
 import { usePushAccount } from "@/hooks/use-push-account";
 import { useAccountStore } from "@/stores/account-store";
 import { useAuthStore } from "@/stores/auth-store";
-import { useSettingsStore } from "@/stores/settings-store";
+import { notificationFiltersChanged, pushFilterFor, useNotificationFiltersKey } from "@/stores/login-notification-filters";
 import { resyncWebPush } from "@/lib/web-push";
 
-export const MUTES_RESYNC_DELAY_MS = 1_000;
+export const FILTER_RESYNC_DELAY_MS = 1_000;
 
 interface ResyncTarget {
   client: NonNullable<ReturnType<typeof useAuthStore.getState>["client"]>;
   accountLabel?: string;
+  /** The login it belongs to (AccountEntry.id). */
+  loginId: string | null;
 }
 
 /**
@@ -27,27 +29,32 @@ function resyncTargets(
   activeClient: ResyncTarget["client"],
   activeLabel: string | undefined,
 ): ResyncTarget[] {
-  const targets: ResyncTarget[] = [{ client: activeClient, accountLabel: activeLabel }];
   const auth = useAuthStore.getState();
+  const targets: ResyncTarget[] = [{ client: activeClient, accountLabel: activeLabel, loginId: auth.activeAccountId ?? null }];
   const others = auth.getAllConnectedClients?.() ?? new Map();
   if (others.size === 0) return targets;
   const accounts = useAccountStore.getState().accounts;
   for (const [loginId, other] of others) {
     if (!other || other === activeClient) continue;
     const account = accounts.find((a) => a.id === loginId);
-    targets.push({ client: other, accountLabel: account?.username });
+    targets.push({ client: other, accountLabel: account?.username, loginId });
   }
   return targets;
 }
 
 // Only renewal waits for the deferred host. The page draws its own question.
 export function PushNotificationPrompt() {
-  const { client, username, isAuthenticated, isDemoMode, pushNotifyInboxOnly, policyReady, accountId, relayBaseUrl } = usePushAccount();
+  const { client, loginId, username, isAuthenticated, isDemoMode, policyReady, accountId, relayBaseUrl } = usePushAccount();
   // Bumped when the background logins finish connecting: the renewal below
   // re-runs then so it reaches them too.
   const connectedAccountsRevision = useAuthStore(
     (state) => state.connectedAccountsRevision,
   );
+
+  // Every login's Inbox only and muted folders. Compared by content: settings
+  // sync can return a new object with the same muted folders.
+  const filterKey = useNotificationFiltersKey();
+  const lastFilterKey = useRef<string | null>(filterKey);
 
   // Accounts that already have push on get their registration touched up in
   // the background once per page load: expiry refreshed and the server-side
@@ -60,17 +67,32 @@ export function PushNotificationPrompt() {
       // PushSubscription, and a parallel re-create would race on it.
       for (const target of resyncTargets(client, username ?? undefined)) {
         if (cancelled) return;
+        // Each login's own choices, not the active one's.
         await resyncWebPush({
           client: target.client,
+          loginId: target.loginId ?? undefined,
           relayBaseUrl,
           accountLabel: target.accountLabel,
-          inboxOnly: pushNotifyInboxOnly,
-          mutes: useSettingsStore.getState().notificationMutes,
+          ...pushFilterFor(target.loginId),
           force,
         });
       }
     };
-    void resync();
+    // A login's Inbox only and mute changes must reach its subscription even
+    // after today's renewal. Coalesce clicks and restart an interrupted pass
+    // with the current logins and relay once the full policy is ready.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (lastFilterKey.current !== null && !notificationFiltersChanged(lastFilterKey.current, filterKey)) {
+      // A login that connected brings its filter along: the renewal sends it.
+      lastFilterKey.current = filterKey;
+      void resync();
+    } else {
+      lastFilterKey.current = null;
+      timer = setTimeout(async () => {
+        await resync(true);
+        if (!cancelled) lastFilterKey.current = filterKey;
+      }, FILTER_RESYNC_DELAY_MS);
+    }
     // A long-open tab comes back to the foreground: renew the subscription
     // before the server's 7-day expiry (resyncWebPush runs at most daily) and
     // recreate one the browser dropped in the meantime.
@@ -86,43 +108,11 @@ export function PushNotificationPrompt() {
     navigator.serviceWorker?.addEventListener('message', onSwMessage);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('message', onSwMessage);
     };
-  }, [accountId, client, connectedAccountsRevision, isAuthenticated, isDemoMode, policyReady, pushNotifyInboxOnly, relayBaseUrl, username]);
-
-  // Muting a folder or account changes the server-side push filter, which the
-  // daily renewal above would only send tomorrow. Send it to every login with
-  // push on now, after a short pause so a few clicks in a row make one update.
-  // Compared by content: a settings sync hands back an equal but new object.
-  const notificationMutes = useSettingsStore((state) => state.notificationMutes);
-  const mutesKey = JSON.stringify(notificationMutes);
-  const lastMutesKey = useRef(mutesKey);
-  useEffect(() => {
-    if (lastMutesKey.current === mutesKey) return;
-    lastMutesKey.current = mutesKey;
-    if (!policyReady || !isAuthenticated || !client || isDemoMode) return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      for (const target of resyncTargets(client, username ?? undefined)) {
-        if (cancelled) return;
-        await resyncWebPush({
-          client: target.client,
-          relayBaseUrl,
-          accountLabel: target.accountLabel,
-          inboxOnly: useSettingsStore.getState().pushNotifyInboxOnly,
-          mutes: useSettingsStore.getState().notificationMutes,
-          force: true,
-        });
-      }
-    }, MUTES_RESYNC_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-    // Only a change of the mutes should send an update; the rest is read live.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mutesKey]);
+  }, [accountId, client, connectedAccountsRevision, filterKey, isAuthenticated, isDemoMode, loginId, policyReady, relayBaseUrl, username]);
 
   return null;
 }

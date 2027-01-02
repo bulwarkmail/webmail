@@ -1,6 +1,6 @@
 import { jmapErrorType } from '@/lib/jmap/core/errors';
 
-type WebPushStep = 'blocked' | 'not-granted' | 'relay' | 'verification-timeout' | 'teardown';
+type WebPushStep = 'blocked' | 'not-granted' | 'relay' | 'relay-no-encryption' | 'verification-timeout' | 'teardown';
 
 /** A step that failed for a reason the user can act on. The message stays for logs. */
 export class WebPushStepError extends Error {
@@ -11,13 +11,15 @@ export class WebPushStepError extends Error {
 }
 
 export type WebPushErrorKey =
-  | 'error_blocked' | 'error_not_granted' | 'error_relay' | 'error_verification_timeout' | 'error_teardown'
+  | 'error_blocked' | 'error_not_granted' | 'error_relay' | 'error_relay_no_encryption'
+  | 'error_verification_timeout' | 'error_teardown'
   | 'error_forbidden' | 'error_over_quota' | 'error_push_service';
 
 const STEP_MESSAGES: Record<WebPushStep, WebPushErrorKey> = {
   blocked: 'error_blocked',
   'not-granted': 'error_not_granted',
   relay: 'error_relay',
+  'relay-no-encryption': 'error_relay_no_encryption',
   'verification-timeout': 'error_verification_timeout',
   teardown: 'error_teardown',
 };

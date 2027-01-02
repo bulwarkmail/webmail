@@ -111,7 +111,11 @@ function forgetUnrememberedLogin(account: AccountEntry, tally: RestoreTally): vo
   // The user's choice on what may be a shared computer: its local data goes too.
   // Not when the app lock is on: its reload ended this page, not the session, so
   // the mail and the outbox wait for the next sign-in.
-  useAccountStore.getState().removeAccount(account.id, isAppLockOn() ? 'evicted' : 'explicit');
+  const keepForLock = isAppLockOn();
+  useAccountStore.getState().removeAccount(account.id, keepForLock ? 'evicted' : 'explicit');
+  if (!keepForLock) {
+    void import('@/lib/web-push').then((push) => push.dropWebPushRegistrationForLogin?.(account.id)).catch(() => undefined);
+  }
   if (account.authMode === 'oauth') void clearReleasedSlots(account, released);
 }
 

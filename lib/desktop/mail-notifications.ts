@@ -82,17 +82,21 @@ type NamedAccount = Pick<AccountEntry, 'id' | 'label' | 'email' | 'username'>;
  */
 export function accountName(entry: NamedAccount, accounts: readonly NamedAccount[]): string | null {
   const address = entry.email || entry.username || null;
+  const addressShared = !!address
+    && accounts.some((other) => other.id !== entry.id && (other.email || other.username)?.toLocaleLowerCase() === address.toLocaleLowerCase());
+  const fallback = addressShared ? entry.id : address;
   const name = entry.label?.trim();
-  if (!name) return address;
+  if (!name) return fallback;
   const key = name.toLocaleLowerCase();
   const shared = accounts.some((other) => other.id !== entry.id && other.label?.trim().toLocaleLowerCase() === key);
-  return shared && address ? address : name;
+  return shared && fallback ? fallback : name;
 }
 
-async function senderInfo(client: IJMAPClient): Promise<Sender> {
+async function senderInfo(client: IJMAPClient, loginId?: string | null): Promise<Sender> {
   const auth = useAuthStore.getState();
   const accounts = useAccountStore.getState().accounts;
-  const entry = accounts.find((account) => auth.getClientForAccount(account.id) === client)
+  const entry = (loginId ? accounts.find((account) => account.id === loginId) : undefined)
+    ?? accounts.find((account) => auth.getClientForAccount(account.id) === client)
     ?? (auth.client === client ? accounts.find((account) => account.id === auth.activeAccountId) : undefined);
   if (!entry) return { entryId: null, label: null };
   return {
@@ -122,12 +126,13 @@ function senderName(mail: NewMail): string {
 
 export async function buildMailNotification(batch: readonly NewMail[], labels: MailNotificationLabels): Promise<DesktopOsNotification> {
   const newest = batch.reduce((a, b) => (new Date(b.email.receivedAt ?? 0).getTime() > new Date(a.email.receivedAt ?? 0).getTime() ? b : a));
-  const sender = await senderInfo(newest.client);
+  const sender = await senderInfo(newest.client, newest.loginId);
   const hidden = contentHiddenFor(sender.entryId);
   const context: MailNotificationContext = { accountId: newest.accountId, slot: sender.slot, login: sender.login };
+  const scope = sender.entryId ? `${sender.entryId}|${newest.accountId}` : newest.accountId;
   const base = {
-    id: `mail:${newest.accountId}/${newest.email.id}`,
-    group: `mail:${newest.accountId}`,
+    id: `mail:${scope}/${newest.email.id}`,
+    group: `mail:${scope}`,
     sound: true,
     attention: true,
   };
@@ -182,7 +187,7 @@ export function startMailNotifications(initial: MailNotificationLabels): MailNot
     // Account ids are the server's: two logins on two servers can share one.
     const groups: NewMail[][] = [];
     for (const mail of current) {
-      const group = groups.find(([first]) => first.client === mail.client && first.accountId === mail.accountId);
+      const group = groups.find(([first]) => (first.loginId ?? first.client) === (mail.loginId ?? mail.client) && first.accountId === mail.accountId);
       if (group) group.push(mail);
       else groups.push([mail]);
     }

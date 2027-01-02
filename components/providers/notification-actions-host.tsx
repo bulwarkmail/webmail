@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useArchiveActionEnabled } from '@/lib/archive-gate';
 import { loginFingerprint } from '@/lib/pwa-notify/login-fingerprint';
@@ -11,6 +11,7 @@ import { writeNotificationActionPrefs } from '@/lib/pwa-notify/worker-state';
 import { useAccountStore } from '@/stores/account-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { usePluginStore } from '@/stores/plugin-store';
+import { onSettingsLoadSettled, onShownSettingsOwnerChange, readSettingsOwner, shownSettingsOwner } from '@/stores/settings-owner';
 import { useSettingsStore } from '@/stores/settings-store';
 
 /**
@@ -48,13 +49,33 @@ export function NotificationActionsHost() {
 
   // Email notifications off or do not disturb on, for the login on screen: the
   // worker shows nothing for that login's mail. The label a push carries is this
-  // name (lib/web-push.ts), and each login has its own settings.
+  // name (lib/web-push.ts), and each login has its own settings. Skip writing
+  // while another login's settings are still on screen, and never silence a
+  // bare username shared by two signed-in logins on different servers.
+  const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const username = useAuthStore((s) => s.username);
   const quiet = useSettingsStore((s) => !s.emailNotificationsEnabled || s.doNotDisturb);
+  const [ownerRevision, setOwnerRevision] = useState(0);
+  useEffect(() => {
+    const bump = () => setOwnerRevision((n) => n + 1);
+    const stopOwner = onShownSettingsOwnerChange(bump);
+    const stopSettled = onSettingsLoadSettled(bump);
+    return () => {
+      stopOwner();
+      stopSettled();
+    };
+  }, []);
+  const sharedName = useMemo(
+    () => !!username && accounts.filter((a) => !a.awaitingSignIn && a.username === username).length > 1,
+    [accounts, username],
+  );
   useEffect(() => {
     if (!isAuthenticated || !username) return;
-    void writeLoginQuiet(username, quiet);
-  }, [isAuthenticated, username, quiet]);
+    const shown = shownSettingsOwner();
+    const owner = shown === undefined ? readSettingsOwner() : shown;
+    if (activeAccountId && owner !== null && owner !== activeAccountId) return;
+    void writeLoginQuiet(username, sharedName ? false : quiet);
+  }, [isAuthenticated, activeAccountId, username, quiet, sharedName, ownerRevision]);
 
   // Which logins this tab holds: if it stays silent on a click for one of them,
   // the worker opens the message rather than go round its plugins.

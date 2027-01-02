@@ -209,7 +209,8 @@
         "confirm_revoke_message_this": "Thiết bị này sẽ ngừng nhận thông báo ngay lập tức.",
         "shared_mailboxes_no_push": "Bạn không nhận được thông báo cho các hộp thư được người khác chia sẻ với bạn.",
         "error_forbidden": "Máy chủ thư không cho phép thông báo đối với tài khoản này.",
-        "error_over_quota": "Quá nhiều thiết bị nhận thông báo cho tài khoản này (giới hạn thường là 15). Hãy xóa các thiết bị không còn dùng rồi thử lại."
+        "error_over_quota": "Quá nhiều thiết bị nhận thông báo cho tài khoản này (giới hạn thường là 15). Hãy xóa các thiết bị không còn dùng rồi thử lại.",
+        "error_relay_no_encryption": "Máy chủ thư này chỉ gửi thông báo được mã hóa, và dịch vụ thông báo của bạn chưa đọc được chúng. Hãy cập nhật dịch vụ thông báo."
       },
       "push_all": {
         "description": "Bật hoặc tắt thông báo cho nhiều tài khoản cùng lúc."

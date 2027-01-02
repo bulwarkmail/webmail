@@ -208,7 +208,8 @@
         "confirm_revoke_message_this": "Dieses Gerät bekommt sofort keine Benachrichtigungen mehr.",
         "shared_mailboxes_no_push": "Für Postfächer, die andere mit Ihnen teilen, bekommen Sie keine Benachrichtigungen.",
         "error_forbidden": "Der Mailserver erlaubt für dieses Konto keine Benachrichtigungen.",
-        "error_over_quota": "Zu viele Geräte bekommen Benachrichtigungen für dieses Konto (meist sind höchstens 15 erlaubt). Entfernen Sie Geräte, die Sie nicht mehr nutzen, und versuchen Sie es dann noch einmal."
+        "error_over_quota": "Zu viele Geräte bekommen Benachrichtigungen für dieses Konto (meist sind höchstens 15 erlaubt). Entfernen Sie Geräte, die Sie nicht mehr nutzen, und versuchen Sie es dann noch einmal.",
+        "error_relay_no_encryption": "Dieser Mailserver sendet nur verschlüsselte Benachrichtigungen, und Ihr Benachrichtigungsdienst kann sie noch nicht lesen. Aktualisieren Sie den Benachrichtigungsdienst."
       },
       "push_all": {
         "description": "Benachrichtigungen für mehrere Konten auf einmal ein- oder ausschalten."
