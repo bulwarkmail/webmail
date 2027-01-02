@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 import { makeClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { jmapError } from '@/lib/jmap/core/errors';
 import { DEFAULT_MAILBOX_RIGHTS, UNIFIED_MAILBOX_IDS, type Mailbox } from '@/lib/jmap/types';
@@ -141,7 +142,7 @@ it('asks before dropping onto Trash and respects cancellation', async () => {
 
 it('empties the folders under Trash before emptying Trash itself', async () => {
   const { client } = setup(initial().map(m => m.id === 'work' ? { ...m, parentId: 'bin' } : m));
-  await useEmailStore.getState().emptyMailbox(client, 'bin');
+  await useEmailStore.getState().emptyMailbox(client, 'bin', folderToEmpty(useEmailStore.getState(), 'bin'));
   expect(client.deleteMailbox.mock.calls.map(([id]) => id)).toEqual(['tickets', 'travel', 'work']);
   expect(client.emptyMailbox).toHaveBeenCalledWith('bin', undefined);
 });
@@ -150,7 +151,7 @@ it('keeps new folders out of a previously confirmed Empty Trash', async () => {
   const folders = initial().map(m => m.id === 'work' ? { ...m, parentId: 'bin' } : m);
   const { client } = setup(folders);
   client.getMailboxes.mockResolvedValueOnce([...folders, box('new', 'bin')]);
-  await expect(useEmailStore.getState().emptyMailbox(client, 'bin')).rejects.toThrow();
+  await expect(useEmailStore.getState().emptyMailbox(client, 'bin', folderToEmpty(useEmailStore.getState(), 'bin'))).rejects.toThrow();
   expect(client.deleteMailbox).not.toHaveBeenCalled();
   expect(client.emptyMailbox).not.toHaveBeenCalled();
 });
@@ -273,9 +274,9 @@ it.each(['bin', 'tickets'])('rechecks the confirmed mail count in %s before empt
   const { client } = setup(folders);
   const changed = (n: number) => folders.map(m => m.id === id ? { ...m, totalEmails: n } : m);
   client.getMailboxes.mockResolvedValueOnce(changed(3)).mockResolvedValueOnce(changed(1));
-  await expect(useEmailStore.getState().emptyMailbox(client, 'bin')).rejects.toThrow();
+  await expect(useEmailStore.getState().emptyMailbox(client, 'bin', folderToEmpty(useEmailStore.getState(), 'bin'))).rejects.toThrow();
   expect(client.deleteMailbox).not.toHaveBeenCalled();
-  await useEmailStore.getState().emptyMailbox(client, 'bin');
+  await useEmailStore.getState().emptyMailbox(client, 'bin', folderToEmpty(useEmailStore.getState(), 'bin'));
   expect(client.emptyMailbox).toHaveBeenCalledOnce();
 });
 

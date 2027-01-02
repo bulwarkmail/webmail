@@ -11,7 +11,7 @@ import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
 import { EmailStoreContext } from "@/stores/email/context";
 import { noteFrontMailView } from "@/stores/email/front-view";
-import { mailboxesInView } from "@/stores/email/routing";
+import { foldersInView } from "@/stores/email/routing";
 import { createTabEmailStore } from "@/stores/email/tab-store";
 import { useProTabStore, type ProFolderTabData } from "@/stores/pro-tab-store";
 
@@ -55,7 +55,7 @@ function FolderMail({ tabId, login, mailboxId }: { tabId: string; login: string;
 
   const showFolderInTab = useProTabStore((s) => s.showFolderInTab);
   const onFolderShown = useCallback((shownId: string) => {
-    const mailbox = mailboxesInView(view.store.getState()).find((mb) => mb.id === shownId);
+    const mailbox = foldersInView(view.store.getState()).find((mb) => mb.id === shownId);
     if (mailbox) showFolderInTab(tabId, shownId, localizeMailboxName(mailbox.role, mailbox.name, (role) => tFolder(role)));
     // tFolder is stable per locale.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -5,6 +5,7 @@ import { useSettingsStore } from '../settings-store';
 import { IncompleteDeleteError } from '@/lib/jmap/delete-error';
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import type { Email, Mailbox } from '@/lib/jmap/types';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 
 function box(id: string, name: string, totalEmails: number, unreadEmails: number, role: string | null = null): Mailbox {
   return {
@@ -86,7 +87,7 @@ describe('emptyMailbox store list and folder counts', () => {
       ],
     } as never);
 
-    await useEmailStore.getState().emptyMailbox(client, 'work');
+    await useEmailStore.getState().emptyMailbox(client, 'work', folderToEmpty(useEmailStore.getState(), 'work'));
 
     const state = useEmailStore.getState();
     expect(state.emails).toEqual([]);
@@ -135,7 +136,7 @@ describe('emptyMailbox store list and folder counts', () => {
       selectedEmail: kept,
     } as never);
 
-    await expect(useEmailStore.getState().emptyMailbox(client, 'work')).rejects.toBe(partial);
+    await expect(useEmailStore.getState().emptyMailbox(client, 'work', folderToEmpty(useEmailStore.getState(), 'work'))).rejects.toBe(partial);
 
     const state = useEmailStore.getState();
     expect(state.emails.map((e) => e.id)).toEqual(['kept']);
@@ -174,10 +175,10 @@ describe('emptyMailbox store list and folder counts', () => {
       emails: [],
     } as never);
 
-    await useEmailStore.getState().emptyMailbox(client, 'l_Label_1');
+    await useEmailStore.getState().emptyMailbox(client, 'l_Label_1', folderToEmpty(useEmailStore.getState(), 'l_Label_1'));
     expect(client.moveMailboxContents).toHaveBeenCalledWith('l_Label_1', 'l_TRASH', undefined, false, { keepOtherFolders: false });
 
-    await useEmailStore.getState().emptyMailbox(client, 'l_TRASH');
+    await useEmailStore.getState().emptyMailbox(client, 'l_TRASH', folderToEmpty(useEmailStore.getState(), 'l_TRASH'));
     expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, { keepOtherFolders: false });
   });
 

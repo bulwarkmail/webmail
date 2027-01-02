@@ -1,4 +1,4 @@
-import { destroyTrashChildren, FolderTreeChanged, trashChildren, trashIds } from '@/lib/folder-trash';
+import { destroyTrashChildren, FolderTreeChanged, trashIds } from '@/lib/folder-trash';
 import { KEYWORD_SEEN } from "@/lib/jmap/patch-pointer";
 import { IncompleteDeleteError } from "@/lib/jmap/delete-error";
 import type { Email, Mailbox} from "@/lib/jmap/types";
@@ -16,11 +16,11 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
-import { emptyFolderMovesToTrash, emptyFolderOptions, findTrashMailbox } from "@/stores/email/deletes";
+import { emptyFolderOptions, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { invalidateUnifiedMailboxes, seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
-import { dropSourceMailboxSnapshots, isClientOnScreen, listRowSource, loginClient, loginOfChange, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
+import { dropSourceMailboxSnapshots, foldersInView, isClientOnScreen, listRowSource, loginClient, loginOfChange, mailboxesInView, namespacedFolder, resolveActionClient, resolveMailboxAccountTarget, resolveMailboxMutationContext, resolveOwnerAccountTarget, sourceMailboxesKey, viewedClient } from "@/stores/email/routing";
 import { setKeyword, withCachedKeyword, withRowKeywords } from "@/stores/email/row-patches";
 import { VIRTUAL_SCHEDULED_MAILBOX_ID } from "@/stores/email/scheduled";
 import { currentSearchScopeDefault } from "@/stores/email/search-helpers";
@@ -36,6 +36,9 @@ function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Ma
         ...state.accountMailboxes,
         [browsed]: (state.accountMailboxes[browsed] ?? []).map(update),
       },
+      ...(state.accountSharedMailboxes[browsed] ? {
+        accountSharedMailboxes: { ...state.accountSharedMailboxes, [browsed]: state.accountSharedMailboxes[browsed].map(update) },
+      } : {}),
     }));
   } else {
     set({ mailboxes: get().mailboxes.map(update) });
@@ -48,8 +51,8 @@ function patchBrowsedFolders(browsed: string | null, update: (mb: Mailbox) => Ma
  * Throws when it goes to a Trash the account doesn't have: the user asked to
  * move to trash, not permanently delete.
  */
-function emptyTarget(mailbox: Mailbox | undefined, mailboxes: Mailbox[], accountId: string | undefined): { trashMailbox?: Mailbox; markAsRead: boolean } {
-  if (!mailbox || !emptyFolderMovesToTrash(mailbox)) return { markAsRead: false };
+function emptyTarget(toTrash: boolean, mailboxes: Mailbox[], accountId: string | undefined): { trashMailbox?: Mailbox; markAsRead: boolean } {
+  if (!toTrash) return { markAsRead: false };
   const trashMailbox = findTrashMailbox(mailboxes, { accountId });
   if (!trashMailbox) throw new Error('Trash mailbox not found - cannot move emails to trash');
   return { trashMailbox, markAsRead: useSettingsStore.getState().deleteAction === 'trash-and-read' };
@@ -951,46 +954,48 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
       return failed;
     },
 
-    emptyMailbox: async (client, mailboxId, confirmedChildren, confirmedCount): Promise<boolean> => {
+    emptyMailbox: async (client, mailboxId, asked): Promise<boolean> => {
       const epoch = currentStoreEpoch();
-      const asked = get().viewingAccountId;
-      const emptied = mailboxesInView(get()).find(mb => mb.id === mailboxId);
+      const browsed = asked.login;
+      const folders = () => foldersInView({ ...get(), viewingAccountId: browsed });
+      const emptied = asked.folder;
+      // Ids repeat across logins, and a server can give one away again: by what the folder is, too.
+      const stillAsked = () => {
+        const now = folders().find(mb => mb.id === mailboxId);
+        return currentStoreEpoch() === epoch && useAuthStore.getState().activeAccountId === asked.activeLogin
+          && get().viewingAccountId === browsed && !!now
+          && now.role === emptied.role && now.name === emptied.name && now.accountId === emptied.accountId;
+      };
+      if (!stillAsked()) throw new FolderTreeChanged();
       if (emailHooks.onBeforeMailboxEmpty.size > 0
-        && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied?.role ?? null }))) {
+        && !(await emailHooks.onBeforeMailboxEmpty.intercept({ mailboxId, role: emptied.role ?? null }))) {
         return false;
       }
-      // The sidebar is elsewhere by now.
-      if (currentStoreEpoch() !== epoch || get().viewingAccountId !== asked) return false;
+      if (!stillAsked()) throw new FolderTreeChanged();
       try {
         set({ isLoading: true, error: null });
-        const mailboxes = mailboxesInView(get());
+        const mailboxes = folders();
         const mailbox = mailboxes.find(mb => mb.id === mailboxId);
-        const accountId = mailbox?.isShared ? mailbox.accountId : undefined;
-        const jmapMailboxId = mailbox?.originalId || mailboxId;
-        // The folder list of the login browsed now: the server answers after
-        // the user may have browsed another login, whose folders the ids name too.
-        const browsed = get().viewingAccountId;
-        const { trashMailbox, markAsRead } = emptyTarget(mailbox, mailboxes, accountId);
-        const actionClient = resolveActionClient(get, client);
+        if (!mailbox) throw new FolderTreeChanged();
+        const accountId = mailbox.isShared ? mailbox.accountId : undefined;
+        const jmapMailboxId = mailbox.originalId || mailboxId;
+        const { trashMailbox, markAsRead } = emptyTarget(asked.toTrash, mailboxes, accountId);
+        const actionClient = resolveActionClient(get, client, browsed);
         const isCurrentView = captureEmailListView(get);
         const authClient = useAuthStore.getState().client;
         const ownsCounters = () => currentStoreEpoch() === epoch
           && get().viewingAccountId === browsed
           && useAuthStore.getState().client === authClient
-          && viewedClient(get, client) === actionClient;
+          && viewedClient(get, client, browsed) === actionClient;
         try {
-          if (confirmedChildren && mailbox?.role !== 'trash') throw new FolderTreeChanged();
-          if (mailbox?.role === 'trash') {
-            const children = confirmedChildren ?? trashChildren(mailbox, mailboxes);
-            if (children.length || confirmedChildren) {
-              const root = { ...mailbox, totalEmails: confirmedCount ?? mailbox.totalEmails };
-              try {
-                await destroyTrashChildren(actionClient, accountId, root, children);
-              } finally {
-                if (children.length) {
-                  if (browsed) await get().fetchAccountMailboxes(actionClient, browsed);
-                  else await get().fetchMailboxes(client);
-                }
+          if (mailbox.role === 'trash') {
+            const { children } = asked;
+            try {
+              await destroyTrashChildren(actionClient, accountId, { ...mailbox, totalEmails: asked.count }, children);
+            } finally {
+              if (children.length) {
+                if (browsed) await get().fetchAccountMailboxes(actionClient, browsed);
+                else await get().fetchMailboxes(client);
               }
             }
           }
@@ -998,7 +1003,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
           if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...labels);
           else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...labels);
         } catch (error) {
-          if (error instanceof IncompleteDeleteError && mailbox) {
+          if (error instanceof IncompleteDeleteError) {
             const empty = { client, actionClient, mailboxId, mailbox, accountId, browsed, isCurrentView, ownsCounters };
             await settlePartialEmpty(empty, error, set, get);
           }
@@ -1016,7 +1021,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         patchBrowsedFolders(browsed, emptiedCounters(mailboxId, mailbox, trashMailbox, markAsRead), set, get);
         await refreshEmptiedCounts(actionClient, accountId, browsed, ownsCounters, set, get);
         set({ isLoading: false });
-        void emailHooks.onMailboxEmpty.emit({ mailboxId, role: mailbox?.role ?? null, count: mailbox?.totalEmails ?? 0 });
+        void emailHooks.onMailboxEmpty.emit({ mailboxId, role: mailbox.role ?? null, count: mailbox.totalEmails ?? 0 });
       } catch (error) {
         if (currentStoreEpoch() === epoch) {
           set({

@@ -105,7 +105,7 @@ export function renderMailSearchBar({
             isRefreshing={isManualRefreshing}
             onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? () => handleMarkFolderRead(selectedMailbox) : undefined}
             onMarkAllFoldersRead={() => void handleMarkAllFoldersRead()}
-            onEmptyFolder={selectedMailbox ? () => void handleEmptyFolder(selectedMailbox) : undefined}
+            onEmptyFolder={folderIsEmptyable && selectedMailbox ? () => void handleEmptyFolder(selectedMailbox) : undefined}
             onCreateFolder={() => handleCreateFolder()}
             disabled={isScheduledView}
           />

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 import { useEmailStore } from '@/stores/email-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useSettingsStore } from '@/stores/settings-store';
@@ -1584,7 +1585,7 @@ describe('counter drift', () => {
           'login-c': [emptyFolder('junk', 'junk', { totalEmails: 4, unreadEmails: 4, totalThreads: 4, unreadThreads: 4 })],
         },
       });
-      const done = useEmailStore.getState().emptyMailbox(client, 'junk');
+      const done = useEmailStore.getState().emptyMailbox(client, 'junk', folderToEmpty(useEmailStore.getState(), 'junk'));
       await vi.waitFor(() => expect(other.emptyMailbox).toHaveBeenCalled());
       const listOfC = [row('c1', { junk: true })];
       useEmailStore.setState({ viewingAccountId: 'login-c', selectedMailbox: 'junk', emails: listOfC });

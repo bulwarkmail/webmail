@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { folderToEmpty } from '@/lib/__tests__/helpers/folder-to-empty';
 import { makeClientDouble, type ClientDouble } from '@/lib/__tests__/helpers/client-double';
 import { restoreAccount, snapshotAccount } from '@/lib/account-state-manager';
 import { forgetFolderLists } from '@/lib/folder-list-cache';
@@ -280,7 +281,7 @@ describe('a request that ends without a list', () => {
       await Promise.all([loading, deleted]);
       await answer();
     }],
-    ['the folder is emptied meanwhile', () => store().emptyMailbox(client, 'projects')],
+    ['the folder is emptied meanwhile', () => store().emptyMailbox(client, 'projects', folderToEmpty(store(), 'projects'))],
   ])('leaves nothing locked when %s', async (_how, goOn) => {
     store().selectMailbox('projects');
     await goOn();
