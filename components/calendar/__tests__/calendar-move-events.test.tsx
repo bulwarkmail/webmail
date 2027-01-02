@@ -491,6 +491,46 @@ describe('calendar store moveEventToAccount — plugins, epoch, unclear refresh,
     expect(setShowEventModal).toHaveBeenCalledWith(false);
   });
 
+  it('moves nothing when the account is switched while the edit is still being saved, and says so', async () => {
+    const accounts = {
+      'acc-a': new Map([['e1', {
+        id: 'e1', '@type': 'Event', uid: 'u-switch', title: 'Before',
+        start: '2026-11-10T09:00:00', duration: 'PT1H', calendarIds: { 'cal-a': true },
+      }]]),
+      'acc-b': new Map<string, Record<string, unknown>>(),
+    };
+    const client = makeFakeMoveClient(accounts, 'acc-a');
+    useAuthStore.setState({ client: client as never });
+    const storeEv = { ...accounts['acc-a'].get('e1'), originalId: 'e1', accountId: 'acc-a', isOrigin: true } as unknown as CalendarEvent;
+    useCalendarStore.setState({ calendars: [calA, calB], events: [storeEv] });
+    const moveEventToAccount = vi.fn();
+    const { result } = renderHook(() => useCalendarSave(
+      { t: (k: string) => k, describeError: (_e: unknown, f: string) => f, tOffline: (k: string) => k, client } as never,
+      {
+        events: useCalendarStore.getState().events,
+        createEvent: vi.fn(),
+        updateEvent: async () => {
+          useAuthStore.setState({ client: makeFakeMoveClient({ 'acc-c': new Map() }, 'acc-c') as never });
+          bumpStoreEpoch();
+          return true;
+        },
+        moveEventToAccount,
+        deleteEvent: vi.fn(),
+      } as never,
+      { rememberEventCalendar: vi.fn(), userEmailsFor: () => ['alice@a.test'], resolveContactName: () => undefined } as never,
+      { showEventModal: true, setShowEventModal: vi.fn(), confirmAction: vi.fn(), editEvent: storeEv, setEditEvent: vi.fn(), setJustSaved: vi.fn() } as never,
+      { jumpTo: vi.fn() } as never,
+      { refetchCurrentRange: vi.fn() } as never,
+    ));
+
+    await act(async () => {
+      await result.current.handleSaveEvent({ title: 'After', calendarIds: { [calB.id]: true } }, false, undefined, 'this', { hasOtherChanges: true });
+    });
+
+    expect(moveEventToAccount).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts.map((t) => t.title)).toEqual(['notifications.event_saved_move_failed']);
+  });
+
   it('refuses edit+move on a recurring occurrence before saving when another occurrence has a guest or the master has a custom time zone', async () => {
     const accounts = {
       'acc-a': new Map<string, Record<string, unknown>>([

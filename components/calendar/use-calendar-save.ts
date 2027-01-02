@@ -306,6 +306,13 @@ export function useCalendarSave(
               };
             }
 
+            // After an account switch the calendars on screen are the other account's.
+            if (!isSameSession()) {
+              const reason = t("notifications.event_move_error");
+              toast.error(editSaved ? t("notifications.event_saved_move_failed", { reason }) : reason);
+              return;
+            }
+
             let moved: CalendarEvent | null;
             try {
               moved = await moveEventToAccount(client, targetEvent, destCalendarId, {

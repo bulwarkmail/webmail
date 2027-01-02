@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TaskModal } from '../task-modal';
 import type { Calendar, CalendarTask } from '@/lib/jmap/types';
@@ -34,6 +34,31 @@ describe('task editor calendar select', () => {
     render(<TaskModal task={task} calendars={calendars} onSave={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText('Birthdays')).toBeInTheDocument();
     expect(screen.queryByLabelText('task_list_label')).toBeNull();
+  });
+});
+
+describe('a repeating task put into another list', () => {
+  const lists = [
+    { id: 'work', name: 'Work', accountId: 'a', isShared: false, isTasksOnly: true, myRights: writable },
+    { id: 'personal', name: 'Personal', accountId: 'a', isShared: false, isTasksOnly: true, myRights: writable },
+    { id: 'team:work', originalId: 'work', name: 'Team', accountId: 'team', isShared: true, isTasksOnly: true, myRights: writable },
+  ] as unknown as Calendar[];
+  const task = {
+    id: 't1', '@type': 'Task', title: 'Report', accountId: 'a', calendarIds: { work: true }, progress: 'needs-action', priority: 0,
+    due: '2027-01-11', showWithoutTime: true, alerts: null, recurrenceRules: [{ '@type': 'RecurrenceRule', frequency: 'weekly' }],
+  } as unknown as CalendarTask;
+
+  it.each([
+    ['personal', ['this_and_future', 'all']],
+    ['team:work', ['all']],
+  ])('offers for %s: %j', async (list, offered) => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<TaskModal task={task} calendars={lists} onSave={onSave} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('task_list_label'), { target: { value: list } });
+    const open = screen.getAllByRole<HTMLInputElement>('radio').filter((radio) => !radio.disabled).map((radio) => radio.value);
+    expect(open).toEqual(offered);
+    fireEvent.click(screen.getByText('save_all_tasks'));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ calendarIds: { [list]: true } }), 'all'));
   });
 });
 
