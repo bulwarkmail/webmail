@@ -2405,6 +2405,12 @@
         "permanent": "Xóa vĩnh viễn",
         "warning": "Thư sẽ bị xóa vĩnh viễn và không thể khôi phục. Thao tác này không thể hoàn tác."
       },
+      "empty_folder_action": {
+        "label": "Khi làm trống thư mục",
+        "description": "Điều gì xảy ra khi bạn làm trống thư mục. Thùng rác và Thư rác luôn bị xóa vĩnh viễn.",
+        "default": "Giống thao tác xóa",
+        "warning": "Thư trong thư mục đã làm trống sẽ bị xóa vĩnh viễn và không thể khôi phục. Thao tác này không thể hoàn tác."
+      },
       "message_spacing": {
         "label": "Khoảng cách quanh thư",
         "description": "Khoảng đệm quanh nội dung thư trong chế độ đọc",

@@ -2399,6 +2399,12 @@
         "permanent": "永久删除",
         "warning": "邮件将被永久删除且无法恢复。此操作是不可逆转的。"
       },
+      "empty_folder_action": {
+        "label": "清空文件夹时",
+        "description": "清空文件夹后的行为。已删除和垃圾邮件始终永久删除。",
+        "default": "与删除操作相同",
+        "warning": "清空文件夹中的邮件将被永久删除且无法恢复。此操作是不可逆转的。"
+      },
       "message_spacing": {
         "label": "邮件边距",
         "description": "阅读时正文周围的边距",

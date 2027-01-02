@@ -2406,6 +2406,12 @@
         "permanent": "Eliminar Permanentemente",
         "warning": "Los correos se eliminarán permanentemente y no se podrán recuperar. Esta acción es irreversible."
       },
+      "empty_folder_action": {
+        "label": "Al vaciar una carpeta",
+        "description": "Qué sucede cuando vacía una carpeta. La papelera y el spam siempre se eliminan permanentemente.",
+        "default": "Igual que la acción al eliminar",
+        "warning": "Los correos de la carpeta vaciada se eliminarán permanentemente y no se podrán recuperar. Esta acción es irreversible."
+      },
       "message_spacing": {
         "label": "Espaciado del mensaje",
         "description": "Margen alrededor del cuerpo del mensaje en el lector",

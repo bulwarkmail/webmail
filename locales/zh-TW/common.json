@@ -2402,6 +2402,12 @@
         "permanent": "永久刪除",
         "warning": "郵件將永久刪除且無法復原。此動作無法復原。"
       },
+      "empty_folder_action": {
+        "label": "清空資料夾時",
+        "description": "清空資料夾後的行為。垃圾桶與垃圾郵件一律永久刪除。",
+        "default": "與刪除動作相同",
+        "warning": "清空資料夾中的郵件將永久刪除且無法復原。此動作無法復原。"
+      },
       "message_spacing": {
         "label": "郵件內距",
         "description": "閱讀器中郵件內文周圍的留白",

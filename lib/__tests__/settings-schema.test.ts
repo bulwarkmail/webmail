@@ -86,8 +86,9 @@ describe('SETTINGS_SCHEMA', () => {
       if (!isAllowedSettingValue(entry, value)) refused.push(`${entry.key}=${JSON.stringify(value)}`);
     }
     // The questions before a delete are off by default; a plugin may turn them on, not off.
+    // Empty folder action may only be set to Trash, never back to default or permanent.
     // Sender favicons are on by default; a plugin may only switch them off.
-    expect(refused.sort()).toEqual(['confirmBulkDelete=false', 'confirmDelete=false', 'senderFavicons=true']);
+    expect(refused.sort()).toEqual(['confirmBulkDelete=false', 'confirmDelete=false', 'emptyFolderAction="default"', 'senderFavicons=true']);
   });
 
   it('marks presets, third-party rows and the inverted switch', () => {
@@ -144,6 +145,8 @@ describe('isAllowedSettingValue', () => {
 
   it('refuses the values the plan rules out', () => {
     refuse('deleteAction', 'permanent');
+    refuse('emptyFolderAction', 'default');
+    refuse('emptyFolderAction', 'permanent');
     refuse('readReceiptResponse', 'always');
     refuse('confirmDelete', false);
     refuse('confirmBulkDelete', false);
@@ -162,6 +165,7 @@ describe('isAllowedSettingValue', () => {
     allow('timeZone', 'Europe/Berlin');
     allow('timeZone', 'auto');
     allow('deleteAction', 'trash-and-read');
+    allow('emptyFolderAction', 'trash');
     allow('confirmDelete', true);
     allow('confirmBulkDelete', true);
     allow('permanentlyDeleteJunk', false);

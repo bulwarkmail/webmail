@@ -31,6 +31,7 @@ import {
   CROSS_ACCOUNT_VIEW_KEYS,
   DEFAULT_SETTINGS,
   DEVICE_LOCAL_SETTING_KEYS,
+  EMPTY_FOLDER_ACTION,
   PER_ACCOUNT_MAP_KEYS,
   booleanRecord,
   isReplyQuoteDisplay,
@@ -78,6 +79,7 @@ const CHECKED_VALUES = new Map<string, readonly unknown[] | null>([
   ['filenameStripDiacritics', null],
   ['filenameCollapseSeparators', null],
   ['postExportAction', ['keep', 'archive', 'trash']],
+  ['emptyFolderAction', EMPTY_FOLDER_ACTION],
   ['trustedSendersAddressBook', null],
 ]);
 
@@ -187,6 +189,7 @@ export function createSettingsBlobActions(set: SetSettings, get: GetSettings, de
       markAsReadDelay: state.markAsReadDelay,
       markReadOnReply: state.markReadOnReply,
       deleteAction: state.deleteAction,
+      emptyFolderAction: state.emptyFolderAction,
       returnToListAfterAction: state.returnToListAfterAction,
       messageDoubleClick: state.messageDoubleClick,
       confirmBulkDelete: state.confirmBulkDelete,

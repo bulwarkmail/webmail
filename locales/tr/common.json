@@ -2401,6 +2401,12 @@
         "permanent": "Kalıcı Olarak Sil",
         "warning": "E-postalar kalıcı olarak silinecek ve kurtarılamayacak. Bu işlem geri alınamaz."
       },
+      "empty_folder_action": {
+        "label": "Klasör boşaltılırken",
+        "description": "Bir klasörü boşalttığınızda ne olacağı. Çöp Kutusu ve Spam her zaman kalıcı olarak silinir.",
+        "default": "Silme işlemiyle aynı",
+        "warning": "Boşaltılan klasördeki e-postalar kalıcı olarak silinecek ve kurtarılamayacak. Bu işlem geri alınamaz."
+      },
       "message_spacing": {
         "label": "İleti boşluğu",
         "description": "Okuyucuda ileti gövdesinin çevresindeki boşluk",

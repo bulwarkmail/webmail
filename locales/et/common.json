@@ -2400,6 +2400,12 @@
         "permanent": "Kustuta jäädavalt",
         "warning": "E-kirjad kustutatakse jäädavalt ja neid ei saa taastada. Seda toimingut ei saa tagasi võtta."
       },
+      "empty_folder_action": {
+        "label": "Kausta tühjendamisel",
+        "description": "Mis juhtub kausta tühjendamisel. Prügikast ja rämpspost kustutatakse alati jäädavalt.",
+        "default": "Sama mis kustutamistoiming",
+        "warning": "Tühjendatud kausta e-kirjad kustutatakse jäädavalt ja neid ei saa taastada. Seda toimingut ei saa tagasi võtta."
+      },
       "message_spacing": {
         "label": "Kirja vahed",
         "description": "Kirja sisu ümbritsev ruum lugemisvaates",

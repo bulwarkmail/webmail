@@ -2402,6 +2402,12 @@
         "permanent": "Elimina definitivamente",
         "warning": "I messaggi verranno eliminati definitivamente e non potranno essere recuperati. Questa azione è irreversibile."
       },
+      "empty_folder_action": {
+        "label": "Quando svuoti una cartella",
+        "description": "Cosa accade quando svuoti una cartella. Cestino e spam vengono sempre eliminati definitivamente.",
+        "default": "Come l'azione di eliminazione",
+        "warning": "I messaggi nella cartella svuotata verranno eliminati definitivamente e non potranno essere recuperati. Questa azione è irreversibile."
+      },
       "message_spacing": {
         "label": "Spaziatura del messaggio",
         "description": "Margine attorno al corpo del messaggio nel lettore",

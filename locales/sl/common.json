@@ -2407,6 +2407,12 @@
         "permanent": "Izbriši trajno",
         "warning": "Sporočila bodo trajno izbrisana in jih ne bo mogoče obnoviti. Tega dejanja ni mogoče razveljaviti."
       },
+      "empty_folder_action": {
+        "label": "Pri praznjenju mape",
+        "description": "Kaj se zgodi, ko izpraznite mapo. Koš in Neželeno sta vedno trajno izbrisana.",
+        "default": "Enako kot dejanje brisanja",
+        "warning": "Sporočila v izpraznjeni mapi bodo trajno izbrisana in jih ne bo mogoče obnoviti. Tega dejanja ni mogoče razveljaviti."
+      },
       "message_spacing": {
         "label": "Razmik sporočila",
         "description": "Odmik okoli besedila sporočila v bralniku",

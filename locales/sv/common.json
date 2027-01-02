@@ -2408,6 +2408,12 @@
         "permanent": "Ta bort permanent",
         "warning": "E-postmeddelanden tas bort permanent och kan inte återställas. Den här åtgärden går inte att ångra."
       },
+      "empty_folder_action": {
+        "label": "Vid tömning av mapp",
+        "description": "Vad som händer när du tömmer en mapp. Papperskorgen och skräpposten tas alltid bort permanent.",
+        "default": "Samma som åtgärd vid borttagning",
+        "warning": "E-postmeddelanden i den tömda mappen tas bort permanent och kan inte återställas. Den här åtgärden går inte att ångra."
+      },
       "message_spacing": {
         "label": "Meddelandeavstånd",
         "description": "Utfyllnad runt meddelandetexten i läsaren",

@@ -2395,6 +2395,12 @@
         "permanent": "Delete permanently",
         "warning": "Emails will be permanently deleted and cannot be recovered. This action is irreversible."
       },
+      "empty_folder_action": {
+        "label": "When emptying a folder",
+        "description": "What happens when you empty a folder. Trash and Spam are always deleted permanently.",
+        "default": "Same as delete action",
+        "warning": "Emails in the emptied folder will be permanently deleted and cannot be recovered. This action is irreversible."
+      },
       "message_spacing": {
         "label": "Message spacing",
         "description": "Padding around the message body in the reader",

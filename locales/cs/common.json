@@ -2400,6 +2400,12 @@
         "permanent": "Trvale odstranit",
         "warning": "E-maily budou trvale odstraněny a nebude možné je obnovit. Tato akce je nevratná."
       },
+      "empty_folder_action": {
+        "label": "Při vyprázdnění složky",
+        "description": "Co se má stát po vyprázdnění složky. Koš a spam se vždy trvale odstraní.",
+        "default": "Stejně jako akce odstranění",
+        "warning": "E-maily ve vyprázdněné složce budou trvale odstraněny a nebude možné je obnovit. Tato akce je nevratná."
+      },
       "message_spacing": {
         "label": "Odsazení zprávy",
         "description": "Odsazení kolem těla zprávy při čtení",

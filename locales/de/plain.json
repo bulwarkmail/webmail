@@ -259,6 +259,10 @@
       "delete_action": {
         "warning": "Gelöschte E-Mails sind dann endgültig weg. Sie können sie nicht zurückholen."
       },
+      "empty_folder_action": {
+        "description": "Was passiert, wenn Sie einen Ordner leeren. Papierkorb und Spam werden immer endgültig gelöscht.",
+        "warning": "E-Mails im geleerten Ordner sind dann endgültig weg. Sie können sie nicht zurückholen."
+      },
       "message_spacing": {
         "description": "Der Abstand um den Text einer geöffneten E-Mail"
       },

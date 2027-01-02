@@ -274,6 +274,7 @@ export const tabSearchEntries: Record<Tab, SettingsSearchEntry[]> = {
     { label: 'settings.email_behavior.hover_actions.label' },
     { label: 'settings.message_list.sections.delete', synonyms: syn2('empty_trash') },
     { label: 'settings.email_behavior.delete_action.label' },
+    { label: 'settings.email_behavior.empty_folder_action.label' },
     { label: 'settings.email_behavior.archive_mode.label' },
     { label: 'settings.email_behavior.confirm_bulk_delete.label' },
     { label: 'settings.email_behavior.permanently_delete_junk.label', advanced: true },

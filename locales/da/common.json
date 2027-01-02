@@ -2400,6 +2400,12 @@
         "permanent": "Slet permanent",
         "warning": "E-mails vil blive slettet permanent og kan ikke gendannes. Denne handling er irreversibel."
       },
+      "empty_folder_action": {
+        "label": "Ved tømning af en mappe",
+        "description": "Hvad der sker, når du tømmer en mappe. Papirkurven og spam slettes altid permanent.",
+        "default": "Samme som slet-handling",
+        "warning": "E-mails i den tømte mappe vil blive slettet permanent og kan ikke gendannes. Denne handling er irreversibel."
+      },
       "message_spacing": {
         "label": "Beskedafstand",
         "description": "Luft omkring beskedens indhold i læseren",

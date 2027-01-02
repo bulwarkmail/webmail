@@ -2391,6 +2391,12 @@
         "permanent": "Dauerhaft löschen",
         "warning": "E-Mails werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Diese Aktion ist unwiderruflich."
       },
+      "empty_folder_action": {
+        "label": "Beim Leeren eines Ordners",
+        "description": "Was passiert, wenn Sie einen Ordner leeren. Papierkorb und Spam werden immer dauerhaft gelöscht.",
+        "default": "Wie Löschaktion",
+        "warning": "E-Mails im geleerten Ordner werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Diese Aktion ist unwiderruflich."
+      },
       "message_spacing": {
         "label": "Nachrichtenabstand",
         "description": "Abstand um den Nachrichtentext in der Leseansicht",

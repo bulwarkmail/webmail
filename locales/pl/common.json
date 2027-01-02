@@ -2400,6 +2400,12 @@
         "permanent": "Usuń trwale",
         "warning": "Wiadomości e-mail zostaną trwale usunięte i nie będzie można ich odzyskać. Ta akcja jest nieodwracalna."
       },
+      "empty_folder_action": {
+        "label": "Podczas opróżniania folderu",
+        "description": "Co ma się stać po opróżnieniu folderu. Kosz i spam są zawsze usuwane trwale.",
+        "default": "Tak jak akcja usuwania",
+        "warning": "Wiadomości e-mail w opróżnionym folderze zostaną trwale usunięte i nie będzie można ich odzyskać. Ta akcja jest nieodwracalna."
+      },
       "message_spacing": {
         "label": "Odstępy wiadomości",
         "description": "Margines wokół treści wiadomości w czytniku",

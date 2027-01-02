@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useSettingsStore } from '@/stores/settings-store';
 import { useEffectiveMailLayout } from '@/hooks/use-effective-mail-layout';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import type { ArchiveMode, MvInboxType, SwipeAction } from '@/stores/settings-state';
+import type { ArchiveMode, EmptyFolderAction, MvInboxType, SwipeAction } from '@/stores/settings-state';
 import { ALL_HOVER_ACTIONS } from '@/stores/settings-state';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEmailStore } from '@/stores/email-store';
@@ -54,6 +54,7 @@ export function MessageListSettings() {
 
   const {
     deleteAction,
+    emptyFolderAction,
     permanentlyDeleteJunk,
     confirmBulkDelete,
     swipeRightAction,
@@ -85,7 +86,7 @@ export function MessageListSettings() {
   const actionRowsHidden = (!isFeatureEnabled('hoverActionsConfigEnabled') ||
     (isSettingHidden('hoverActions') && isSettingHidden('hoverActionsMode') && (hoverActionsMode !== 'floating' || isSettingHidden('hoverActionsCorner')))) &&
     (!touchDevice || (isSettingHidden('swipeRightAction') && isSettingHidden('swipeLeftAction')));
-  const deleteRowsHidden = isSettingHidden('deleteAction') && (!archiveActionEnabled || isSettingHidden('archiveMode')) &&
+  const deleteRowsHidden = isSettingHidden('deleteAction') && isSettingHidden('emptyFolderAction') && (!archiveActionEnabled || isSettingHidden('archiveMode')) &&
     isSettingHidden('confirmBulkDelete') && isSettingHidden('permanentlyDeleteJunk');
   const loadingRowsHidden = isSettingHidden('emailsPerPage') && isSettingHidden('searchDefaultScope') && isSettingHidden('clearSearchOnFolderChange');
 
@@ -390,6 +391,28 @@ export function MessageListSettings() {
               <div className="flex items-start gap-2 p-2 rounded-md bg-destructive/10 text-destructive text-xs">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{t('delete_action.warning')}</span>
+              </div>
+            )}
+          </div>
+        </SettingItem>
+        )}
+
+        {!isSettingHidden('emptyFolderAction') && (
+        <SettingItem label={t('empty_folder_action.label')} description={t('empty_folder_action.description')} locked={isSettingLocked('emptyFolderAction')}>
+          <div className="flex flex-col gap-2">
+            <Select
+              value={emptyFolderAction}
+              onChange={(value) => updateSetting('emptyFolderAction', value as EmptyFolderAction)}
+              options={[
+                { value: 'default', label: t('empty_folder_action.default') },
+                { value: 'trash', label: t('delete_action.trash') },
+                { value: 'permanent', label: t('delete_action.permanent') },
+              ]}
+            />
+            {emptyFolderAction === 'permanent' && (
+              <div className="flex items-start gap-2 p-2 rounded-md bg-destructive/10 text-destructive text-xs">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{t('empty_folder_action.warning')}</span>
               </div>
             )}
           </div>

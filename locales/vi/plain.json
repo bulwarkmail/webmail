@@ -261,6 +261,9 @@
         "description": "Điều gì xảy ra khi bạn xóa thư",
         "warning": "Thư đã xóa sẽ mất vĩnh viễn. Bạn không thể khôi phục lại."
       },
+      "empty_folder_action": {
+        "warning": "Thư trong thư mục đã làm trống sẽ mất vĩnh viễn. Bạn không thể khôi phục lại."
+      },
       "message_spacing": {
         "description": "Khoảng cách quanh phần văn bản của thư đang mở"
       },

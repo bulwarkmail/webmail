@@ -2400,6 +2400,12 @@
         "permanent": "Slett permanent",
         "warning": "E-poster slettes permanent og kan ikke gjenopprettes. Handlingen kan ikke angres."
       },
+      "empty_folder_action": {
+        "label": "Ved tømming av mappe",
+        "description": "Velg hva som skal skje når du tømmer en mappe. Papirkurven og søppelpost slettes alltid permanent.",
+        "default": "Samme som handling ved sletting",
+        "warning": "E-poster i den tømte mappen slettes permanent og kan ikke gjenopprettes. Handlingen kan ikke angres."
+      },
       "message_spacing": {
         "label": "Luft rundt meldingen",
         "description": "Luft rundt meldingsteksten i leseren",

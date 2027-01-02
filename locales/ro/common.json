@@ -2403,6 +2403,12 @@
         "permanent": "Șterge definitiv",
         "warning": "E-mailurile vor fi șterse definitiv și nu pot fi recuperate. Această acțiune este ireversibilă."
       },
+      "empty_folder_action": {
+        "label": "La golirea unui dosar",
+        "description": "Ce se întâmplă când goliți un dosar. Coșul de gunoi și spamul sunt șterse întotdeauna definitiv.",
+        "default": "La fel ca acțiunea Ștergere",
+        "warning": "E-mailurile din dosarul golit vor fi șterse definitiv și nu pot fi recuperate. Această acțiune este ireversibilă."
+      },
       "message_spacing": {
         "label": "Spațierea mesajului",
         "description": "Spațiu în jurul corpului mesajului în cititor",

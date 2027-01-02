@@ -2404,6 +2404,12 @@
         "permanent": "Supprimer définitivement",
         "warning": "Les emails seront supprimés définitivement et ne pourront pas être récupérés. Cette action est irréversible."
       },
+      "empty_folder_action": {
+        "label": "Lors du vidage d'un dossier",
+        "description": "Que se passe-t-il quand vous videz un dossier. La corbeille et le spam sont toujours supprimés définitivement.",
+        "default": "Identique à l'action de suppression",
+        "warning": "Les emails du dossier vidé seront supprimés définitivement et ne pourront pas être récupérés. Cette action est irréversible."
+      },
       "message_spacing": {
         "label": "Espacement du message",
         "description": "Marge autour du corps du message dans le lecteur",

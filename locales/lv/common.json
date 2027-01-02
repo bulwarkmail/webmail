@@ -2399,6 +2399,12 @@
         "permanent": "Dzēst neatgriezeniski",
         "warning": "Vēstules tiks dzēstas neatgriezeniski. Šī darbība nav atceļama."
       },
+      "empty_folder_action": {
+        "label": "Iztukšojot mapi",
+        "description": "Kas notiek, iztukšojot mapi. Atkritne un mēstules vienmēr tiek dzēstas neatgriezeniski.",
+        "default": "Tāpat kā darbība dzēšot",
+        "warning": "Vēstules iztukšotajā mapē tiks dzēstas neatgriezeniski. Šī darbība nav atceļama."
+      },
       "message_spacing": {
         "label": "Ziņojuma atstarpes",
         "description": "Atstarpe ap ziņojuma tekstu lasītājā",

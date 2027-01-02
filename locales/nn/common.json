@@ -2401,6 +2401,12 @@
         "permanent": "Slett permanent",
         "warning": "E-post vert sletta permanent og kan ikkje gjenopprettast. Denne handlinga kan ikkje angrast."
       },
+      "empty_folder_action": {
+        "label": "Ved tømming av mappe",
+        "description": "Kva som skjer når du tømmer ei mappe. Papirkorga og søppelpost vert alltid sletta permanent.",
+        "default": "Same som slettehandling",
+        "warning": "E-post i den tømde mappa vert sletta permanent og kan ikkje gjenopprettast. Denne handlinga kan ikkje angrast."
+      },
       "message_spacing": {
         "label": "Meldingsavstand",
         "description": "Polstring rundt meldingsteksten i lesaren",

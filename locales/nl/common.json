@@ -2400,6 +2400,12 @@
         "permanent": "Permanent verwijderen",
         "warning": "E-mails worden permanent verwijderd en kunnen niet worden hersteld. Deze actie is onomkeerbaar."
       },
+      "empty_folder_action": {
+        "label": "Bij het leegmaken van een map",
+        "description": "Wat er gebeurt wanneer je een map leegmaakt. Prullenbak en spam worden altijd permanent verwijderd.",
+        "default": "Zelfde als verwijderactie",
+        "warning": "E-mails in de leeggemaakte map worden permanent verwijderd en kunnen niet worden hersteld. Deze actie is onomkeerbaar."
+      },
       "message_spacing": {
         "label": "Berichtmarge",
         "description": "Ruimte rond de berichtinhoud in de leesweergave",

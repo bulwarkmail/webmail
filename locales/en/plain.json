@@ -261,6 +261,10 @@
         "description": "What happens when you delete a message",
         "warning": "Deleted messages are gone for good. You can't get them back."
       },
+      "empty_folder_action": {
+        "description": "What happens when you empty a folder. Trash and Spam are always gone for good.",
+        "warning": "Messages in an emptied folder are gone for good. You can't get them back."
+      },
       "message_spacing": {
         "description": "The space around the text of an open message"
       },

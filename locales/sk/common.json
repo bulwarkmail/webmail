@@ -2402,6 +2402,12 @@
         "permanent": "Trvalo odstrániť",
         "warning": "E-maily budú trvalo odstránené a nedajú sa obnoviť."
       },
+      "empty_folder_action": {
+        "label": "Pri vyprázdnení priečinka",
+        "description": "Čo sa stane po vyprázdnení priečinka. Kôš a spam sa vždy trvalo odstránia.",
+        "default": "Rovnako ako akcia odstránenia",
+        "warning": "E-maily vo vyprázdnenom priečinku budú trvalo odstránené a nedajú sa obnoviť."
+      },
       "message_spacing": {
         "label": "Odsadenie správy",
         "description": "Odsadenie okolo tela správy pri čítaní",
