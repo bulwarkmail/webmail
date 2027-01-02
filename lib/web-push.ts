@@ -10,6 +10,16 @@ import type { Mailbox } from '@/lib/jmap/types';
 import type { EmailPushConfig } from '@/lib/jmap/core/push-subscriptions';
 import { isJmapSetError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { WebPushStepError } from '@/lib/web-push-errors';
+import {
+  clearLoginJmapKeys,
+  createSubscriptionWithKeyFallback,
+  readRelayJmapKeys,
+  readStoredSubscriptionKeys,
+  sameRelayJmapKeys,
+  writeRequiresKeys,
+  writeStoredSubscriptionKeys,
+  type RelayJmapKeys,
+} from '@/lib/web-push-jmap-keys';
 import { DEFAULT_RELAY_BASE_URL } from '@/lib/push-relays';
 import { base64UrlToBytes, bytesToBase64Url } from '@/lib/base64url';
 import { isBuiltInHost, relayAllowed } from '@/lib/outgoing-hosts';
@@ -424,6 +434,7 @@ function clearLoginLocalKeys(loginKey: string): void {
   localStorage.removeItem(emptyTypesTriedKey(loginKey));
   localStorage.removeItem(deviceClientIdKey(loginKey));
   localStorage.removeItem(DISMISSED_PREFIX + loginKey);
+  clearLoginJmapKeys(loginKey);
 }
 
 /**
@@ -1006,7 +1017,8 @@ function buildRelayUrl(base: string, suffix: string): string {
 }
 
 function expiresFromNow(days: number): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+  // Whole seconds: a fraction of zero isn't allowed (RFC 8620 §1.4).
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
 function getOrCreateDeviceClientId(loginKey: string, avoid?: string | null): string {
@@ -1096,7 +1108,7 @@ async function registerWithRelay(params: {
     keys: { p256dh: string; auth: string };
   };
   accountLabel?: string;
-}): Promise<void> {
+}): Promise<RelayJmapKeys | null> {
   const { endpoint, keys } = params.subscription;
   if (!endpoint || !keys?.p256dh || !keys?.auth) {
     throw new Error('Browser returned an incomplete PushSubscription');
@@ -1118,6 +1130,7 @@ async function registerWithRelay(params: {
   if (!res.ok) {
     throw new WebPushStepError('relay', `Relay register failed: ${res.status}`);
   }
+  return readRelayJmapKeys(res);
 }
 
 /** The relay's view of a subscription - see relayStatusFor. */
@@ -1495,7 +1508,7 @@ async function enableWebPushForThisTab(
   }
   if (abortedBySignOut()) return rollbackAborted();
 
-  await registerWithRelay({
+  const relayJmapKeys = await registerWithRelay({
     relayBaseUrl,
     subscriptionId: deviceClientId,
     subscription: {
@@ -1547,13 +1560,16 @@ async function enableWebPushForThisTab(
     : null;
   if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
   let replacedServerId: string | null = null;
+  const storedSubKeys = readStoredSubscriptionKeys(loginKey);
   if (storedServerId) {
     if (match) {
       // Made with EmailDelivery before the empty list was tried in this browser.
       const emptyTypesUntried = emailPush !== null
         && sameTypes(match.types, PUSH_TYPES)
         && !localStorage.getItem(emptyTypesTriedKey(loginKey));
-      if (!params.forceRecreate && !emptyTypesUntried) {
+      // An encrypted subscription is tied to the relay key it was created with.
+      const keysMismatch = storedSubKeys !== null && !sameRelayJmapKeys(storedSubKeys, relayJmapKeys);
+      if (!params.forceRecreate && !emptyTypesUntried && !keysMismatch) {
         const refreshed = await refreshSubscriptionExpires(params.client, match, emailPush);
         if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
         if (refreshed) {
@@ -1624,15 +1640,20 @@ async function enableWebPushForThisTab(
   // to: one left out of the map gets its mail as an EmailDelivery state change.
   const typesFor = (filter: Record<string, EmailPushConfig> | null): string[] =>
     emailPush !== null && filter === emailPush ? [] : [...PUSH_TYPES];
-  const create = () => writeWithEmailPush(params.client, emailPush, (filter) =>
-    params.client.createPushSubscription({
-      deviceClientId,
-      url: buildRelayUrl(relayBaseUrl, `/api/push/jmap/${encodeURIComponent(deviceClientId)}`),
-      types: typesFor(filter),
-      expires: expiresFromNow(SUBSCRIPTION_EXPIRES_DAYS),
-      ...(filter ? { emailPush: filter } : {}),
-    }),
-  );
+  const create = () => createSubscriptionWithKeyFallback({
+    loginKey,
+    relayKeys: relayJmapKeys,
+    createOnce: (keys) => writeWithEmailPush(params.client, emailPush, (filter) =>
+      params.client.createPushSubscription({
+        deviceClientId,
+        url: buildRelayUrl(relayBaseUrl, `/api/push/jmap/${encodeURIComponent(deviceClientId)}`),
+        types: typesFor(filter),
+        expires: expiresFromNow(SUBSCRIPTION_EXPIRES_DAYS),
+        ...(filter ? { emailPush: filter } : {}),
+        ...(keys ? { keys } : {}),
+      }),
+    ),
+  });
   let created: Awaited<ReturnType<typeof create>>;
   try {
     created = await create();
@@ -1647,6 +1668,7 @@ async function enableWebPushForThisTab(
     await params.client.destroyPushSubscription(replacedServerId);
     if (abortedBySignOut()) return rollbackAborted({ deviceId: deviceClientId });
     localStorage.removeItem(subIdKey);
+    writeStoredSubscriptionKeys(loginKey, null);
     replacedServerId = null;
     try {
       created = await create();
@@ -1655,8 +1677,10 @@ async function enableWebPushForThisTab(
       throw retryErr;
     }
   }
-  const serverAssignedId = created.result;
+  const serverAssignedId = created.created.result;
+  const { usedKeys } = created;
   if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
+  writeRequiresKeys(loginKey, usedKeys !== null);
 
   try {
     const verificationCode = await pollVerificationCode(relayBaseUrl, deviceClientId, () =>
@@ -1674,6 +1698,7 @@ async function enableWebPushForThisTab(
   if (abortedBySignOut()) return rollbackAborted({ serverSubId: serverAssignedId, deviceId: deviceClientId });
   const previousRelay = localStorage.getItem(relayBaseKey(loginKey));
   localStorage.setItem(subIdKey, serverAssignedId);
+  writeStoredSubscriptionKeys(loginKey, usedKeys);
   // Storage events only reach other windows. Settings may be a tab in this one.
   window.dispatchEvent(new Event(PUSH_REGISTRATION_CHANGE));
   localStorage.setItem(relayBaseKey(loginKey), relayBaseUrl);
@@ -1794,6 +1819,7 @@ async function disableWebPushForThisTab(
     localStorage.removeItem(subIdKey);
     localStorage.removeItem(relayBaseKey(loginKey));
     localStorage.removeItem(endpointKey(loginKey));
+    clearLoginJmapKeys(loginKey);
   }
   await forgetRelayRegistration(loginKey);
 
