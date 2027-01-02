@@ -363,8 +363,8 @@ export function NavigationRail({
       return activeItemId === itemId;
     }
     if (href === "/") {
-      // Mountain View's bottom bar marks the mail tab on mail routes too.
-      return pathname === "/" || pathname === "" || (mountainView && pathname.startsWith("/mail"));
+      // "/" becomes the folder's address, and a reload or a link starts there: `/mail/folder/inbox`.
+      return pathname === "/" || pathname === "" || pathname === "/mail" || pathname.startsWith("/mail/");
     }
     return pathname.startsWith(href);
   };

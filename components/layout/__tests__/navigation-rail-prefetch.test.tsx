@@ -47,3 +47,11 @@ describe('rail links while the page starts on "/"', () => {
     expect(allPrefetch()).toEqual(['undefined']);
   });
 });
+
+describe('the mail entry', () => {
+  it.each(['/', '/mail/folder/inbox'])('is marked on %s', (pathname) => {
+    nav.pathname = pathname;
+    render(<NavigationRail orientation="vertical" collapsed />);
+    expect(document.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('/');
+  });
+});
