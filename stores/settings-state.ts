@@ -40,7 +40,8 @@ export type MessageDoubleClick = typeof MESSAGE_DOUBLE_CLICK[number];
 export type MvInboxType = 'default' | 'unread-first';
 type DeleteAction = 'trash' | 'trash-and-read' | 'permanent';
 /** What "Empty folder" does. `default` follows the delete action. */
-export type EmptyFolderAction = 'default' | 'trash' | 'permanent';
+export const EMPTY_FOLDER_ACTION = ['default', 'trash', 'permanent'] as const;
+export type EmptyFolderAction = typeof EMPTY_FOLDER_ACTION[number];
 export type ReplyMode = 'reply' | 'replyAll';
 type SignaturePosition = 'above_quote' | 'below_quote';
 /** Whether the quoted messages in a reply start folded behind ••• (#1800). */

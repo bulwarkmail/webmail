@@ -45,7 +45,7 @@ export const METADATA_SETTING_NAMES: readonly string[] = [
   'attachmentReminderKeywords', 'plainTextMode', 'sendConfirmation', 'confirmDelete', 'confirmArchive',
   'sendDelaySeconds', 'signaturePosition', 'signatureSeparatorEnabled', 'signatureNewMailEnabled',
   'signatureReplyForwardEnabled', 'requestReadReceiptDefault', 'requestDsnDefault', 'emptySubjectWarningEnabled',
-  'placeholderWarningEnabled', 'subAddressDelimiter', 'markAsReadDelay', 'deleteAction', 'permanentlyDeleteJunk',
+  'placeholderWarningEnabled', 'subAddressDelimiter', 'markAsReadDelay', 'deleteAction', 'emptyFolderAction', 'permanentlyDeleteJunk',
   'showPreview', 'showVerificationCodes', 'showAttachmentChips', 'emailsPerPage', 'disableThreading',
   'showAvatarsInJunk', 'showFolderTotalCount', 'compactSharedMailboxes', 'clearSearchOnFolderChange',
   'searchDefaultScope', 'unifiedCrossAccount', 'enableCrossUnreadView', 'enableCrossStarredView',

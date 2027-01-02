@@ -405,8 +405,8 @@ export function MessageListSettings() {
               onChange={(value) => updateSetting('emptyFolderAction', value as EmptyFolderAction)}
               options={[
                 { value: 'default', label: t('empty_folder_action.default') },
-                { value: 'trash', label: t('empty_folder_action.trash') },
-                { value: 'permanent', label: t('empty_folder_action.permanent') },
+                { value: 'trash', label: t('delete_action.trash') },
+                { value: 'permanent', label: t('delete_action.permanent') },
               ]}
             />
             {emptyFolderAction === 'permanent' && (

@@ -27,7 +27,7 @@ function restrict(restrictions: Record<string, unknown>, features: Record<string
 beforeEach(() => {
   useAuthStore.setState({ client: { getAccountId: () => 'acc1' } as unknown as IJMAPClient });
   useLocaleStore.setState({ locale: 'en' });
-  useSettingsStore.setState({ timeFormat: '24h', deleteAction: 'trash', showPreview: true } as never);
+  useSettingsStore.setState({ timeFormat: '24h', deleteAction: 'trash', emptyFolderAction: 'default', showPreview: true } as never);
   usePolicyStore.setState({ policy } as never);
 });
 afterEach(() => {
@@ -62,13 +62,18 @@ describe('api.app.setSettings', () => {
 
   it('refuses what is not on the allow-list, values it rules out, and unknown keys', async () => {
     const result = await call(ASSISTANT, 'app.setSettings', {
-      externalContentPolicy: 'allow', deleteAction: 'permanent', readReceiptResponse: 'always', confirmBulkDelete: false, fooBar: 1,
+      externalContentPolicy: 'allow', deleteAction: 'permanent', emptyFolderAction: 'default', readReceiptResponse: 'always', confirmBulkDelete: false, fooBar: 1,
     }) as Change;
     expect(result.refused).toEqual({
-      externalContentPolicy: 'not_allowed', deleteAction: 'bad_value', readReceiptResponse: 'bad_value', confirmBulkDelete: 'bad_value', fooBar: 'unknown',
+      externalContentPolicy: 'not_allowed', deleteAction: 'bad_value', emptyFolderAction: 'bad_value', readReceiptResponse: 'bad_value', confirmBulkDelete: 'bad_value', fooBar: 'unknown',
     });
     expect(result.undoToken).toBeNull();
     expect(useSettingsStore.getState().deleteAction).toBe('trash');
+    expect(useSettingsStore.getState().emptyFolderAction).toBe('default');
+
+    const safe = await call(ASSISTANT, 'app.setSettings', { emptyFolderAction: 'trash' }) as Change;
+    expect(safe.applied).toEqual({ emptyFolderAction: { old: 'default', new: 'trash' } });
+    expect(useSettingsStore.getState().emptyFolderAction).toBe('trash');
   });
 
   it('refuses settings the admin locked or hid, rows a gate hides, and values outside a restriction', async () => {

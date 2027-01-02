@@ -309,8 +309,8 @@ const RESTRICTION_KEY_OPTIONS: Record<string, PolicySettingOption[]> = {
   ],
   emptyFolderAction: [
     { value: 'default', label: 'Same as delete action', labelKey: `${EB}.empty_folder_action.default` },
-    { value: 'trash', label: 'Move to Trash', labelKey: `${EB}.empty_folder_action.trash` },
-    { value: 'permanent', label: 'Delete for good', labelKey: `${EB}.empty_folder_action.permanent` },
+    { value: 'trash', label: 'Move to Trash', labelKey: `${EB}.delete_action.trash` },
+    { value: 'permanent', label: 'Delete permanently', labelKey: `${EB}.delete_action.permanent` },
   ],
   mailLayout: [
     { value: 'split', label: 'Split pane', labelKey: `${EB}.mail_layout.split` },

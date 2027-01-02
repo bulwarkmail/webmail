@@ -268,20 +268,13 @@ export function viewedFolder(
 
 // Emptying Trash or Junk destroys their mail. Any other folder follows
 // "When emptying a folder": the delete action, always the Trash, or always
-// gone for good. `default` keeps today's behaviour.
-export function emptyFolderMovesToTrashFor(
-  mailbox: Pick<Mailbox, 'role'>,
-  settings: { deleteAction: string; emptyFolderAction?: string },
-): boolean {
-  if (mailbox.role === 'trash' || mailbox.role === 'junk') return false;
-  if (settings.emptyFolderAction === 'permanent') return false;
-  if (settings.emptyFolderAction === 'trash') return true;
-  return settings.deleteAction !== 'permanent';
-}
-
+// gone for good.
 export function emptyFolderMovesToTrash(mailbox: Pick<Mailbox, 'role'>): boolean {
+  if (mailbox.role === 'trash' || mailbox.role === 'junk') return false;
   const { deleteAction, emptyFolderAction } = useSettingsStore.getState();
-  return emptyFolderMovesToTrashFor(mailbox, { deleteAction, emptyFolderAction });
+  if (emptyFolderAction === 'permanent') return false;
+  if (emptyFolderAction === 'trash') return true;
+  return deleteAction !== 'permanent';
 }
 
 /** The messages of one login and owner a permanent delete destroys together. */
