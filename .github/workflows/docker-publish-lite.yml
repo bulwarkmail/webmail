@@ -171,8 +171,11 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
+          # `1` follows the newest release until the end of 2027, for the installs that run it.
           tags: |
             type=raw,value=latest,enable=${{ github.event_name != 'release' || !github.event.release.prerelease }}
+            type=raw,value=v1,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
+            type=raw,value=1,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
             type=sha,enable=${{ github.event_name != 'release' }}
             type=semver,pattern=v{{version}}
             type=semver,pattern={{version}}

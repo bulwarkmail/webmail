@@ -164,9 +164,12 @@ jobs:
         with:
           images: ${{ env.IMAGE_NAME }}
           # The semver rules would add "latest" for every stable tag.
+          # `1` follows `latest` until the end of 2027, for the installs that run it.
           flavor: latest=false
           tags: |
             type=raw,value=latest,enable=${{ github.ref == format('refs/tags/{0}', steps.newest.outputs.tag) }}
+            type=raw,value=v1,enable=${{ github.ref == format('refs/tags/{0}', steps.newest.outputs.tag) }}
+            type=raw,value=1,enable=${{ github.ref == format('refs/tags/{0}', steps.newest.outputs.tag) }}
             type=semver,pattern=v{{version}}
             type=semver,pattern={{version}}
             type=semver,pattern=v{{major}}.{{minor}}
@@ -340,11 +343,14 @@ jobs:
         with:
           images: ${{ env.IMAGE_NAME }}
           # The semver rules would add "latest" for every stable tag.
+          # `1` follows `latest` until the end of 2027, for the installs that run it.
           flavor: |
             latest=false
             suffix=-always,onlatest=true
           tags: |
             type=raw,value=latest,enable=${{ github.ref == format('refs/tags/{0}', steps.newest.outputs.tag) }}
+            type=raw,value=v1,enable=${{ github.ref == format('refs/tags/{0}', steps.newest.outputs.tag) }}
+            type=raw,value=1,enable=${{ github.ref == format('refs/tags/{0}', steps.newest.outputs.tag) }}
             type=semver,pattern=v{{version}}
             type=semver,pattern={{version}}
             type=semver,pattern=v{{major}}.{{minor}}
