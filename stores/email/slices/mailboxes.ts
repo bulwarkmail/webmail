@@ -16,7 +16,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
-import { emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
+import { emptyFolderMovesToTrash, emptyFolderOptions, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { invalidateUnifiedMailboxes, seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
@@ -103,7 +103,6 @@ interface FolderEmpty {
   actionClient: IJMAPClient;
   mailboxId: string;
   mailbox: Mailbox;
-  trashMailbox: Mailbox | undefined;
   accountId: string | undefined;
   browsed: string | null;
   isCurrentView: () => boolean;
@@ -112,27 +111,46 @@ interface FolderEmpty {
 }
 
 /**
- * Part of the folder went (destroyed, or moved to the trash) before the
- * server refused the rest (#1773, #1785): those rows leave the list, and the
- * sidebar gets the owning account's counts, also after folder navigation.
+ * Reconcile folder counts for the owning account from the server after
+ * emptying (messages shared with another folder only left the emptied folder
+ * and did not enter Trash).
+ */
+async function refreshEmptiedCounts(
+  actionClient: IJMAPClient,
+  accountId: string | undefined,
+  browsed: string | null,
+  ownsCounters: () => boolean,
+  set: StoreSet,
+  get: StoreGet,
+): Promise<void> {
+  if (!ownsCounters() || typeof actionClient.getMailboxes !== 'function') return;
+  const fresh = await actionClient.getMailboxes(accountId).catch(() => []);
+  if (!ownsCounters() || fresh.length === 0) return;
+  const byJmapId = new Map(fresh.map(mb => [mb.originalId || mb.id, mb]));
+  patchBrowsedFolders(browsed, (mb) => {
+    if (accountId ? mb.accountId !== accountId : mb.isShared) return mb;
+    const counts = byJmapId.get(jmapIdOf(mb));
+    if (!counts) return mb;
+    const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
+    return { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads };
+  }, set, get);
+}
+
+/**
+ * Part of the folder went (destroyed, moved to the trash, or removed from this
+ * folder) before the server refused the rest (#1773, #1785): those rows leave
+ * the list, and the sidebar gets the owning account's counts, also after
+ * folder navigation.
  */
 async function settlePartialEmpty(empty: FolderEmpty, error: IncompleteDeleteError, set: StoreSet, get: StoreGet): Promise<void> {
-  const { client, actionClient, mailboxId, mailbox, trashMailbox, accountId, browsed, isCurrentView, ownsCounters } = empty;
+  const { client, actionClient, mailboxId, mailbox, accountId, browsed, isCurrentView, ownsCounters } = empty;
   if (isCurrentView() && get().selectedMailbox === mailboxId) {
-    const destroyed = new Set(error.destroyedIds);
-    const wasDestroyed = (email: Email) => destroyed.has(email.id) && emailInMailbox(email, mailbox);
-    set((state) => withoutDestroyedFolderRows(state, wasDestroyed));
+    const removed = new Set(error.destroyedIds);
+    const wasRemoved = (email: Email) => removed.has(email.id) && emailInMailbox(email, mailbox);
+    set((state) => withoutDestroyedFolderRows(state, wasRemoved));
     if (!get().emails.length && get().hasMoreEmails) await get().refreshCurrentMailbox(client);
   }
-  if (!ownsCounters()) return;
-  const fresh = await actionClient.getMailboxes(accountId).catch(() => []);
-  if (!ownsCounters()) return;
-  for (const changed of [mailbox, trashMailbox]) {
-    const counts = changed && fresh.find(mb => mb.id === (jmapIdOf(changed)));
-    if (!changed || !counts) continue;
-    const { totalEmails, unreadEmails, totalThreads, unreadThreads } = counts;
-    patchBrowsedFolders(browsed, mb => mb.id === changed.id ? { ...mb, totalEmails, unreadEmails, totalThreads, unreadThreads } : mb, set, get);
-  }
+  await refreshEmptiedCounts(actionClient, accountId, browsed, ownsCounters, set, get);
 }
 
 /**
@@ -976,14 +994,12 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
               }
             }
           }
-          if (trashMailbox) {
-            await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead);
-          } else {
-            await actionClient.emptyMailbox(jmapMailboxId, accountId);
-          }
+          const labels = emptyFolderOptions(mailboxes, accountId);
+          if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...labels);
+          else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...labels);
         } catch (error) {
           if (error instanceof IncompleteDeleteError && mailbox) {
-            const empty = { client, actionClient, mailboxId, mailbox, trashMailbox, accountId, browsed, isCurrentView, ownsCounters };
+            const empty = { client, actionClient, mailboxId, mailbox, accountId, browsed, isCurrentView, ownsCounters };
             await settlePartialEmpty(empty, error, set, get);
           }
           throw error;
@@ -998,6 +1014,7 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
         }
 
         patchBrowsedFolders(browsed, emptiedCounters(mailboxId, mailbox, trashMailbox, markAsRead), set, get);
+        await refreshEmptiedCounts(actionClient, accountId, browsed, ownsCounters, set, get);
         set({ isLoading: false });
         void emailHooks.onMailboxEmpty.emit({ mailboxId, role: mailbox?.role ?? null, count: mailbox?.totalEmails ?? 0 });
       } catch (error) {

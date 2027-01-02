@@ -103,18 +103,27 @@ describe('EmailList empty-folder button', () => {
 it('reports a partially refused Empty Trash and lets the user retry the remaining mail', async () => {
   const trash = show('trash', true);
   const remaining = new Set(['m1', 'kept']);
-  const destroy = vi.fn(() => {
-    const ids = [...remaining];
+  const destroy = vi.fn((ids: string[]) => {
     const accepted = remaining.has('m1') ? ['m1'] : ids;
     accepted.forEach(id => remaining.delete(id));
     return [
-      ['Email/query', { ids }, '0'],
-      ['Email/set', { destroyed: accepted, notDestroyed: remaining.size ? { kept: { type: 'forbidden' } } : null }, '1'],
+      ['Email/set', { destroyed: accepted, notDestroyed: remaining.size ? { kept: { type: 'forbidden' } } : null }, '0'],
     ];
   });
   vi.mocked(fetch).mockImplementation(async (_url, init) => {
     const { methodCalls } = JSON.parse(String(init?.body));
-    return Response.json({ methodResponses: methodCalls[0][0] === 'Email/query' ? destroy() : [
+    const method = methodCalls[0][0];
+    if (method === 'Email/query') {
+      const ids = [...remaining];
+      return Response.json({ methodResponses: [
+        ['Email/query', { ids }, '0'],
+        ['Email/get', { state: 's1', list: ids.map(id => ({ id, mailboxIds: { trash: true } })), notFound: [] }, '1'],
+      ] });
+    }
+    if (method === 'Email/set') {
+      return Response.json({ methodResponses: destroy(methodCalls[0][1].destroy ?? []) });
+    }
+    return Response.json({ methodResponses: [
       ['Mailbox/get', { list: [{ ...trash, totalEmails: remaining.size, unreadEmails: 0, totalThreads: remaining.size, unreadThreads: 0 }] }, '0'],
     ] });
   });

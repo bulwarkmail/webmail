@@ -9,12 +9,27 @@ import { ArchiveEmailsError } from "./archive-error";
 import type { Mailbox } from "./types";
 import { batched } from "./core/request-limits";
 import { KEYWORD_SEEN, keywordPointer, pointerToken } from "./patch-pointer";
-import { jmapError, type JmapErrorInfo } from "./core/errors";
+import { jmapError, jmapSetError, type JmapErrorInfo } from "./core/errors";
 import { starPatch } from "@/lib/flag-colors";
 import type { ClientHost } from "./client-host";
 import * as mail from "./core/mail";
 import { type JmapResponse } from "./core/protocol";
 import { answerAt, answerFor, assertSetSucceeded, expectResult, methodErrorOf, resultOf, type QueryResult, type GetResult } from "./core/calls";
+
+const MAX_EMPTY_STATE_RETRIES = 6;
+
+function classifyInFolder(
+  mailboxIds: unknown,
+  mailboxId: string,
+): "only-here" | "shared" | "absent" | "invalid" {
+  if (!mailboxIds || typeof mailboxIds !== "object" || Array.isArray(mailboxIds)) return "invalid";
+  const present = Object.entries(mailboxIds as Record<string, unknown>)
+    .filter(([, on]) => on === true)
+    .map(([id]) => id);
+  if (present.length === 0) return "invalid";
+  if (!present.includes(mailboxId)) return "absent";
+  return present.length === 1 ? "only-here" : "shared";
+}
 
 export class MessageWriteSteps {
   constructor(private readonly c: ClientHost) {}
@@ -434,146 +449,174 @@ export class MessageWriteSteps {
       assertSetSucceeded(response, 'Failed to restore emails');
     }
   }
-  async emptyMailbox(mailboxId: string, accountId?: string): Promise<number> {
+  async #emptyFolder(
+    mailboxId: string,
+    accountId: string | undefined,
+    move?: { toMailboxId: string; markAsRead?: boolean },
+    options?: { keepOtherFolders?: boolean },
+  ): Promise<number> {
     const targetAccountId = accountId || this.c.accountId;
-    const batchSize = Math.min(500, this.c.api.getMaxObjectsInSet());
-    const destroyedIds: string[] = [];
-    const notDestroyed: Record<string, JmapErrorInfo> = {};
+    const keepOtherFolders = options?.keepOtherFolders !== false;
+    const batchSize = Math.min(500, this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet());
+    const failLabel = move ? 'Failed to move the folder contents' : 'Failed to empty folder';
+    const leavePatch = { [`mailboxIds/${pointerToken(mailboxId)}`]: null };
+    const movePatch: Record<string, unknown> | undefined = move
+      ? { mailboxIds: { [move.toMailboxId]: true }, ...(move.markAsRead ? { [keywordPointer(KEYWORD_SEEN)]: true } : {}) }
+      : undefined;
+    const doneIds: string[] = [];
+    const notDone: Record<string, JmapErrorInfo> = {};
     let unknownIds: string[] = [];
     let refusal: unknown;
+    let stateRetries = 0;
 
-    // A short page is the tail only after every destroy in it was confirmed.
-    // Email/query can omit total, so a full page always needs another query.
-    // Messages the server refuses stay in the folder and come back in the next
-    // page: keep going while a page deletes something, so one refused message
-    // doesn't keep the rest of the folder.
+    // When `keepOtherFolders` is true, each page reads `mailboxIds` alongside
+    // the query so messages that also live in another folder only lose
+    // `mailboxId`, while single-folder messages are destroyed or moved.
+    // `ifInState` stops the write if another change landed in between; on
+    // stateMismatch, re-read the page and never write without the check.
+    // Accounts with an All Mail folder (role `all`, where folders are labels)
+    // pass `keepOtherFolders: false` so emptying runs the query alone and
+    // destroys or moves every message without extra per-message reads.
     try {
       while (true) {
         unknownIds = [];
-        const response = await sendBatch(this.c.transport, [
-          call("Email/query", {
+        const readCalls: Call[] = [
+          call("Email/query", { accountId: targetAccountId, filter: { inMailbox: mailboxId }, limit: batchSize }, "0"),
+        ];
+        if (keepOtherFolders) {
+          readCalls.push(call("Email/get", {
             accountId: targetAccountId,
-            filter: { inMailbox: mailboxId },
-            limit: batchSize,
-          }),
-          call("Email/set", {
-            accountId: targetAccountId,
-            "#destroy": { resultOf: "0", name: "Email/query", path: "/ids" },
-          }, "1"),
-        ]);
+            "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
+            properties: ["id", "mailboxIds"],
+          }, "1"));
+        }
+        const readResponse = await sendBatch(this.c.transport, readCalls);
 
-        const [queryName, query] = answerFor(response, "0") ?? [];
-        const [setName, result] = answerFor(response, "1") ?? [];
-        const ids: string[] | undefined = queryName === "Email/query" && Array.isArray(query?.ids) ? query.ids : undefined;
-        const refused: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notDestroyed) || {};
+        const queryAnswer = answerFor(readResponse, "0");
+        const queryError = methodErrorOf(queryAnswer);
+        if (queryError) throw jmapError(queryError.description || queryError.type || 'Email/query failed', queryError);
+        const query = resultOf(queryAnswer, "Email/query") as QueryResult | undefined;
+        const ids = Array.isArray(query?.ids) ? query.ids : undefined;
+        if (!ids) throw new Error('Email/query failed: no response');
+        if (ids.length === 0) break;
+
+        const sharedIds: string[] = [];
+        const onlyHereIds: string[] = [];
+        let state: string | undefined;
+
+        if (keepOtherFolders) {
+          const getAnswer = answerFor(readResponse, "1");
+          const getError = methodErrorOf(getAnswer);
+          if (getError) throw jmapError(getError.description || getError.type || 'Email/get failed', getError);
+          const getResult = resultOf(getAnswer, "Email/get") as (GetResult<{ id: string; mailboxIds?: unknown }> & { state?: string }) | undefined;
+          if (!getResult || !Array.isArray(getResult.list)) throw new Error('Email/get failed: no response');
+
+          const byId = new Map(getResult.list.map(item => [item.id, item]));
+          const notFound = new Set(Array.isArray(getResult.notFound) ? getResult.notFound : []);
+          for (const id of ids) {
+            const item = byId.get(id);
+            if (item) {
+              const kind = classifyInFolder(item.mailboxIds, mailboxId);
+              if (kind === "only-here") onlyHereIds.push(id);
+              else if (kind === "shared") sharedIds.push(id);
+              else if (kind === "invalid") unknownIds.push(id);
+            } else if (!notFound.has(id)) {
+              unknownIds.push(id);
+            }
+          }
+          if (unknownIds.length > 0) throw new Error(failLabel);
+          if (sharedIds.length === 0 && onlyHereIds.length === 0) {
+            if (ids.length < batchSize) break;
+            if (++stateRetries >= MAX_EMPTY_STATE_RETRIES) throw new Error(failLabel);
+            continue;
+          }
+          state = typeof getResult.state === "string" && getResult.state ? getResult.state : undefined;
+          if (onlyHereIds.length > 0 && !state) throw new Error(failLabel);
+        } else {
+          onlyHereIds.push(...ids);
+        }
+
+        const update: Record<string, Record<string, unknown>> = {};
+        for (const id of sharedIds) update[id] = leavePatch;
+        if (movePatch) {
+          for (const id of onlyHereIds) update[id] = movePatch;
+        }
+        const destroy = !movePatch && onlyHereIds.length > 0 ? onlyHereIds : undefined;
+
+        const setResponse = await mail.sendEmailSet(this.c.transport, {
+          accountId: targetAccountId,
+          ...(state ? { ifInState: state } : {}),
+          ...(Object.keys(update).length > 0 ? { update } : {}),
+          ...(destroy ? { destroy } : {}),
+        });
+        const setAnswer = answerAt(setResponse);
+        const setError = methodErrorOf(setAnswer);
+        if (setError?.type === "stateMismatch") {
+          if (++stateRetries >= MAX_EMPTY_STATE_RETRIES) {
+            throw jmapError(setError.description || setError.type || failLabel, setError);
+          }
+          continue;
+        }
+        if (setError) throw jmapError(setError.description || setError.type || failLabel, setError);
+
+        const [setName, result] = setAnswer ?? [];
+        const updated: Record<string, unknown> = (setName === "Email/set" && result?.updated) || {};
+        const notUpdated: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notUpdated) || {};
         const destroyed = new Set<string>(setName === "Email/set" && Array.isArray(result?.destroyed) ? result.destroyed : []);
-        let destroyedNow = 0;
-        for (const id of ids ?? []) {
-          if (Object.hasOwn(refused, id)) {
-            notDestroyed[id] = refused[id];
-          } else if (destroyed.has(id)) {
-            delete notDestroyed[id];
-            destroyedIds.push(id);
-            destroyedNow++;
+        const notDestroyed: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notDestroyed) || {};
+
+        let progressedNow = 0;
+        const recordRefusal = (id: string, info: JmapErrorInfo) => {
+          notDone[id] = info;
+          refusal ??= jmapSetError(info.description || info.type || failLabel, info);
+        };
+        for (const id of movePatch ? [...sharedIds, ...onlyHereIds] : sharedIds) {
+          if (Object.hasOwn(updated, id)) {
+            delete notDone[id];
+            doneIds.push(id);
+            progressedNow++;
+          } else if (Object.hasOwn(notUpdated, id)) {
+            recordRefusal(id, notUpdated[id]);
           } else {
             unknownIds.push(id);
           }
         }
-        if (!ids || setName !== "Email/set" || unknownIds.length > 0) {
-          assertSetSucceeded(response, 'Failed to empty folder');
-          throw new Error('Failed to empty folder');
+        for (const id of movePatch ? [] : onlyHereIds) {
+          if (destroyed.has(id)) {
+            delete notDone[id];
+            doneIds.push(id);
+            progressedNow++;
+          } else if (Object.hasOwn(notDestroyed, id)) {
+            recordRefusal(id, notDestroyed[id]);
+          } else {
+            unknownIds.push(id);
+          }
         }
-        try {
-          assertSetSucceeded(response, 'Failed to empty folder');
-        } catch (error) {
-          refusal = error;
-        }
-        if (ids.length < batchSize || destroyedNow === 0) break;
+        if (setName !== "Email/set" || unknownIds.length > 0) throw new Error(failLabel);
+        if (progressedNow > 0) stateRetries = 0;
+        if (ids.length < batchSize || progressedNow === 0) break;
       }
     } catch (error) {
-      if (destroyedIds.length === 0) throw error;
-      // The current page's ids are unavailable if its response was lost.
-      throw new IncompleteDeleteError({ destroyedIds, notDestroyed, unknownIds, unattemptedIds: [] }, error);
+      if (doneIds.length === 0) throw error;
+      throw new IncompleteDeleteError({ destroyedIds: doneIds, notDestroyed: notDone, unknownIds, unattemptedIds: [] }, error);
     }
     if (refusal) {
-      if (destroyedIds.length === 0) throw refusal;
-      throw new IncompleteDeleteError({ destroyedIds, notDestroyed, unknownIds: [], unattemptedIds: [] }, refusal);
+      if (doneIds.length === 0) throw refusal;
+      throw new IncompleteDeleteError({ destroyedIds: doneIds, notDestroyed: notDone, unknownIds: [], unattemptedIds: [] }, refusal);
     }
-    return destroyedIds.length;
+    return doneIds.length;
+  }
+  async emptyMailbox(mailboxId: string, accountId?: string, options?: { keepOtherFolders?: boolean }): Promise<number> {
+    return this.#emptyFolder(mailboxId, accountId, undefined, options);
   }
   async moveMailboxContents(
     fromMailboxId: string,
     toMailboxId: string,
     accountId?: string,
     markAsRead?: boolean,
+    options?: { keepOtherFolders?: boolean },
   ): Promise<number> {
-    const targetAccountId = accountId || this.c.accountId;
-    const batchSize = Math.min(500, this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet());
-    const patch: Record<string, unknown> = { mailboxIds: { [toMailboxId]: true } };
-    if (markAsRead) patch[keywordPointer(KEYWORD_SEEN)] = true;
-    const movedIds: string[] = [];
-    const notMoved: Record<string, JmapErrorInfo> = {};
-    let refusal: unknown;
-
-    // Moved emails leave the folder, so the next query returns the next page.
-    // `update` is keyed by id and cannot take a result reference, hence the
-    // separate query per batch. As in emptyMailbox, messages the server
-    // refuses stay and come back in the next page: keep going while a page
-    // moves something, and report what moved (IncompleteDeleteError), so one
-    // refused message doesn't keep the rest of the folder.
-    try {
-      while (true) {
-        const query = await invoke(this.c.transport,
-          call("Email/query", {
-            accountId: targetAccountId,
-            filter: { inMailbox: fromMailboxId },
-            limit: batchSize,
-          }),
-          { onError: 'fail', what: 'Email/query' },
-        );
-        const ids = query.ids || [];
-        if (ids.length === 0) break;
-
-        const setResponse = await mail.sendEmailSet(this.c.transport, {
-          accountId: targetAccountId,
-          update: Object.fromEntries(ids.map(id => [id, patch])),
-        });
-        const [setName, result] = answerAt(setResponse) ?? [];
-        const updated: Record<string, unknown> = (setName === "Email/set" && result?.updated) || {};
-        const refused: Record<string, JmapErrorInfo> = (setName === "Email/set" && result?.notUpdated) || {};
-        let movedNow = 0;
-        let unconfirmed = setName !== "Email/set";
-        for (const id of ids) {
-          if (Object.hasOwn(refused, id)) {
-            notMoved[id] = refused[id];
-          } else if (Object.hasOwn(updated, id)) {
-            delete notMoved[id];
-            movedIds.push(id);
-            movedNow++;
-          } else {
-            unconfirmed = true;
-          }
-        }
-        if (unconfirmed) {
-          mail.assertEmailSetSucceeded(setResponse, 'move the folder contents');
-          throw new Error('Failed to move the folder contents');
-        }
-        try {
-          mail.assertEmailSetSucceeded(setResponse, 'move the folder contents');
-        } catch (error) {
-          refusal = error;
-        }
-        if (ids.length < batchSize || movedNow === 0) break;
-      }
-    } catch (error) {
-      if (movedIds.length === 0) throw error;
-      throw new IncompleteDeleteError({ destroyedIds: movedIds, notDestroyed: notMoved, unknownIds: [], unattemptedIds: [] }, error);
-    }
-    if (refusal) {
-      if (movedIds.length === 0) throw refusal;
-      throw new IncompleteDeleteError({ destroyedIds: movedIds, notDestroyed: notMoved, unknownIds: [], unattemptedIds: [] }, refusal);
-    }
-    return movedIds.length;
+    return this.#emptyFolder(fromMailboxId, accountId, { toMailboxId, markAsRead }, options);
   }
   async markMailboxAsRead(mailboxId: string, accountId?: string): Promise<number> {
     const targetAccountId = accountId || this.c.accountId;
