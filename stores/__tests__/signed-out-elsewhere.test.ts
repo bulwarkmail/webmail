@@ -155,6 +155,12 @@ describe('a slot that is refused again after the page started again', () => {
     expect(disconnect).not.toHaveBeenCalled();
   });
 
+  it('notes that without the address, which would outlive the sign-out', async () => {
+    await loadRefusedPage(SIGNED_IN);
+    expect(Object.keys(sessionStorage).filter((key) => key.includes(String(SIGNED_IN)))).toHaveLength(1);
+    expect(Object.keys(sessionStorage).join()).not.toContain(ALICE);
+  });
+
   it('starts again once more for a new sign-in', async () => {
     await loadRefusedPage(SIGNED_IN);
     await loadRefusedPage(SIGNED_IN + 1);
@@ -204,8 +210,8 @@ describe('a slot that is refused again after the page started again', () => {
     const refuse = vi.fn(() => { throw new DOMException('refused', 'SecurityError'); });
     vi.stubGlobal('sessionStorage', { getItem: refuse, setItem: refuse, removeItem: refuse });
     await loadRefusedPage(SIGNED_IN);
-    expect(refuse).toHaveBeenCalledWith(expect.stringContaining(ALICE));
-    expect(refuse).toHaveBeenCalledWith(expect.stringContaining(ALICE), '1');
+    expect(refuse).toHaveBeenCalledWith(expect.stringContaining(String(SIGNED_IN)));
+    expect(refuse).toHaveBeenCalledWith(expect.stringContaining(String(SIGNED_IN)), '1');
     expect(replaceWindowLocation).toHaveBeenCalledTimes(1);
     expect(toastError).not.toHaveBeenCalled();
   });

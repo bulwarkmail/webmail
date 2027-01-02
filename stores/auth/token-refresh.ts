@@ -74,10 +74,11 @@ async function renewSharedToken(accountId: string): Promise<string | null> {
 /** The accounts whose outdated sign-in was dealt with, by id and sign-in: every refused request asks again. */
 const outdated = new Set<string>();
 
-/** In this tab's sessionStorage: the sign-ins whose refused slot the page started again for. Where that is refused, it does so each time. */
-const STARTED_AGAIN_PREFIX = 'bulwark:started-again:';
-const startedAgainFor = (key: string) => readText(STARTED_AGAIN_PREFIX + key, 'session') !== null;
-const noteStartedAgain = (key: string) => writeText(STARTED_AGAIN_PREFIX + key, '1', 'session');
+/**
+ * In this tab's sessionStorage: the sign-ins whose refused slot the page started again for, by
+ * slot and time, as an address would outlive the sign-out. Where that is refused, it does so each time.
+ */
+const startedAgainKey = (account: AccountEntry) => `bulwark:started-again:${account.cookieSlot}|${account.signedInAt ?? ''}`;
 /** Those this page said so about. Not in `outdated`: a sign-out that follows still leaves. */
 const saidRefusedAgain = new Set<string>();
 
@@ -101,7 +102,7 @@ export async function startPageAgain(get: AuthGet, account: AccountEntry, { slot
     if (clients.get(account.id)?.isPasswordRefused?.()) sayPageRefused(account);
     return;
   }
-  if (slotRefused && startedAgainFor(key)) {
+  if (slotRefused && readText(startedAgainKey(account), 'session') !== null) {
     if (!saidRefusedAgain.has(key)) notifySignInAgain();
     saidRefusedAgain.add(key);
     return;
@@ -118,7 +119,7 @@ export async function startPageAgain(get: AuthGet, account: AccountEntry, { slot
   }
   // Nothing of it writes this page's list any more.
   clients.get(account.id)?.disconnect();
-  if (slotRefused) noteStartedAgain(key);
+  if (slotRefused) writeText(startedAgainKey(account), '1', 'session');
   replaceWindowLocation(window.location.pathname + window.location.search);
 }
 
