@@ -229,11 +229,13 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
-async function connect(successCase?: string) {
+async function connect(caseName?: string, mode?: string) {
+  const successCase = mode === 'ok' ? caseName : undefined;
   server = installFakeServer({
     futureRelease: successCase === 'rescheduleEmailSubmission',
     fileId: successCase === 'copyFileNode' ? 'f1' : undefined,
     inboxMetadata: ['setBulwarkMetadata', 'patchBulwarkMetadata', 'updateBulwarkMetadata'].includes(successCase ?? ''),
+    resolveIds: ['emptyMailbox', 'moveMailboxContents'].includes(caseName ?? ''),
   });
   client = new JMAPClient(SERVER, 'me@example.test', 'secret');
   await client.connect();
@@ -266,7 +268,7 @@ it('rejects a Blob/copy answer missing the requested blob', async () => {
 
 describe.each(SERVER_MODES)('JMAPClient requests, server mode %s', (mode) => {
   it.each(Object.keys(CASES))('%s', async (name) => {
-    await connect(mode === 'ok' ? name : undefined);
+    await connect(name, mode);
     server.mode = mode;
     if (mode === 'throw') {
       // A read that fails on the connection is sent once more after a second; no need to wait for it.

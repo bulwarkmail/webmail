@@ -1834,14 +1834,18 @@ exports[`JMAPClient requests, server mode errnodesc > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
         ],
@@ -5586,6 +5590,22 @@ exports[`JMAPClient requests, server mode errnodesc > moveMailboxContents 1`] = 
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -5596,7 +5616,7 @@ exports[`JMAPClient requests, server mode errnodesc > moveMailboxContents 1`] = 
   "result": {
     "error": {
       "jmapType": "serverFail",
-      "message": "Email/query failed: serverFail",
+      "message": "serverFail",
       "name": "Error",
     },
   },
@@ -9844,14 +9864,18 @@ exports[`JMAPClient requests, server mode error > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
         ],
@@ -13596,6 +13620,22 @@ exports[`JMAPClient requests, server mode error > moveMailboxContents 1`] = `
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -13606,7 +13646,7 @@ exports[`JMAPClient requests, server mode error > moveMailboxContents 1`] = `
   "result": {
     "error": {
       "jmapType": "serverFail",
-      "message": "Email/query failed: Email/query refused",
+      "message": "Email/query refused",
       "name": "Error",
     },
   },
@@ -18168,14 +18208,18 @@ exports[`JMAPClient requests, server mode firstok > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
         ],
@@ -18189,7 +18233,7 @@ exports[`JMAPClient requests, server mode firstok > emptyMailbox 1`] = `
   "result": {
     "error": {
       "jmapType": "serverFail",
-      "message": "Email/set refused",
+      "message": "Email/get refused",
       "name": "Error",
     },
   },
@@ -23617,34 +23661,21 @@ exports[`JMAPClient requests, server mode firstok > moveMailboxContents 1`] = `
           },
           "0",
         ],
-      ],
-      "using": [
-        "urn:ietf:params:jmap:core",
-        "urn:ietf:params:jmap:mail",
-      ],
-    },
-    {
-      "calls": [
         [
-          "Email/set",
+          "Email/get",
           {
-            "accountId": "A",
-            "update": {
-              "q1": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
-              },
-              "q2": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
-              },
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
             },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
-          "0",
+          "1",
         ],
       ],
       "using": [
@@ -23654,7 +23685,11 @@ exports[`JMAPClient requests, server mode firstok > moveMailboxContents 1`] = `
     },
   ],
   "result": {
-    "value": 2,
+    "error": {
+      "jmapType": "serverFail",
+      "message": "Email/get refused",
+      "name": "Error",
+    },
   },
 }
 `;
@@ -28232,14 +28267,18 @@ exports[`JMAPClient requests, server mode http500 > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
         ],
@@ -31845,6 +31884,22 @@ exports[`JMAPClient requests, server mode http500 > moveMailboxContents 1`] = `
             "limit": 500,
           },
           "0",
+        ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [
@@ -36017,14 +36072,18 @@ exports[`JMAPClient requests, server mode missing > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
         ],
@@ -39739,6 +39798,22 @@ exports[`JMAPClient requests, server mode missing > moveMailboxContents 1`] = `
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -39748,7 +39823,7 @@ exports[`JMAPClient requests, server mode missing > moveMailboxContents 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Email/query failed: no response",
+      "message": "Failed to move the folder contents",
       "name": "Error",
     },
   },
@@ -43999,16 +44074,44 @@ exports[`JMAPClient requests, server mode notset > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/set",
+          {
+            "accountId": "A",
+            "ifInState": "Email-state-1",
+            "update": {
+              "q1": {
+                "mailboxIds/mb-trash": null,
+              },
+              "q2": {
+                "mailboxIds/mb-trash": null,
+              },
+            },
+          },
+          "0",
         ],
       ],
       "using": [
@@ -44019,7 +44122,8 @@ exports[`JMAPClient requests, server mode notset > emptyMailbox 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Failed to empty folder",
+      "jmapType": "forbidden",
+      "message": "Email/set refused",
       "name": "Error",
     },
   },
@@ -50003,6 +50107,22 @@ exports[`JMAPClient requests, server mode notset > moveMailboxContents 1`] = `
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -50015,18 +50135,13 @@ exports[`JMAPClient requests, server mode notset > moveMailboxContents 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
               "q2": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
             },
           },
@@ -50041,12 +50156,8 @@ exports[`JMAPClient requests, server mode notset > moveMailboxContents 1`] = `
   ],
   "result": {
     "error": {
-      "jmapFailedIds": [
-        "q1",
-        "q2",
-      ],
       "jmapType": "forbidden",
-      "message": "Failed to move the folder contents 2 email(s); first error: Email/set refused",
+      "message": "Email/set refused",
       "name": "Error",
     },
   },
@@ -54975,16 +55086,44 @@ exports[`JMAPClient requests, server mode notsetnodesc > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/set",
+          {
+            "accountId": "A",
+            "ifInState": "Email-state-1",
+            "update": {
+              "q1": {
+                "mailboxIds/mb-trash": null,
+              },
+              "q2": {
+                "mailboxIds/mb-trash": null,
+              },
+            },
+          },
+          "0",
         ],
       ],
       "using": [
@@ -54995,7 +55134,8 @@ exports[`JMAPClient requests, server mode notsetnodesc > emptyMailbox 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Failed to empty folder",
+      "jmapType": "forbidden",
+      "message": "forbidden",
       "name": "Error",
     },
   },
@@ -60979,6 +61119,22 @@ exports[`JMAPClient requests, server mode notsetnodesc > moveMailboxContents 1`]
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -60991,18 +61147,13 @@ exports[`JMAPClient requests, server mode notsetnodesc > moveMailboxContents 1`]
           "Email/set",
           {
             "accountId": "A",
+            "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
               "q2": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
             },
           },
@@ -61017,12 +61168,8 @@ exports[`JMAPClient requests, server mode notsetnodesc > moveMailboxContents 1`]
   ],
   "result": {
     "error": {
-      "jmapFailedIds": [
-        "q1",
-        "q2",
-      ],
       "jmapType": "forbidden",
-      "message": "Failed to move the folder contents 2 email(s); first error: forbidden",
+      "message": "forbidden",
       "name": "Error",
     },
   },
@@ -66256,16 +66403,44 @@ exports[`JMAPClient requests, server mode ok > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/set",
+          {
+            "accountId": "A",
+            "ifInState": "Email-state-1",
+            "update": {
+              "q1": {
+                "mailboxIds/mb-trash": null,
+              },
+              "q2": {
+                "mailboxIds/mb-trash": null,
+              },
+            },
+          },
+          "0",
         ],
       ],
       "using": [
@@ -72212,6 +72387,22 @@ exports[`JMAPClient requests, server mode ok > moveMailboxContents 1`] = `
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -72224,18 +72415,13 @@ exports[`JMAPClient requests, server mode ok > moveMailboxContents 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
               "q2": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
             },
           },
@@ -77415,16 +77601,44 @@ exports[`JMAPClient requests, server mode seterror > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/set",
+          {
+            "accountId": "A",
+            "ifInState": "Email-state-1",
+            "update": {
+              "q1": {
+                "mailboxIds/mb-trash": null,
+              },
+              "q2": {
+                "mailboxIds/mb-trash": null,
+              },
+            },
+          },
+          "0",
         ],
       ],
       "using": [
@@ -83404,6 +83618,22 @@ exports[`JMAPClient requests, server mode seterror > moveMailboxContents 1`] = `
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -83416,18 +83646,13 @@ exports[`JMAPClient requests, server mode seterror > moveMailboxContents 1`] = `
           "Email/set",
           {
             "accountId": "A",
+            "ifInState": "Email-state-1",
             "update": {
               "q1": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
               "q2": {
-                "keywords/$seen": true,
-                "mailboxIds": {
-                  "mb-2": true,
-                },
+                "mailboxIds/mb-1": null,
               },
             },
           },
@@ -83443,7 +83668,7 @@ exports[`JMAPClient requests, server mode seterror > moveMailboxContents 1`] = `
   "result": {
     "error": {
       "jmapType": "serverFail",
-      "message": "Failed to move the folder contents: Email/set refused",
+      "message": "Email/set refused",
       "name": "Error",
     },
   },
@@ -88507,14 +88732,53 @@ exports[`JMAPClient requests, server mode throw > emptyMailbox 1`] = `
           "0",
         ],
         [
-          "Email/set",
+          "Email/get",
           {
-            "#destroy": {
+            "#ids": {
               "name": "Email/query",
               "path": "/ids",
               "resultOf": "0",
             },
             "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
+      ],
+      "using": [
+        "urn:ietf:params:jmap:core",
+        "urn:ietf:params:jmap:mail",
+      ],
+    },
+    {
+      "calls": [
+        [
+          "Email/query",
+          {
+            "accountId": "A",
+            "filter": {
+              "inMailbox": "mb-trash",
+            },
+            "limit": 500,
+          },
+          "0",
+        ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
           },
           "1",
         ],
@@ -94531,6 +94795,22 @@ exports[`JMAPClient requests, server mode throw > moveMailboxContents 1`] = `
           },
           "0",
         ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
+        ],
       ],
       "using": [
         "urn:ietf:params:jmap:core",
@@ -94549,6 +94829,22 @@ exports[`JMAPClient requests, server mode throw > moveMailboxContents 1`] = `
             "limit": 500,
           },
           "0",
+        ],
+        [
+          "Email/get",
+          {
+            "#ids": {
+              "name": "Email/query",
+              "path": "/ids",
+              "resultOf": "0",
+            },
+            "accountId": "A",
+            "properties": [
+              "id",
+              "mailboxIds",
+            ],
+          },
+          "1",
         ],
       ],
       "using": [

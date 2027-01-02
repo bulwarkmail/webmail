@@ -211,7 +211,7 @@ export interface FakeServer {
 }
 
 /** Stubs `fetch` with the fake server; the caller unstubs globals after the test. */
-export function installFakeServer(fixture: { futureRelease?: boolean; fileId?: string; inboxMetadata?: boolean } = {}): FakeServer {
+export function installFakeServer(fixture: { futureRelease?: boolean; fileId?: string; inboxMetadata?: boolean; resolveIds?: boolean } = {}): FakeServer {
   // Identity and script creation both read back the newly created object.
   const created = new Map<string, Record<string, unknown>[]>();
   const served = new Map<string, number>();
@@ -247,9 +247,11 @@ export function installFakeServer(fixture: { futureRelease?: boolean; fileId?: s
           if (verb === 'get' && !args.ids && created.has(type)) {
             return { accountId: args.accountId, list: created.get(type), notFound: [] };
           }
+          const idRef = fixture.resolveIds ? (args['#ids'] as { resultOf: string } | undefined) : undefined;
+          const resolvedIds = idRef && methodResponses.find(([, , id]) => id === idRef.resultOf)?.[1].ids;
           const ref = args['#destroy'] as { resultOf: string } | undefined;
           const destroy = ref && methodResponses.find(([, , id]) => id === ref.resultOf)?.[1].ids;
-          return okAnswer(method, destroy ? { ...args, destroy } : args, served);
+          return okAnswer(method, destroy ? { ...args, destroy } : resolvedIds ? { ...args, ids: resolvedIds } : args, served);
         };
         const refused = method === 'Core/echo' ? null : refusedAnswer(server.mode, index, method, args, ok);
         if (refused) methodResponses.push([...refused, callId]);
