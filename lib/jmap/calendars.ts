@@ -2022,7 +2022,8 @@ export class CalendarSteps {
    * properties (including unknown JSCalendar properties), plus `iCalendar` and
    * `recurrenceOverrides` which Stalwart omits when `properties` is absent,
    * along with the account's current `CalendarEvent` state for `ifInState`.
-   * Always hits the network (`networkOnly: true`).
+   * Always hits the network (`networkOnly: true`), and throws when a part of
+   * the object couldn't be read: a move deletes the original on this answer.
    */
   async getCalendarObjectFull(
     id: string,
@@ -2030,79 +2031,49 @@ export class CalendarSteps {
   ): Promise<{ object: Record<string, unknown>; state: string } | null> {
     const accountId = targetAccountId || this.c.api.getCalendarsAccountId();
     const extraProps = ["id", "iCalendar", "recurrenceOverrides"];
-    let original: Record<string, unknown> | undefined;
-    let state = "";
-    let extra: Record<string, unknown> | undefined;
-    let extraFailed = false;
+    const readAll = call("CalendarEvent/get", { accountId, ids: [id] }, "0");
+    const read = (calls: Call[]) => sendBatch(this.c.transport, calls, this.c.calendarUsing(), { networkOnly: true });
+    /** The object in the answer to call `callId`. A method error or no answer throws: what is missing must not look empty. */
+    const objectIn = (response: JmapResponse, callId: string): Record<string, unknown> | undefined =>
+      methodResult(response, callId, "CalendarEvent/get").list?.[0] as Record<string, unknown> | undefined;
 
-    if (this.c.api.getMaxCallsInRequest() >= 2) {
-      const response = await sendBatch(this.c.transport, [
-        call("CalendarEvent/get", { accountId, ids: [id] }, "0"),
-        call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "1"),
-      ], this.c.calendarUsing(), { networkOnly: true });
-      const mainErr = methodErrorOf(answerAt(response, 0));
-      if (mainErr) throw jmapError(mainErr.description || mainErr.type || "Failed to read calendar object", mainErr);
-      const mainResult = resultOf(answerAt(response, 0), "CalendarEvent/get");
-      state = typeof mainResult?.state === "string" ? mainResult.state : "";
-      original = mainResult?.list?.[0] as Record<string, unknown> | undefined;
-      if (methodErrorOf(answerAt(response, 1))) {
-        extraFailed = true;
-      } else {
-        extra = resultOf(answerAt(response, 1), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
-      }
-    } else {
-      const fullRes = await sendBatch(this.c.transport, [
-        call("CalendarEvent/get", { accountId, ids: [id] }, "0"),
-      ], this.c.calendarUsing(), { networkOnly: true });
-      const mainErr = methodErrorOf(answerAt(fullRes, 0));
-      if (mainErr) throw jmapError(mainErr.description || mainErr.type || "Failed to read calendar object", mainErr);
-      const mainResult = resultOf(answerAt(fullRes, 0), "CalendarEvent/get");
-      state = typeof mainResult?.state === "string" ? mainResult.state : "";
-      original = mainResult?.list?.[0] as Record<string, unknown> | undefined;
-      if (original) {
-        const extraRes = await sendBatch(this.c.transport, [
-          call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "0"),
-        ], this.c.calendarUsing(), { networkOnly: true });
-        if (methodErrorOf(answerAt(extraRes, 0))) {
-          extraFailed = true;
-        } else {
-          extra = resultOf(answerAt(extraRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
-        }
-      }
-    }
-
+    const together = this.c.api.getMaxCallsInRequest() >= 2;
+    const first = await read(together
+      ? [readAll, call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "1")]
+      : [readAll]);
+    const original = objectIn(first, "0");
     if (!original) return null;
+    const { state } = methodResult(first, "0", "CalendarEvent/get");
 
-    // A non-Stalwart server may reject `iCalendar` as an unknown property: fall back to overrides alone.
-    if (extraFailed && !('recurrenceOverrides' in original)) {
-      const ovRes = await sendBatch(this.c.transport, [
-        call("CalendarEvent/get", { accountId, ids: [id], properties: ["id", "recurrenceOverrides"] }, "0"),
-      ], this.c.calendarUsing(), { networkOnly: true });
-      if (!methodErrorOf(answerAt(ovRes, 0))) {
-        extra = resultOf(answerAt(ovRes, 0), "CalendarEvent/get")?.list?.[0] as Record<string, unknown> | undefined;
-      }
+    let extra: Record<string, unknown> | undefined;
+    try {
+      extra = objectIn(together ? first : await read([call("CalendarEvent/get", { accountId, ids: [id], properties: extraProps }, "1")]), "1");
+    } catch (error) {
+      // A server that doesn't know `iCalendar` refuses the call: read the overrides alone.
+      if (jmapErrorType(error) !== "invalidArguments") throw error;
+      extra = objectIn(await read([call("CalendarEvent/get", { accountId, ids: [id], properties: ["id", "recurrenceOverrides"] }, "0")]), "0");
     }
+    // Gone between the two reads.
+    if (!extra) return null;
 
     const merged = { ...original };
-    if (extra) {
-      if (extra.iCalendar !== undefined && merged.iCalendar === undefined) {
-        merged.iCalendar = extra.iCalendar;
-      }
-      if (extra.recurrenceOverrides && typeof extra.recurrenceOverrides === 'object') {
-        if (!merged.recurrenceOverrides || typeof merged.recurrenceOverrides !== 'object') {
-          merged.recurrenceOverrides = extra.recurrenceOverrides;
-        } else {
-          // Call 0 without `properties` omits `iCalendar` inside overrides too: merge any missing fields per override.
-          const mergedOvs = { ...(merged.recurrenceOverrides as Record<string, Record<string, unknown>>) };
-          for (const [k, ov] of Object.entries(extra.recurrenceOverrides as Record<string, Record<string, unknown>>)) {
-            if (!ov || typeof ov !== 'object') continue;
-            mergedOvs[k] = mergedOvs[k] ? { ...ov, ...mergedOvs[k], ...(ov.iCalendar !== undefined && mergedOvs[k].iCalendar === undefined ? { iCalendar: ov.iCalendar } : {}) } : ov;
-          }
-          merged.recurrenceOverrides = mergedOvs;
+    if (extra.iCalendar !== undefined && merged.iCalendar === undefined) {
+      merged.iCalendar = extra.iCalendar;
+    }
+    if (extra.recurrenceOverrides && typeof extra.recurrenceOverrides === 'object') {
+      if (!merged.recurrenceOverrides || typeof merged.recurrenceOverrides !== 'object') {
+        merged.recurrenceOverrides = extra.recurrenceOverrides;
+      } else {
+        // Call 0 without `properties` omits `iCalendar` inside overrides too: merge any missing fields per override.
+        const mergedOvs = { ...(merged.recurrenceOverrides as Record<string, Record<string, unknown>>) };
+        for (const [k, ov] of Object.entries(extra.recurrenceOverrides as Record<string, Record<string, unknown>>)) {
+          if (!ov || typeof ov !== 'object') continue;
+          mergedOvs[k] = mergedOvs[k] ? { ...ov, ...mergedOvs[k], ...(ov.iCalendar !== undefined && mergedOvs[k].iCalendar === undefined ? { iCalendar: ov.iCalendar } : {}) } : ov;
         }
+        merged.recurrenceOverrides = mergedOvs;
       }
     }
-    return { object: merged, state };
+    return { object: merged, state: typeof state === "string" ? state : "" };
   }
   /** Queries the server (never the offline store) for object ids with the given `uid`, optionally scoped to one calendar. */
   async findCalendarObjectIdsByUid(

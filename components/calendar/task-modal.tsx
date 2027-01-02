@@ -33,6 +33,8 @@ import { taskToView } from "@/lib/plugin-projection";
 import { generateUUID } from "@/lib/uuid";
 import { useWritableTaskLists } from "./use-writable-task-lists";
 import { useTaskStore } from "@/stores/task-store";
+import { useCalendarStore } from "@/stores/calendar-store";
+import { isInOtherAccount } from "@/stores/calendar/routing";
 import { useSettingsStore } from "@/stores/settings-store";
 import { useCvdColor } from "@/hooks/use-cvd-color";
 import { useCollectionNames } from "@/hooks/use-collection-names";
@@ -298,13 +300,17 @@ function useTaskFields({
   const [saving, setSaving] = useState(false);
 
   // Which occurrences of a series Save changes. Moving to another list cannot
-  // apply to a single occurrence, so switch to "all" when the list changes.
-  const [scope, setScope] = useState<RecurrenceEditScope>("this");
-  const listChanged = !!task && calendarId !== taskCalendarId;
-  const disabledScopes: RecurrenceEditScope[] | undefined = listChanged ? ["this"] : undefined;
-  useEffect(() => {
-    if (listChanged && scope === "this") setScope("all");
-  }, [listChanged, scope]);
+  // apply to a single occurrence, and moving to another account only to the
+  // whole series.
+  const [chosenScope, setScope] = useState<RecurrenceEditScope>("this");
+  const accountClientsActiveId = useCalendarStore((s) => s.accountClientsActiveId);
+  const disabledScopes = useMemo<RecurrenceEditScope[] | undefined>(() => {
+    if (!task || calendarId === taskCalendarId) return undefined;
+    return isInOtherAccount(task, { [calendarId]: true }, calendars, accountClientsActiveId)
+      ? ["this", "this_and_future"]
+      : ["this"];
+  }, [task, calendarId, taskCalendarId, calendars, accountClientsActiveId]);
+  const scope: RecurrenceEditScope = disabledScopes?.includes(chosenScope) ? "all" : chosenScope;
   // What the form holds against what it opened with. The page keeps it, for
   // the Undo of a close that drops it.
   const fields = useMemo<TaskFormDraft["fields"]>(
