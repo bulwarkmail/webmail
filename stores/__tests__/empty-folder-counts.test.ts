@@ -146,7 +146,7 @@ describe('emptyMailbox store list and folder counts', () => {
     expect(byId.inbox).toMatchObject({ totalEmails: 5, unreadEmails: 2 });
   });
 
-  it('passes the All Mail folder id when the owning account has role all', async () => {
+  it('passes keepOtherFolders: false when the owning account has role all', async () => {
     const client = {
       getAccountId: () => 'acc',
       emptyMailbox: vi.fn().mockResolvedValue(2),
@@ -175,13 +175,13 @@ describe('emptyMailbox store list and folder counts', () => {
     } as never);
 
     await useEmailStore.getState().emptyMailbox(client, 'l_Label_1');
-    expect(client.moveMailboxContents).toHaveBeenCalledWith('l_Label_1', 'l_TRASH', undefined, false, 'all');
+    expect(client.moveMailboxContents).toHaveBeenCalledWith('l_Label_1', 'l_TRASH', undefined, false, { keepOtherFolders: false });
 
     await useEmailStore.getState().emptyMailbox(client, 'l_TRASH');
-    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, 'all');
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, { keepOtherFolders: false });
   });
 
-  it('passes the All Mail folder id from emptyUnifiedMailbox for All Trash and All Spam', async () => {
+  it('passes keepOtherFolders: false from emptyUnifiedMailbox for All Trash and All Spam', async () => {
     const client = {
       getAccountId: () => 'acc',
       emptyMailbox: vi.fn().mockResolvedValue(1),
@@ -208,9 +208,9 @@ describe('emptyMailbox store list and folder counts', () => {
     }];
 
     await useEmailStore.getState().emptyUnifiedMailbox(accounts as never, 'trash');
-    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, 'all');
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_TRASH', undefined, { keepOtherFolders: false });
 
     await useEmailStore.getState().emptyUnifiedMailbox(accounts as never, 'junk');
-    expect(client.emptyMailbox).toHaveBeenCalledWith('l_SPAM', undefined, 'all');
+    expect(client.emptyMailbox).toHaveBeenCalledWith('l_SPAM', undefined, { keepOtherFolders: false });
   });
 });

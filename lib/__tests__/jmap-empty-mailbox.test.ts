@@ -413,37 +413,33 @@ describe('JMAPClient.emptyMailbox', () => {
     expect(calls).toBe(6);
   });
 
-  it('destroys Trash messages in All Mail while keeping one not in All Mail in its other folder', async () => {
+  it('destroys Trash messages directly without Email/get or ifInState when keepOtherFolders is false (All Mail / Gmail)', async () => {
     const client = await connectedClient();
     const gmailTrash: StoredEmail[] = [
       { id: 'm_1', mailboxIds: { all: true, l_TRASH: true, l_CATEGORY_PROMOTIONS: true }, keywords: {} },
       { id: 'm_2', mailboxIds: { all: true, l_TRASH: true, l_Label_1: true }, keywords: {} },
-      { id: 'm_3', mailboxIds: { l_TRASH: true, work: true }, keywords: {} },
     ];
 
     // When the proxy refuses Email/set destroy (permanent deletion disabled),
-    // messages in All Mail stay in Trash and nothing returns to All Mail.
-    const refusing = makeFolderServer({ emails: gmailTrash.slice(0, 2), failAllWrites: true });
+    // messages stay in Trash and nothing returns to All Mail.
+    const refusing = makeFolderServer({ emails: gmailTrash, failAllWrites: true });
     fetchSpy.mockImplementation(refusing.handler as never);
-    await expect(client.emptyMailbox('l_TRASH', undefined, 'all')).rejects.toThrow();
-    expect(refusing.setCalls).toEqual([{ accountId: 'acct-1', ifInState: 's-1', destroy: ['m_1', 'm_2'] }]);
+    await expect(client.emptyMailbox('l_TRASH', undefined, { keepOtherFolders: false })).rejects.toThrow();
+    expect(refusing.setCalls).toEqual([{ accountId: 'acct-1', destroy: ['m_1', 'm_2'] }]);
     expect(refusing.emails.get('m_1')?.mailboxIds).toEqual({ all: true, l_TRASH: true, l_CATEGORY_PROMOTIONS: true });
 
-    // When destroy is allowed, messages in `all` are destroyed while a message
-    // in Trash + Work that is NOT in `all` only leaves Trash.
+    // When destroy is allowed, messages are destroyed directly with query + set only (no Email/get, no ifInState).
     const allowing = makeFolderServer({ emails: gmailTrash });
-    fetchSpy.mockImplementation(allowing.handler as never);
-    const done = await client.emptyMailbox('l_TRASH', undefined, 'all');
-    expect(done).toBe(3);
-    expect(allowing.setCalls).toEqual([{
-      accountId: 'acct-1',
-      ifInState: 's-1',
-      update: { m_3: { 'mailboxIds/l_TRASH': null } },
-      destroy: ['m_1', 'm_2'],
-    }]);
-    expect(allowing.emails.get('m_1')).toBeUndefined();
-    expect(allowing.emails.get('m_2')).toBeUndefined();
-    expect(allowing.emails.get('m_3')?.mailboxIds).toEqual({ work: true });
+    const sentMethods: string[][] = [];
+    fetchSpy.mockImplementation((async (url: string, init: RequestInit) => {
+      sentMethods.push(JSON.parse(init.body as string).methodCalls.map((c: [string]) => c[0]));
+      return allowing.handler(url, init);
+    }) as never);
+    const done = await client.emptyMailbox('l_TRASH', undefined, { keepOtherFolders: false });
+    expect(done).toBe(2);
+    expect(sentMethods).toEqual([['Email/query'], ['Email/set']]);
+    expect(allowing.setCalls).toEqual([{ accountId: 'acct-1', destroy: ['m_1', 'm_2'] }]);
+    expect(allowing.emails.size).toBe(0);
   });
 });
 
@@ -516,30 +512,31 @@ describe('JMAPClient.moveMailboxContents', () => {
     expect(server.updates).toEqual([]);
   });
 
-  it('moves labelled messages in All Mail to Trash while keeping one not in All Mail in its other folder', async () => {
+  it('moves labelled messages directly to Trash without Email/get or ifInState when keepOtherFolders is false (All Mail / Gmail)', async () => {
     const client = await connectedClient();
     const server = makeFolderServer({
       emails: [
         { id: 'm_1', mailboxIds: { all: true, l_Label_1: true, l_CATEGORY_PROMOTIONS: true }, keywords: {} },
         { id: 'm_2', mailboxIds: { all: true, l_Label_1: true, l_INBOX: true }, keywords: {} },
-        { id: 'm_3', mailboxIds: { l_Label_1: true, work: true }, keywords: {} },
       ],
     });
-    fetchSpy.mockImplementation(server.handler as never);
+    const sentMethods: string[][] = [];
+    fetchSpy.mockImplementation((async (url: string, init: RequestInit) => {
+      sentMethods.push(JSON.parse(init.body as string).methodCalls.map((c: [string]) => c[0]));
+      return server.handler(url, init);
+    }) as never);
 
-    const moved = await client.moveMailboxContents('l_Label_1', 'l_TRASH', undefined, false, 'all');
+    const moved = await client.moveMailboxContents('l_Label_1', 'l_TRASH', undefined, false, { keepOtherFolders: false });
 
-    expect(moved).toBe(3);
+    expect(moved).toBe(2);
+    expect(sentMethods).toEqual([['Email/query'], ['Email/set']]);
     expect(server.setCalls).toEqual([{
       accountId: 'acct-1',
-      ifInState: 's-1',
       update: {
         m_1: { mailboxIds: { l_TRASH: true } },
         m_2: { mailboxIds: { l_TRASH: true } },
-        m_3: { 'mailboxIds/l_Label_1': null },
       },
     }]);
     expect(server.inMailbox('l_TRASH')).toHaveLength(2);
-    expect(server.emails.get('m_3')?.mailboxIds).toEqual({ work: true });
   });
 });

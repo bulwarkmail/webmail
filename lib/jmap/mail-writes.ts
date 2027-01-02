@@ -21,7 +21,6 @@ const MAX_EMPTY_STATE_RETRIES = 6;
 function classifyInFolder(
   mailboxIds: unknown,
   mailboxId: string,
-  allMailId?: string,
 ): "only-here" | "shared" | "absent" | "invalid" {
   if (!mailboxIds || typeof mailboxIds !== "object" || Array.isArray(mailboxIds)) return "invalid";
   const present = Object.entries(mailboxIds as Record<string, unknown>)
@@ -29,7 +28,6 @@ function classifyInFolder(
     .map(([id]) => id);
   if (present.length === 0) return "invalid";
   if (!present.includes(mailboxId)) return "absent";
-  if (allMailId && present.includes(allMailId)) return "only-here";
   return present.length === 1 ? "only-here" : "shared";
 }
 
@@ -455,9 +453,10 @@ export class MessageWriteSteps {
     mailboxId: string,
     accountId: string | undefined,
     move?: { toMailboxId: string; markAsRead?: boolean },
-    allMailId?: string,
+    options?: { keepOtherFolders?: boolean },
   ): Promise<number> {
     const targetAccountId = accountId || this.c.accountId;
+    const keepOtherFolders = options?.keepOtherFolders !== false;
     const batchSize = Math.min(500, this.c.api.getMaxObjectsInGet(), this.c.api.getMaxObjectsInSet());
     const failLabel = move ? 'Failed to move the folder contents' : 'Failed to empty folder';
     const leavePatch = { [`mailboxIds/${pointerToken(mailboxId)}`]: null };
@@ -470,62 +469,72 @@ export class MessageWriteSteps {
     let refusal: unknown;
     let stateRetries = 0;
 
-    // Each page reads `mailboxIds` alongside the query so messages that also
-    // live in another folder only lose `mailboxId`, while single-folder
-    // messages (or messages in the account's All Mail folder `allMailId`,
-    // where folders are labels) are destroyed or moved. `ifInState` stops the
-    // write if another change landed in between; on stateMismatch, re-read the
-    // page and never write without the check.
+    // When `keepOtherFolders` is true, each page reads `mailboxIds` alongside
+    // the query so messages that also live in another folder only lose
+    // `mailboxId`, while single-folder messages are destroyed or moved.
+    // `ifInState` stops the write if another change landed in between; on
+    // stateMismatch, re-read the page and never write without the check.
+    // Accounts with an All Mail folder (role `all`, where folders are labels)
+    // pass `keepOtherFolders: false` so emptying runs the query alone and
+    // destroys or moves every message without extra per-message reads.
     try {
       while (true) {
         unknownIds = [];
-        const readResponse = await sendBatch(this.c.transport, [
+        const readCalls: Call[] = [
           call("Email/query", { accountId: targetAccountId, filter: { inMailbox: mailboxId }, limit: batchSize }, "0"),
-          call("Email/get", {
+        ];
+        if (keepOtherFolders) {
+          readCalls.push(call("Email/get", {
             accountId: targetAccountId,
             "#ids": { resultOf: "0", name: "Email/query", path: "/ids" },
             properties: ["id", "mailboxIds"],
-          }, "1"),
-        ]);
+          }, "1"));
+        }
+        const readResponse = await sendBatch(this.c.transport, readCalls);
 
         const queryAnswer = answerFor(readResponse, "0");
         const queryError = methodErrorOf(queryAnswer);
-        if (queryError) throw jmapError(queryError.description || queryError.type || failLabel, queryError);
+        if (queryError) throw jmapError(queryError.description || queryError.type || 'Email/query failed', queryError);
         const query = resultOf(queryAnswer, "Email/query") as QueryResult | undefined;
         const ids = Array.isArray(query?.ids) ? query.ids : undefined;
-        if (!ids) throw new Error(failLabel);
+        if (!ids) throw new Error('Email/query failed: no response');
         if (ids.length === 0) break;
 
-        const getAnswer = answerFor(readResponse, "1");
-        const getError = methodErrorOf(getAnswer);
-        if (getError) throw jmapError(getError.description || getError.type || failLabel, getError);
-        const getResult = resultOf(getAnswer, "Email/get") as (GetResult<{ id: string; mailboxIds?: unknown }> & { state?: string }) | undefined;
-        if (!getResult || !Array.isArray(getResult.list)) throw new Error(failLabel);
-
-        const byId = new Map(getResult.list.map(item => [item.id, item]));
-        const notFound = new Set(Array.isArray(getResult.notFound) ? getResult.notFound : []);
         const sharedIds: string[] = [];
         const onlyHereIds: string[] = [];
-        for (const id of ids) {
-          const item = byId.get(id);
-          if (item) {
-            const kind = classifyInFolder(item.mailboxIds, mailboxId, allMailId);
-            if (kind === "only-here") onlyHereIds.push(id);
-            else if (kind === "shared") sharedIds.push(id);
-            else if (kind === "invalid") unknownIds.push(id);
-          } else if (!notFound.has(id)) {
-            unknownIds.push(id);
-          }
-        }
-        if (unknownIds.length > 0) throw new Error(failLabel);
-        if (sharedIds.length === 0 && onlyHereIds.length === 0) {
-          if (ids.length < batchSize) break;
-          if (++stateRetries >= MAX_EMPTY_STATE_RETRIES) throw new Error(failLabel);
-          continue;
-        }
+        let state: string | undefined;
 
-        const state = typeof getResult.state === "string" && getResult.state ? getResult.state : undefined;
-        if (onlyHereIds.length > 0 && !state) throw new Error(failLabel);
+        if (keepOtherFolders) {
+          const getAnswer = answerFor(readResponse, "1");
+          const getError = methodErrorOf(getAnswer);
+          if (getError) throw jmapError(getError.description || getError.type || 'Email/get failed', getError);
+          const getResult = resultOf(getAnswer, "Email/get") as (GetResult<{ id: string; mailboxIds?: unknown }> & { state?: string }) | undefined;
+          if (!getResult || !Array.isArray(getResult.list)) throw new Error('Email/get failed: no response');
+
+          const byId = new Map(getResult.list.map(item => [item.id, item]));
+          const notFound = new Set(Array.isArray(getResult.notFound) ? getResult.notFound : []);
+          for (const id of ids) {
+            const item = byId.get(id);
+            if (item) {
+              const kind = classifyInFolder(item.mailboxIds, mailboxId);
+              if (kind === "only-here") onlyHereIds.push(id);
+              else if (kind === "shared") sharedIds.push(id);
+              else if (kind === "invalid") unknownIds.push(id);
+            } else if (!notFound.has(id)) {
+              unknownIds.push(id);
+            }
+          }
+          if (unknownIds.length > 0) throw new Error(failLabel);
+          if (sharedIds.length === 0 && onlyHereIds.length === 0) {
+            if (ids.length < batchSize) break;
+            if (++stateRetries >= MAX_EMPTY_STATE_RETRIES) throw new Error(failLabel);
+            continue;
+          }
+          state = typeof getResult.state === "string" && getResult.state ? getResult.state : undefined;
+          if (onlyHereIds.length > 0 && !state) throw new Error(failLabel);
+        } else {
+          onlyHereIds.push(...ids);
+        }
 
         const update: Record<string, Record<string, unknown>> = {};
         for (const id of sharedIds) update[id] = leavePatch;
@@ -597,17 +606,17 @@ export class MessageWriteSteps {
     }
     return doneIds.length;
   }
-  async emptyMailbox(mailboxId: string, accountId?: string, allMailId?: string): Promise<number> {
-    return this.#emptyFolder(mailboxId, accountId, undefined, allMailId);
+  async emptyMailbox(mailboxId: string, accountId?: string, options?: { keepOtherFolders?: boolean }): Promise<number> {
+    return this.#emptyFolder(mailboxId, accountId, undefined, options);
   }
   async moveMailboxContents(
     fromMailboxId: string,
     toMailboxId: string,
     accountId?: string,
     markAsRead?: boolean,
-    allMailId?: string,
+    options?: { keepOtherFolders?: boolean },
   ): Promise<number> {
-    return this.#emptyFolder(fromMailboxId, accountId, { toMailboxId, markAsRead }, allMailId);
+    return this.#emptyFolder(fromMailboxId, accountId, { toMailboxId, markAsRead }, options);
   }
   async markMailboxAsRead(mailboxId: string, accountId?: string): Promise<number> {
     const targetAccountId = accountId || this.c.accountId;

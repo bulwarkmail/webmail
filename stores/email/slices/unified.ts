@@ -16,7 +16,7 @@ import { loginClient } from "@/stores/email/routing";
 import { unifiedTeamFilterFor } from "@/stores/email/folder-list";
 import { errorMessage } from "@/lib/error-message";
 import { applyMailboxCounterUpdate } from "../counters";
-import { allMailFolderId } from "../deletes";
+import { emptyFolderOptions } from "../deletes";
 
 /**
  * The Trash (or Junk) folders an unified empty clears: the user's own
@@ -202,8 +202,7 @@ export function createUnifiedSlice(set: StoreSet, get: StoreGet): Pick<EmailStor
               }
             }
           }
-          const allMail = allMailFolderId(account.mailboxes, jmapAccountId);
-          const count = await account.client.emptyMailbox(jmapMailboxId, jmapAccountId, ...(allMail ? [allMail] : []));
+          const count = await account.client.emptyMailbox(jmapMailboxId, jmapAccountId, ...emptyFolderOptions(account.mailboxes, jmapAccountId));
           void emailHooks.onMailboxEmpty.emit({ mailboxId: mailbox.id, role: mailbox.role ?? null, count: mailbox.totalEmails });
           set((state) => zeroedFolderPatch(state, account.clientAccountId, mailbox.id));
           emptied.push(account);

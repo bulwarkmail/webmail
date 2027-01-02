@@ -36096,7 +36096,7 @@ exports[`JMAPClient requests, server mode missing > emptyMailbox 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Failed to empty folder",
+      "message": "Email/query failed: no response",
       "name": "Error",
     },
   },
@@ -39823,7 +39823,7 @@ exports[`JMAPClient requests, server mode missing > moveMailboxContents 1`] = `
   ],
   "result": {
     "error": {
-      "message": "Failed to move the folder contents",
+      "message": "Email/query failed: no response",
       "name": "Error",
     },
   },

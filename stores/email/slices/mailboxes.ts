@@ -16,7 +16,7 @@ import { currentStoreEpoch } from "@/lib/store-epoch";
 import { refreshMailboxesForViewingAccount } from "@/stores/email/archive";
 import { markReadAskingPlugins } from "@/stores/email/batch-writes";
 import { patchViewedFolders } from "@/stores/email/counters";
-import { allMailFolderId, emptyFolderMovesToTrash, findTrashMailbox } from "@/stores/email/deletes";
+import { emptyFolderMovesToTrash, emptyFolderOptions, findTrashMailbox } from "@/stores/email/deletes";
 import { captureEmailListView, newList, readFoldersInTurn, setForThisLogin, withoutGoneFolder, withoutListLeft } from "@/stores/email/list-requests";
 import { coalesceRefresh } from "@/stores/email/refresh-coalescing";
 import { invalidateUnifiedMailboxes, seedUnifiedMailboxes, withUnansweredAccounts } from "@/stores/email/account-clients";
@@ -994,13 +994,9 @@ export function createMailboxesSlice(set: StoreSet, get: StoreGet): Pick<EmailSt
               }
             }
           }
-          // Pass the account's All Mail folder id (role `all`), if it has one:
-          // messages in it live in a label-based mailbox and are destroyed or
-          // moved as one instead of only having the emptied label stripped.
-          const allMail = allMailFolderId(mailboxes, accountId);
-          const allArgs = allMail ? [allMail] : [];
-          if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...allArgs);
-          else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...allArgs);
+          const labels = emptyFolderOptions(mailboxes, accountId);
+          if (trashMailbox) await actionClient.moveMailboxContents(jmapMailboxId, jmapIdOf(trashMailbox), accountId, markAsRead, ...labels);
+          else await actionClient.emptyMailbox(jmapMailboxId, accountId, ...labels);
         } catch (error) {
           if (error instanceof IncompleteDeleteError && mailbox) {
             const empty = { client, actionClient, mailboxId, mailbox, accountId, browsed, isCurrentView, ownsCounters };

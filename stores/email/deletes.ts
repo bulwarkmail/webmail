@@ -15,7 +15,6 @@ import { useMessageListTabsStore } from "@/stores/message-list-tabs-store";
 import { applyBatchMailboxCounterUpdate, countOut, knownMessages } from "@/stores/email/counters";
 import { captureEmailListView } from "@/stores/email/list-requests";
 import { inAccountFolder, mailboxesInView, namespacedFolder, resolveEmailActionContext, sourceMailboxesKey, withOwnSource } from "@/stores/email/routing";
-import { jmapIdOf } from "@/lib/unified-mailbox";
 import { withFolders } from "@/stores/email/row-patches";
 import { batchFailureMessage, notFoundFailures, resolveSelectionRows, type BatchFailure } from "@/stores/email/source-batches";
 
@@ -65,10 +64,14 @@ export function findTrashMailbox(
   });
 }
 
-/** The server id of the account's All Mail folder (role `all`), if it has one. */
-export function allMailFolderId(mailboxes: readonly Mailbox[], accountId?: string): string | undefined {
-  const folder = mailboxes.find((mb) => mb.role === 'all' && (accountId ? mb.accountId === accountId : !mb.isShared));
-  return folder ? jmapIdOf(folder) : undefined;
+/**
+ * Options for `emptyMailbox` / `moveMailboxContents`: on an account with an
+ * All Mail folder (role `all`), folders are labels, so emptying destroys or
+ * moves every message in the folder directly without per-message reads.
+ */
+export function emptyFolderOptions(mailboxes: readonly Mailbox[], accountId?: string): [] | [{ keepOtherFolders: false }] {
+  const hasAllMail = mailboxes.some((mb) => mb.role === 'all' && (accountId ? mb.accountId === accountId : !mb.isShared));
+  return hasAllMail ? [{ keepOtherFolders: false }] : [];
 }
 
 /** The folders a delete destroys in, of one account: by role, never by name. */
