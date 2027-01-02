@@ -1126,6 +1126,18 @@ describe('resyncWebPush', () => {
     expect(Notification.requestPermission).not.toHaveBeenCalled();
   });
 
+  it('runs as soon as the real client takes over from the copy on this device', async () => {
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
+    localStorage.setItem(SUB_KEY, 'push-old');
+    installFetch({ [THIS_DEVICE]: true });
+    const refuses = vi.fn().mockRejectedValue(new Error('This device is offline'));
+    const copy = Object.assign(makeClient([]), { isOfflineOnly: () => true, listPushSubscriptions: refuses });
+    const client = makeClient([sub('push-old', THIS_DEVICE)]);
+
+    expect(await resyncWebPush({ client: copy, relayBaseUrl: RELAY, inboxOnly: false })).toBe(false);
+    expect(await resyncWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false })).toBe(true);
+  });
+
   it('allows retry after a transient relay failure', async () => {
     localStorage.setItem(SUB_KEY, 'push-old');
     localStorage.setItem(DEVICE_KEY, THIS_DEVICE);
