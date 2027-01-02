@@ -527,12 +527,70 @@ describe('signing out', () => {
     });
   });
 
+  const accounts = (...ids: string[]) => useAccountStore.setState({ accounts: ids.map((id) => ({ id, username: id, serverUrl: 'https://mail.example.org' })) as AccountEntry[] });
+
   it('of everyone takes this browser\'s list too, when an account keeps it', async () => {
+    accounts(ANNA);
     browserList([CLIENTS]);
     await start();
     purgeSignedOutData();
     expect(settings().emailKeywords).toEqual(DEFAULT_KEYWORDS);
     expect(JSON.stringify({ ...localStorage })).not.toContain('Clients');
+  });
+
+  describe('with a second account that shows the list of this browser', () => {
+    beforeEach(async () => {
+      browserList([CLIENTS]);
+      await start();
+      signIn(BEN);
+      await start(BEN);
+      expect(names()).toEqual(['Clients']);
+      expect(ben.namespace).toBeNull();
+    });
+
+    it('of everyone leaves the list for it', async () => {
+      accounts();
+      purgeSignedOutData();
+      accounts(BEN);
+      await start(BEN);
+      expect(names()).toEqual(['Clients']);
+    });
+
+    it('leaves it also when the second account was signed out before the first', async () => {
+      signIn(ANNA);
+      accounts(ANNA);
+      forgetTagsOf(BEN);
+      forgetSignedOutCopies(BEN);
+      reload();
+      await start();
+      accounts();
+      purgeSignedOutData();
+      accounts(BEN);
+      signIn(BEN);
+      await start(BEN);
+      expect(names()).toEqual(['Clients']);
+    });
+
+    it('takes the list once the second account has tags of its own', async () => {
+      addOwnTag(INVOICES);
+      await settled();
+      expect(serverNames(ben)).toEqual(['Clients', 'Invoices']);
+      accounts();
+      purgeSignedOutData();
+      expect(settings().emailKeywords).toEqual(DEFAULT_KEYWORDS);
+      expect(JSON.stringify({ ...localStorage })).not.toContain(BEN);
+    });
+  });
+
+  it('of the account the settings were synced with leaves its list out of the account that stays', async () => {
+    settingsSync(true, ANNA);
+    localStorage.setItem('settings-sync-owner', ANNA);
+    browserList([CLIENTS]);
+    settingsSync(false);
+    accounts(BEN);
+    signIn(BEN);
+    await start(BEN);
+    expect(ben.writes).toEqual([]);
   });
 
   it('of everyone leaves a list that is nowhere else', async () => {
@@ -1088,6 +1146,21 @@ describe('a server without room', () => {
     await aWhile();
     expect(serverNames(anna)).toEqual(['A', 'Clients']);
     expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it('is asked again when there is less in the mailbox than at the refusal, and more than at the read before it', async () => {
+    anna.namespace = server({ a: put('a', 'A', 'red') });
+    anna.limit = 90;
+    await start();
+    anna.others = { templates: 'x'.repeat(400) };
+    addOwnTag(CLIENTS);
+    await settled();
+    anna.others = { templates: 'x'.repeat(100) };
+    anna.limit = MAX_METADATA_ENTRY_BYTES;
+    window.dispatchEvent(new Event('online'));
+    await settled();
+    await aWhile();
+    expect(serverNames(anna)).toEqual(['A', 'Clients']);
   });
 
   it('takes a delete all the same, without the note that needs room', async () => {

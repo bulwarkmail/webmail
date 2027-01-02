@@ -28,7 +28,8 @@ import { forgetOwnTags, readOwnTags } from '@/lib/own-tags-storage';
  * the user's own work rather than a cache. With sync on, the settings store
  * resets settings, templates and the picked theme itself
  * (forgetSyncedSettings). Also `webmail_usernames`, the login form's
- * suggestions.
+ * suggestions, and the accounts this browser's tags stay for
+ * (stores/own-tags-sync.ts).
  */
 const SIGNED_OUT_STORAGE_KEYS = [
   // Which account signed in to each cookie slot (lib/auth/slot-sign-ins.ts): their ids are addresses.

@@ -18,7 +18,7 @@ import {
   type SharedTagChange,
   type StoredSharedTags,
 } from '@/lib/shared-tags';
-import { forgetOwnTags, readOwnTags } from '@/lib/own-tags-storage';
+import { forgetOwnTags, readListUsers, readOwnTags, writeListUsers } from '@/lib/own-tags-storage';
 import { onBeforeSignOut, onFullSignOut, onSignedOutElsewhere } from '@/lib/sign-out-cleanup';
 import { useAccountStore } from '@/stores/account-store';
 import { useAccountSubjects } from '@/lib/org/account-subjects';
@@ -52,14 +52,16 @@ import { tagPolicy } from '@/stores/tag-policy';
  * The login this browser's list belongs to; undefined while that isn't
  * known. With settings sync each account has a list of its own, which is
  * here once its settings have loaded. Without it the list is of the account
- * the settings were synced with last, else of the active one.
+ * the settings were synced with last, and of nobody here once that one has
+ * signed out. Never synced, it is of the active one.
  */
 function listOwner(): string | undefined {
   const active = activeLogin();
   if (!active || (!IS_LITE && !getCachedConfig())) return undefined;
   if (listsAreSynced()) return isSettingsLoadSettled(active) && hasBrowserList(active) ? active : undefined;
   const owner = readSettingsOwner();
-  return owner && useAccountStore.getState().accounts.some((account) => account.id === owner) ? owner : active;
+  if (!owner) return active;
+  return useAccountStore.getState().accounts.some((account) => account.id === owner) ? owner : undefined;
 }
 
 /** Whether the account's own server has answered since the sign-in. */
@@ -85,7 +87,7 @@ function thatFit(stored: StoredSharedTags, pending: SharedTagChange[], shown: Ke
  * belongs to. An account without tags gets the list as it is; one that has
  * some gets the tags it doesn't know, and keeps its own names and colors.
  */
-export function moveBrowserList(): void {
+function moveList(): void {
   const login = listOwner();
   if (!login || isImpersonated(login)) return;
   const { allowed, settled, adminTags } = tagPolicy(login);
@@ -143,6 +145,25 @@ export function moveBrowserList(): void {
   if (changes.length > 0) changeOwnEntry(key, changes);
   // The others stay in this browser, and move once there is room.
   else tellNoRoom(key, missing.map((tag) => `list:${tag.id.toLowerCase()}`));
+}
+
+/** Notes who still shows a list that has moved, while they are signed in: at a sign-out their own copies go first. */
+function noteListUsers(): void {
+  if (listsAreSynced() || !Object.values(useSettingsStore.getState().emailKeywordsMoved).includes(true)) return;
+  const before = readListUsers();
+  const users = new Set(before);
+  const records = readOwnTags();
+  for (const { id } of useAccountStore.getState().accounts) {
+    const hasCopy = !!entryFor(id)?.stored || records[id]?.some((record) => record.stored);
+    if (hasCopy || isImpersonated(id)) users.delete(id);
+    else users.add(id);
+  }
+  if (users.size !== before.length || before.some((login) => !users.has(login))) writeListUsers([...users]);
+}
+
+export function moveBrowserList(): void {
+  moveList();
+  noteListUsers();
 }
 
 /** After a settings file was read in: the tags of its list the active account doesn't have come back, deleted ones too. */
@@ -209,6 +230,7 @@ export function startOwnTags(): () => void {
       const login = listOwner();
       const key = login ? ownTagsKey(login) : '';
       if (login && state.entries[key] !== before.entries[key]) queueMicrotask(moveBrowserList);
+      else if (state.entries !== before.entries) queueMicrotask(noteListUsers);
     }),
     onSettingsLoadSettled(moveBrowserList),
   ];
@@ -234,10 +256,11 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** The next person at this browser starts without the names of a list that an account keeps now. */
+/** The next person at this browser starts without the names of a list that an account keeps now, unless another account shows it. */
 function forgetMovedList(): void {
   const { emailKeywords, emailKeywordsMoved, explicitSettings, applyAdminPolicy } = useSettingsStore.getState();
   if (!explicitSettings.includes('emailKeywords') || emailKeywords.some((tag) => emailKeywordsMoved[tag.id.toLowerCase()] !== true)) return;
+  if (readListUsers().length > 0) return;
   useSettingsStore.setState({
     emailKeywords: builtInDefault('emailKeywords') as KeywordDefinition[],
     emailKeywordsMoved: {},

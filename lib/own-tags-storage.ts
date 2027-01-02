@@ -13,9 +13,11 @@
 import { isRecord } from '@/lib/is-record';
 import { stableJson } from '@/lib/stable-json';
 import { joinChanges, rebaseChanges, settleChanges, unmarkTried, type SharedTagChange, type StoredSharedTags } from '@/lib/shared-tags';
-import { readStoredRecord, writeStoredRecord } from '@/lib/stored-record';
+import { readStoredJson, readStoredRecord, writeStoredJson, writeStoredRecord } from '@/lib/stored-record';
 
 export const OWN_TAGS_KEY = 'account-tags';
+/** The logins that show this browser's list, which is another account's by now. */
+export const LIST_USERS_KEY = 'account-tags-list-users';
 
 /** The account a record is of: the same address can be another account, and exist on another server of the same host. */
 export interface OwnTagsOwner {
@@ -70,6 +72,10 @@ function readRecords(value: unknown): OwnTagsRecord[] | undefined {
   const records = Array.isArray(value) ? value.flatMap(readRecord) : [];
   return records.length > 0 ? records : undefined;
 }
+
+/** Who shows this browser's list without a copy in an account of their own. The list stays for them, also while they are signed out. */
+export const readListUsers = (): string[] => texts(readStoredJson(LIST_USERS_KEY));
+export const writeListUsers = (logins: string[]): void => writeStoredJson(LIST_USERS_KEY, logins.length > 0 ? logins : null);
 
 /** The records by login, one for each account it has been. */
 export const readOwnTags = (): Record<string, OwnTagsRecord[]> => readStoredRecord(OWN_TAGS_KEY, readRecords);
