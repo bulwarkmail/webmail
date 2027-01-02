@@ -14,10 +14,12 @@ vi.mock('@/lib/auth/session-secret', () => ({
   getSessionSecret: () => 's'.repeat(64),
   hasSessionSecret: () => true,
 }));
-vi.mock('@/lib/logger', () => ({
-  logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} },
-}));
 vi.mock('@/lib/telemetry/login-tracker', () => ({ recordLogin: () => {} }));
+const logs = vi.hoisted(() => ({ lines: [] as unknown[][] }));
+vi.mock('@/lib/logger', () => {
+  const record = (...args: unknown[]) => { logs.lines.push(args); };
+  return { logger: { warn: record, error: record, info: record, debug: record } };
+});
 
 vi.mock('next/headers', async () => (await import('./helpers/cookie-jar')).nextHeaders());
 
@@ -34,12 +36,20 @@ const APP_SECRET = 'app-password-secret-for-alice';
 
 const SAME_ORIGIN = { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
 
+type StoredPassword = { id: string; description: string; expiresAt?: string };
 type Call = { url: string; auth: string | null; body: unknown };
 let calls: Call[];
 let createResult: Record<string, unknown>;
 // The mailbox's app passwords, as x:AppPassword/get lists them; null makes the
 // listing fail.
-let existing: { id: string; description: string; expiresAt?: string }[] | null;
+let existing: StoredPassword[] | null;
+/**
+ * When set, a create is refused with `overQuota` while the mailbox still
+ * holds this many app passwords, the way Stalwart counts them against
+ * `maxAppPasswords`. A destroy updates the list, so the retry can succeed.
+ */
+let quota: number | null;
+let nextId: number;
 
 function stalwartFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
@@ -59,9 +69,22 @@ function stalwartFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Re
     }));
   }
   if (method[1].create) {
+    if (quota !== null && (existing?.length ?? 0) >= quota) {
+      return Promise.resolve(Response.json({
+        methodResponses: [['x:AppPassword/set', { notCreated: { imp: { type: 'overQuota', description: 'You have exceeded your quota of 5 app passwords.' } } }, '0']],
+      }));
+    }
+    if (existing && createResult.created) {
+      const made = (method[1].create as { imp: { description: string; expiresAt?: string } }).imp;
+      const id = `cred-${nextId++}`;
+      existing.push({ id, description: made.description, expiresAt: made.expiresAt });
+      return Promise.resolve(Response.json({ methodResponses: [['x:AppPassword/set', { created: { imp: { id, secret: APP_SECRET } } }, '0']] }));
+    }
     return Promise.resolve(Response.json({ methodResponses: [['x:AppPassword/set', createResult, '0']] }));
   }
-  return Promise.resolve(Response.json({ methodResponses: [['x:AppPassword/set', { destroyed: method[1].destroy }, '0']] }));
+  const destroyed = (method[1].destroy as string[]) ?? [];
+  if (existing) existing = existing.filter((password) => !destroyed.includes(password.id));
+  return Promise.resolve(Response.json({ methodResponses: [['x:AppPassword/set', { destroyed }, '0']] }));
 }
 
 async function impersonate(mailbox = 'alice@example.org', basePath = '') {
@@ -91,8 +114,11 @@ describe('impersonation handoff', () => {
   beforeEach(() => {
     jar.clear();
     calls = [];
+    logs.lines = [];
     createResult = { created: { imp: { id: 'cred-1', secret: APP_SECRET } } };
     existing = [];
+    quota = null;
+    nextId = 1;
     vi.stubGlobal('fetch', vi.fn(stalwartFetch));
   });
 
@@ -151,6 +177,50 @@ describe('impersonation handoff', () => {
     expect(jmap.map(([name]) => name)).toEqual(['x:AppPassword/get', 'x:AppPassword/set', 'x:AppPassword/set']);
     expect(jmap[1][1].destroy).toEqual(['old-1', 'old-2']);
     expect(jmap[2][1].create).toBeDefined();
+  });
+
+  it('opens the mailbox a sixth time by ending the oldest handoff, and leaves the user\'s own app passwords', async () => {
+    // Five live handoffs fill the default limit. The sixth ends the oldest
+    // of them (earliest expiresAt) and is handed over; a password of the
+    // user's own is not a candidate even when it expires sooner (#2804).
+    const hour = 3600_000;
+    const at = (hours: number) => new Date(Date.now() + hours * hour).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    existing = [
+      { id: 'own-sooner', description: 'Thunderbird on the laptop', expiresAt: at(1) },
+      { id: 'fifth', description: 'Support session e', expiresAt: at(7) },
+      { id: 'oldest', description: 'Support session a', expiresAt: at(2) },
+      { id: 'fourth', description: 'Support session d', expiresAt: at(6) },
+      { id: 'third', description: 'Support session c', expiresAt: at(5) },
+    ];
+    quota = 5;
+    const res = await impersonate();
+    expect(res.status).toBe(303);
+
+    expect(existing.map((password) => password.id)).toEqual(['own-sooner', 'fifth', 'fourth', 'third', 'cred-1']);
+    const jmap = calls.filter((call) => call.url.endsWith('/jmap/')).map((call) =>
+      (call.body as { methodCalls: [string, Record<string, unknown>, string][] }).methodCalls[0]);
+    expect(jmap.map(([name, args]) => (args.destroy ? 'destroy' : args.create ? 'create' : name))).toEqual([
+      'x:AppPassword/get', 'create', 'x:AppPassword/get', 'destroy', 'create',
+    ]);
+    expect(jmap[3][1].destroy).toEqual(['oldest']);
+  });
+
+  it('says the mailbox reached its app password limit when the user\'s own fill the slots', async () => {
+    existing = [
+      { id: 'own-1', description: 'Thunderbird' },
+      { id: 'own-2', description: 'Phone' },
+      { id: 'own-3', description: 'CLI', expiresAt: '2020-01-01T00:00:00Z' },
+      { id: 'own-4', description: 'Other mail app' },
+      { id: 'own-5', description: 'Support' },
+    ];
+    quota = 5;
+    const res = await impersonate();
+    expect(res.status).toBe(502);
+    // Our own sentence, not Stalwart's, which can quote a secret it just made.
+    expect(await res.json()).toEqual({ error: 'The mailbox has reached its app password limit' });
+    expect(JSON.stringify(logs.lines)).toContain('The mailbox has reached its app password limit');
+    expect(existing.map((password) => password.id)).toEqual(['own-1', 'own-2', 'own-3', 'own-4', 'own-5']);
+    expect(calls.filter((call) => JSON.stringify(call.body ?? null).includes('"destroy"'))).toHaveLength(0);
   });
 
   it('still hands over a session when the expired ones cannot be listed', async () => {
